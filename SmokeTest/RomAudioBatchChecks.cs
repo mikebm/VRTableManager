@@ -228,6 +228,35 @@ public static class RomAudioBatchChecks
                 + $"({string.Join(", ", todo.Select(t => t.Rom))})"
         );
 
+        var tzItem = new RomAudioBatch.Item("tz_92", plain);
+        Task<RomAudio.Outcome> FailTz(RomAudioBatch.Item _item, CancellationToken _ct) =>
+            Task.FromResult(RomAudio.Outcome.Failed);
+        RomAudioBatch
+            .RunAsync([tzItem], 1, FailTz, null, CancellationToken.None)
+            .GetAwaiter()
+            .GetResult();
+        yield return (
+            RomAudio.NeedsRecording(plain, 10),
+            "a ROM is retried once after its first failed attempt"
+        );
+        RomAudioBatch
+            .RunAsync([tzItem], 1, FailTz, null, CancellationToken.None)
+            .GetAwaiter()
+            .GetResult();
+        yield return (
+            !RomAudio.NeedsRecording(plain, 10)
+                && RomAudioBatch.Todo([plain], 10).Count == 0,
+            "a ROM that failed twice is no longer retried"
+        );
+        File.WriteAllText(
+            Path.Combine(plain.Folder, "pinmame", "roms", "tz_92.zip"),
+            "updated ROM"
+        );
+        yield return (
+            RomAudio.NeedsRecording(plain, 10),
+            "updated ROM files get a fresh failure retry limit"
+        );
+
         // A table with its own music mustn't hide another on the same ROM that has none (it's listed first here).
         var tafMod = Table(root, "taf-mod", "taf_l7");
         var shared = RomAudioBatch.Todo([withMusic, tafMod], 10);

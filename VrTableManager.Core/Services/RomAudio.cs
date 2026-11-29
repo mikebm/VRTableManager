@@ -27,6 +27,9 @@ public static partial class RomAudio
     /// <summary>Recordings from before clips had a length kept up to 25 s after Start, as &lt;rom&gt;.wav.</summary>
     public const int LegacySeconds = 25;
 
+    /// <summary>A ROM that fails twice with the same ZIP files is no longer retried.</summary>
+    internal const int MaxFailedAttempts = 2;
+
     /// <summary>The lengths Setup offers.</summary>
     public static IReadOnlyList<int> Lengths { get; } = [5, 8, 10, 15, 20, 25, 30];
 
@@ -102,6 +105,9 @@ public static partial class RomAudio
 
     static string NoneFor(string rom, string fingerprint) =>
         Path.Combine(CacheDir, $"{rom.ToLowerInvariant()}.{fingerprint}.none");
+
+    static string FailedFor(string rom, string fingerprint) =>
+        Path.Combine(CacheDir, $"{rom.ToLowerInvariant()}.{fingerprint}.failed");
 
     /// <summary>Left when a ROM's PinMAME didn't stop after recording and gave no sound: it isn't tried again.</summary>
     static string StuckFor(string rom) => Path.Combine(CacheDir, rom.ToLowerInvariant() + ".stuck");
@@ -207,13 +213,14 @@ public static partial class RomAudio
     }
 
     /// <summary>
-    /// True when this table has a ROM without a recording at this length that hasn't been found silent (at least
-    /// this long, from the same ROM files) or stuck.
+    /// True when this table has a ROM without a recording at this length that hasn't been found silent, hasn't failed
+    /// twice with the same ROM files, and isn't stuck.
     /// </summary>
     public static bool NeedsRecording(InstalledTable table, int seconds) =>
         RomOf(table) is { } rom
         && ExactFor(rom, seconds) == null
         && !GaveNothing(rom, Path.Combine(table.Folder, "pinmame", "roms"), seconds)
+        && !FailedTwice(rom, Path.Combine(table.Folder, "pinmame", "roms"))
         && !File.Exists(StuckFor(rom));
 
     /// <summary>
@@ -320,6 +327,35 @@ public static partial class RomAudio
         ClearLegacyNothingFor(rom, fingerprint);
     }
 
+    /// <summary>Records a failed attempt for this ROM and these ZIP files, up to the retry limit.</summary>
+    internal static void MarkFailed(string rom, string romsFolder)
+    {
+        Directory.CreateDirectory(CacheDir);
+        var fingerprint = Fingerprint(romsFolder);
+        var marker = FailedFor(rom, fingerprint);
+        var attempts = 0;
+        if (File.Exists(marker) && !int.TryParse(File.ReadAllText(marker), out attempts))
+        {
+            attempts = MaxFailedAttempts;
+        }
+        attempts = attempts >= MaxFailedAttempts ? MaxFailedAttempts : Math.Max(0, attempts) + 1;
+        File.WriteAllText(marker, attempts.ToString());
+    }
+
+    /// <summary>Forgets failed attempts after recording succeeds or the ROM is found silent.</summary>
+    internal static void ClearFailed(string rom, string romsFolder) =>
+        TryDelete(FailedFor(rom, Fingerprint(romsFolder)));
+
+    static bool FailedTwice(string rom, string romsFolder)
+    {
+        var marker = FailedFor(rom, Fingerprint(romsFolder));
+        return File.Exists(marker)
+            && (
+                !int.TryParse(File.ReadAllText(marker), out var attempts)
+                || attempts >= MaxFailedAttempts
+            );
+    }
+
     /// <summary>The ROM zips beside a table, as names, sizes and dates: changes when one is added or replaced.</summary>
     internal static string Fingerprint(string romsFolder)
     {
@@ -367,7 +403,9 @@ public static partial class RomAudio
         /// <summary>The ROM gave nothing worth keeping; remembered, so it isn't tried again.</summary>
         Nothing,
 
-        /// <summary>Nothing came of it this time (no ROM, no PinMAME, cut short, too slow): tried again next time.</summary>
+        /// <summary>
+        /// Nothing came of it this time (no ROM, no PinMAME, cut short, too slow): retried once, then skipped.
+        /// </summary>
         Failed,
     }
 
@@ -455,6 +493,7 @@ public static partial class RomAudio
                     $"{rom}: nothing to keep ({run.Samples.Length / Math.Max(1, run.Channels) / (double)run.Rate:F1} s recorded)"
                 );
                 MarkNothing(rom, romsFolder, seconds);
+                ClearFailed(rom, romsFolder);
                 return (Outcome.Nothing, null);
             }
             // A WAV first; as an MP3 (a tenth of the size) when the encoder is there and its result checks out.
@@ -479,6 +518,7 @@ public static partial class RomAudio
                 TryDelete(other);
             }
             ClearNothing(rom, romsFolder);
+            ClearFailed(rom, romsFolder);
             return (Outcome.Recorded, file);
         }
         finally

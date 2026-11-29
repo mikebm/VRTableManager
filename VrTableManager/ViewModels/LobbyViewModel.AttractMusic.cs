@@ -168,7 +168,7 @@ public sealed partial class LobbyViewModel
                     )
                     + (
                         failed > 0
-                            ? $" {failed} couldn't be recorded this time; the next run tries again."
+                            ? $" {failed} couldn't be recorded this time; a ROM is skipped after two failed attempts."
                             : ""
                     )
                     + (recorded > 0 ? " The VR lobby plays them when you stop on the table." : ""),

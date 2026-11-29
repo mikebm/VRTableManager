@@ -26,7 +26,8 @@ public static class RomAudioBatch
     /// <summary>
     /// The tables that need their attract music recorded at this length: VPX tables with their ROM in pinmame\roms,
     /// no sound file of their own (music folder, media pack), and no recording at this length yet nor a "gives
-    /// nothing" verdict for it. One per ROM (tables sharing a ROM share its recording), in title order.
+    /// nothing" verdict or two failed attempts for the same ROM files. One per ROM (tables sharing a ROM share its
+    /// recording), in title order.
     /// </summary>
     public static List<Item> Todo(IEnumerable<InstalledTable> tables, int seconds) =>
         tables
@@ -233,6 +234,15 @@ public static class RomAudioBatch
                     catch
                     {
                         r = RomAudio.Outcome.Failed;
+                    }
+                    var romsFolder = Path.Combine(item.Table.Folder, "pinmame", "roms");
+                    if (r == RomAudio.Outcome.Failed)
+                    {
+                        RomAudio.MarkFailed(item.Rom, romsFolder);
+                    }
+                    else
+                    {
+                        RomAudio.ClearFailed(item.Rom, romsFolder);
                     }
                     int n;
                     lock (counts)
