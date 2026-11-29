@@ -124,6 +124,56 @@ public static class RomAudioBatchChecks
                 && RomAudio.NeedsRecording(mm, 20),
             "\"gives nothing\" holds for lengths up to the one tried"
         );
+        var mmVariant = Table(root, "mm-variant", "mm_109c");
+        File.WriteAllText(
+            Path.Combine(mmVariant.Folder, "pinmame", "roms", "mm_109.zip"),
+            "parent set"
+        );
+        yield return (
+            !RomAudio.NeedsRecording(mm, 10) && RomAudio.NeedsRecording(mmVariant, 10),
+            "a different table's ROM ZIP set can still be tried without losing this table's silent verdict"
+        );
+        var variantRoms = Path.Combine(mmVariant.Folder, "pinmame", "roms");
+        var variantMarkersBefore = Directory
+            .EnumerateFiles(cache, "mm_109c.*.none")
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        RomAudio.MarkNothing("mm_109c", variantRoms, 10);
+        var variantMarker = Directory
+            .EnumerateFiles(cache, "mm_109c.*.none")
+            .Single(f => !variantMarkersBefore.Contains(f));
+        var variantFingerprint = Path.GetFileNameWithoutExtension(variantMarker)[
+            "mm_109c.".Length..
+        ];
+        File.Delete(variantMarker);
+        File.WriteAllText(
+            Path.Combine(cache, "mm_109c.none"),
+            $"seconds=10\nroms={variantFingerprint}\n"
+        );
+        RomAudio.MarkNothing("mm_109c", mmRoms, 10);
+        yield return (
+            !RomAudio.NeedsRecording(mm, 10) && !RomAudio.NeedsRecording(mmVariant, 10),
+            "marking one ZIP set preserves a legacy verdict for another set"
+        );
+        RomAudio.MarkNothing(
+            "mm_109c",
+            variantRoms,
+            10
+        );
+        yield return (
+            !RomAudio.NeedsRecording(mm, 10)
+                && !RomAudio.NeedsRecording(mmVariant, 10)
+                && RomAudioBatch.Todo([mm, mmVariant], 10).Count == 0,
+            "silent verdicts for the same ROM with different ZIP sets are remembered, so the launch prompt stays away"
+        );
+        var recording = RomAudio.FileFor("mm_109c", 10);
+        File.WriteAllText(recording, "recording");
+        RomAudio.ClearNothing("mm_109c", mmRoms);
+        File.Delete(recording);
+        yield return (
+            RomAudio.NeedsRecording(mm, 10) && !RomAudio.NeedsRecording(mmVariant, 10),
+            "a successful recording clears only the silent verdict for its ZIP set"
+        );
+        RomAudio.MarkNothing("mm_109c", mmRoms, 10);
         File.WriteAllText(Path.Combine(mmRoms, "mm_109.zip"), "parent set");
         yield return (
             RomAudio.NeedsRecording(mm, 10),

@@ -100,6 +100,9 @@ public static partial class RomAudio
 
     static string NoneFor(string rom) => Path.Combine(CacheDir, rom.ToLowerInvariant() + ".none");
 
+    static string NoneFor(string rom, string fingerprint) =>
+        Path.Combine(CacheDir, $"{rom.ToLowerInvariant()}.{fingerprint}.none");
+
     /// <summary>Left when a ROM's PinMAME didn't stop after recording and gave no sound: it isn't tried again.</summary>
     static string StuckFor(string rom) => Path.Combine(CacheDir, rom.ToLowerInvariant() + ".stuck");
 
@@ -215,33 +218,49 @@ public static partial class RomAudio
 
     /// <summary>
     /// The ROM was recorded for at least <paramref name="seconds"/> from these same zips and gave nothing. The marker
-    /// says how long and which zips (sizes and dates): adding a parent set or a newer ROM tries again. An empty
-    /// marker is one from before lengths (25 s, any zips).
+    /// is per ROM and ZIP fingerprint (names, sizes and dates): adding a parent set or a newer ROM tries again
+    /// without overwriting a verdict for another table's ZIP set. An empty legacy marker is from before lengths
+    /// (25 s, any zips).
     /// </summary>
     internal static bool GaveNothing(string rom, string romsFolder, int seconds)
     {
-        var marker = NoneFor(rom);
-        if (!File.Exists(marker))
+        var fingerprint = Fingerprint(romsFolder);
+        var marker = NoneFor(rom, fingerprint);
+        var legacyMarker = NoneFor(rom);
+        if (!File.Exists(marker) && !File.Exists(legacyMarker))
         {
             return false;
         }
 
         try
         {
-            var lines = File.ReadAllLines(marker).Where(l => l.Trim().Length > 0).ToList();
+            if (File.Exists(marker))
+            {
+                var tried = MarkerValues(marker);
+                if (
+                    int.TryParse(tried.GetValueOrDefault("seconds"), out var recordedSeconds)
+                    && recordedSeconds >= ClampSeconds(seconds)
+                )
+                {
+                    return true;
+                }
+            }
+
+            if (!File.Exists(legacyMarker))
+            {
+                return false;
+            }
+
+            var lines = File.ReadAllLines(legacyMarker).Where(l => l.Trim().Length > 0).ToList();
             if (lines.Count == 0)
             {
                 return ClampSeconds(seconds) <= LegacySeconds;
             }
 
-            var tried = lines
-                .Select(l => l.Split('=', 2))
-                .Where(p => p.Length == 2)
-                .GroupBy(p => p[0].Trim())
-                .ToDictionary(g => g.Key, g => g.First()[1].Trim());
-            return int.TryParse(tried.GetValueOrDefault("seconds"), out var s)
+            var legacy = MarkerValues(legacyMarker);
+            return int.TryParse(legacy.GetValueOrDefault("seconds"), out var s)
                 && s >= ClampSeconds(seconds)
-                && tried.GetValueOrDefault("roms") == Fingerprint(romsFolder);
+                && legacy.GetValueOrDefault("roms") == fingerprint;
         }
         catch (IOException)
         {
@@ -249,12 +268,57 @@ public static partial class RomAudio
         }
     }
 
+    static Dictionary<string, string> MarkerValues(string marker) =>
+        File.ReadAllLines(marker)
+            .Select(l => l.Split('=', 2))
+            .Where(p => p.Length == 2)
+            .GroupBy(p => p[0].Trim())
+            .ToDictionary(g => g.Key, g => g.First()[1].Trim());
+
+    static void ClearLegacyNothingFor(string rom, string fingerprint)
+    {
+        var legacyMarker = NoneFor(rom);
+        if (!File.Exists(legacyMarker))
+        {
+            return;
+        }
+
+        try
+        {
+            var lines = File.ReadAllLines(legacyMarker).Where(l => l.Trim().Length > 0).ToList();
+            if (
+                lines.Count == 0
+                || MarkerValues(legacyMarker).GetValueOrDefault("roms") == fingerprint
+            )
+            {
+                TryDelete(legacyMarker);
+            }
+        }
+        catch (IOException)
+        {
+            // Leave a legacy marker in place if it is being written.
+        }
+    }
+
     /// <summary>Writes the "gave nothing" marker (<see cref="GaveNothing"/>).</summary>
-    public static void MarkNothing(string rom, string romsFolder, int seconds) =>
+    public static void MarkNothing(string rom, string romsFolder, int seconds)
+    {
+        Directory.CreateDirectory(CacheDir);
+        var fingerprint = Fingerprint(romsFolder);
         File.WriteAllText(
-            NoneFor(rom),
-            $"seconds={ClampSeconds(seconds)}\nroms={Fingerprint(romsFolder)}\n"
+            NoneFor(rom, fingerprint),
+            $"seconds={ClampSeconds(seconds)}\n"
         );
+        ClearLegacyNothingFor(rom, fingerprint);
+    }
+
+    /// <summary>Clears only this ROM's silence verdict for these ZIP files.</summary>
+    public static void ClearNothing(string rom, string romsFolder)
+    {
+        var fingerprint = Fingerprint(romsFolder);
+        TryDelete(NoneFor(rom, fingerprint));
+        ClearLegacyNothingFor(rom, fingerprint);
+    }
 
     /// <summary>The ROM zips beside a table, as names, sizes and dates: changes when one is added or replaced.</summary>
     internal static string Fingerprint(string romsFolder)
@@ -414,7 +478,7 @@ public static partial class RomAudio
             {
                 TryDelete(other);
             }
-            TryDelete(NoneFor(rom));
+            ClearNothing(rom, romsFolder);
             return (Outcome.Recorded, file);
         }
         finally
