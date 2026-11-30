@@ -196,9 +196,10 @@ public static class RomAudioBatch
     }
 
     /// <summary>
-    /// Records every item, at most <paramref name="parallel"/> at a time, with <paramref name="record"/> doing one
-    /// (<see cref="RecordInProcessAsync"/>, or a stand-in in tests). <paramref name="done"/> gets each result as it
-    /// comes, with how many have finished. Cancelling stops the waiting ones and the running ones.
+    /// Records every item, at most <paramref name="parallel"/> at a time, retrying failures up to
+    /// <see cref="RomAudio.MaxFailedAttempts"/> total attempts for the same ROM files. <paramref name="record"/> does
+    /// one attempt (<see cref="RecordInProcessAsync"/>, or a stand-in in tests). <paramref name="done"/> gets each
+    /// final result as it comes, with how many have finished. Cancelling stops the waiting ones and the running ones.
     /// </summary>
     public static async Task<Dictionary<RomAudio.Outcome, int>> RunAsync(
         IReadOnlyList<Item> items,
@@ -222,25 +223,34 @@ public static class RomAudioBatch
                 await gate.WaitAsync(ct);
                 try
                 {
-                    RomAudio.Outcome r;
-                    try
-                    {
-                        r = await record(item, ct);
-                    }
-                    catch (OperationCanceledException)
-                    {
-                        throw;
-                    }
-                    catch
-                    {
-                        r = RomAudio.Outcome.Failed;
-                    }
                     var romsFolder = Path.Combine(item.Table.Folder, "pinmame", "roms");
-                    if (r == RomAudio.Outcome.Failed)
+                    var attemptsLeft = Math.Max(
+                        1,
+                        RomAudio.MaxFailedAttempts - RomAudio.FailedAttempts(item.Rom, romsFolder)
+                    );
+                    var r = RomAudio.Outcome.Failed;
+                    for (var attempt = 0; attempt < attemptsLeft; attempt++)
                     {
+                        try
+                        {
+                            r = await record(item, ct);
+                        }
+                        catch (OperationCanceledException)
+                        {
+                            throw;
+                        }
+                        catch
+                        {
+                            r = RomAudio.Outcome.Failed;
+                        }
+
+                        if (r != RomAudio.Outcome.Failed)
+                        {
+                            break;
+                        }
                         RomAudio.MarkFailed(item.Rom, romsFolder);
                     }
-                    else
+                    if (r != RomAudio.Outcome.Failed)
                     {
                         RomAudio.ClearFailed(item.Rom, romsFolder);
                     }

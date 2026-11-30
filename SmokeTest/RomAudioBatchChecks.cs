@@ -229,24 +229,29 @@ public static class RomAudioBatchChecks
         );
 
         var tzItem = new RomAudioBatch.Item("tz_92", plain);
-        Task<RomAudio.Outcome> FailTz(RomAudioBatch.Item _item, CancellationToken _ct) =>
-            Task.FromResult(RomAudio.Outcome.Failed);
-        RomAudioBatch
-            .RunAsync([tzItem], 1, FailTz, null, CancellationToken.None)
+        var tzAttempts = 0;
+        var tzDone = 0;
+        var tzCounts = RomAudioBatch
+            .RunAsync(
+                [tzItem],
+                1,
+                (_, _) =>
+                {
+                    tzAttempts++;
+                    return Task.FromResult(RomAudio.Outcome.Failed);
+                },
+                (_, _, _) => tzDone++,
+                CancellationToken.None
+            )
             .GetAwaiter()
             .GetResult();
         yield return (
-            RomAudio.NeedsRecording(plain, 10),
-            "a ROM is retried once after its first failed attempt"
-        );
-        RomAudioBatch
-            .RunAsync([tzItem], 1, FailTz, null, CancellationToken.None)
-            .GetAwaiter()
-            .GetResult();
-        yield return (
-            !RomAudio.NeedsRecording(plain, 10)
+            tzAttempts == 2
+                && tzDone == 1
+                && tzCounts[RomAudio.Outcome.Failed] == 1
+                && !RomAudio.NeedsRecording(plain, 10)
                 && RomAudioBatch.Todo([plain], 10).Count == 0,
-            "a ROM that failed twice is no longer retried"
+            "a ROM is retried immediately in the same generation, then skipped after two failed attempts"
         );
         File.WriteAllText(
             Path.Combine(plain.Folder, "pinmame", "roms", "tz_92.zip"),

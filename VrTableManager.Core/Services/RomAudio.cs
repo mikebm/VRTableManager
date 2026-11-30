@@ -333,12 +333,7 @@ public static partial class RomAudio
         Directory.CreateDirectory(CacheDir);
         var fingerprint = Fingerprint(romsFolder);
         var marker = FailedFor(rom, fingerprint);
-        var attempts = 0;
-        if (File.Exists(marker) && !int.TryParse(File.ReadAllText(marker), out attempts))
-        {
-            attempts = MaxFailedAttempts;
-        }
-        attempts = attempts >= MaxFailedAttempts ? MaxFailedAttempts : Math.Max(0, attempts) + 1;
+        var attempts = Math.Min(MaxFailedAttempts, FailedAttempts(rom, romsFolder) + 1);
         File.WriteAllText(marker, attempts.ToString());
     }
 
@@ -346,15 +341,22 @@ public static partial class RomAudio
     internal static void ClearFailed(string rom, string romsFolder) =>
         TryDelete(FailedFor(rom, Fingerprint(romsFolder)));
 
-    static bool FailedTwice(string rom, string romsFolder)
+    /// <summary>How many failures this ROM and these ZIP files have already accumulated.</summary>
+    internal static int FailedAttempts(string rom, string romsFolder)
     {
         var marker = FailedFor(rom, Fingerprint(romsFolder));
-        return File.Exists(marker)
-            && (
-                !int.TryParse(File.ReadAllText(marker), out var attempts)
-                || attempts >= MaxFailedAttempts
-            );
+        if (!File.Exists(marker))
+        {
+            return 0;
+        }
+
+        return int.TryParse(File.ReadAllText(marker), out var attempts)
+            ? Math.Clamp(attempts, 0, MaxFailedAttempts)
+            : MaxFailedAttempts;
     }
+
+    static bool FailedTwice(string rom, string romsFolder)
+        => FailedAttempts(rom, romsFolder) >= MaxFailedAttempts;
 
     /// <summary>The ROM zips beside a table, as names, sizes and dates: changes when one is added or replaced.</summary>
     internal static string Fingerprint(string romsFolder)
@@ -404,7 +406,8 @@ public static partial class RomAudio
         Nothing,
 
         /// <summary>
-        /// Nothing came of it this time (no ROM, no PinMAME, cut short, too slow): retried once, then skipped.
+        /// Nothing came of it this time (no ROM, no PinMAME, cut short, too slow): retried once in the same generation,
+        /// then skipped.
         /// </summary>
         Failed,
     }
