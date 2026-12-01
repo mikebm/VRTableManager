@@ -3410,6 +3410,11 @@ foreach (var (ok, name) in await VpxInstallChecks.RunAsync(root))
     Check(ok, name);
 }
 
+foreach (var (ok, name) in await FpSetupChecks.RunAsync(root))
+{
+    Check(ok, name);
+}
+
 foreach (var (ok, name) in RuleSheetChecks.Run(root))
 {
     Check(ok, name);

@@ -28,6 +28,9 @@ public sealed partial class UpdatesViewModel(MainViewModel app) : ChildViewModel
     public partial string BamUpdateText { get; set; } = "Not checked yet.";
 
     [ObservableProperty]
+    public partial string BamOpenVrUpdateText { get; set; } = "Not checked yet.";
+
+    [ObservableProperty]
     public partial bool IsCheckingUpdates { get; set; }
 
     [ObservableProperty]
@@ -98,6 +101,17 @@ public sealed partial class UpdatesViewModel(MainViewModel app) : ChildViewModel
                 : bamHave == null
                     ? $"Not Installed: latest is v{bam} (only needed for Future Pinball)."
                 : $"Latest is v{bam}; yours: {bamHave}. Install from the BAM page if yours is older.";
+            var bamOpenVrHave = BamCheck.InstalledVersion(Settings, vr: true);
+            var bamOpenVrInstalled =
+                bamOpenVrHave == null
+                    ? "Not installed (needed for Future Pinball VR)."
+                    : $"Installed BAM-OpenVR loader: {bamOpenVrHave}.";
+            BamOpenVrUpdateText =
+                bamErr != null ? $"{bamOpenVrInstalled} Couldn't reach ravarcade.pl: {bamErr}"
+                : bam == null ? $"{bamOpenVrInstalled} Couldn't read the latest version from ravarcade.pl."
+                : bamOpenVrHave == null
+                    ? $"{bamOpenVrInstalled} Latest BAM is v{bam}."
+                : $"Latest BAM is v{bam}; {bamOpenVrInstalled} Install or repair it on Setup → Other games.";
 
             App.Library.ApplyTableUpdates();
             LastChecked = $"Checked {DateTime.Now:t}";

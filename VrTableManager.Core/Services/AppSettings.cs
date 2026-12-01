@@ -65,8 +65,8 @@ public sealed class AppSettings
     /// <summary>Future Pinball install folder (contains BAM\FPLoader.exe). Empty until found.</summary>
     public string FpDir { get; set; } = "";
 
-    /// <summary>BAM's docs say FPLoader should run as administrator.</summary>
-    public bool FpRunAsAdmin { get; set; } = true;
+    /// <summary>Run FPLoader elevated (shows a Windows UAC prompt for each launch).</summary>
+    public bool FpRunAsAdmin { get; set; }
 
     /// <summary>Folder containing UEVRInjector.exe (Pinball FX in VR). Empty until found.</summary>
     public string UevrDir { get; set; } = "";

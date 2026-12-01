@@ -15,7 +15,7 @@
         <StackPanel Classes="setupHead">
           <TextBlock Classes="eyebrow" Text="10 · THIS APP" />
           <TextBlock Classes="display" FontSize="42" Text="Updates" />
-          <TextBlock Classes="body" Text="New versions of this app, your tables and add-ons, VPX and UEVR, checked each time the app starts." />
+          <TextBlock Classes="body" Text="New versions of this app, your tables and add-ons, VPX, UEVR and BAM, checked each time the app starts." />
         </StackPanel>
 
         <Border Classes="panel" BorderBrush="{StaticResource LineHi}">
@@ -38,7 +38,7 @@
             </Grid>
             <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsCheckingUpdates}" />
 
-            <Grid ColumnDefinitions="170,*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto">
+            <Grid ColumnDefinitions="170,*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto">
               <Grid.Styles>
                 <Style Selector="Grid > TextBlock.k">
                   <Setter Property="FontFamily" Value="{StaticResource Display}" />
@@ -109,8 +109,13 @@
               <Button Grid.Row="5" Grid.Column="2" Classes="small" Content="BAM PAGE" Command="{Binding App.OpenPageCommand}"
                       CommandParameter="https://www.ravarcade.pl/" />
 
-              <TextBlock Grid.Row="6" Classes="k" Text="FUTURE PINBALL" />
-              <TextBlock Grid.Row="6" Grid.Column="1" Classes="v" Foreground="{StaticResource Muted}"
+              <TextBlock Grid.Row="6" Classes="k" Text="BAM-OPENVR" />
+              <TextBlock Grid.Row="6" Grid.Column="1" Classes="v" Text="{Binding BamOpenVrUpdateText}" />
+              <Button Grid.Row="6" Grid.Column="2" Classes="small" Content="BAM-OPENVR SETUP  ›"
+                      Command="{Binding App.ShowSetupSectionCommand}" CommandParameter="games" />
+
+              <TextBlock Grid.Row="7" Classes="k" Text="FUTURE PINBALL" />
+              <TextBlock Grid.Row="7" Grid.Column="1" Classes="v" Foreground="{StaticResource Muted}"
                          Text="No updates. The final release came out in 2010; BAM is what keeps it current." />
             </Grid>
           </StackPanel>

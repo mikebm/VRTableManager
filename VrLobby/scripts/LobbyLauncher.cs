@@ -43,8 +43,8 @@ public static class LobbyLauncher
         {
             TableManifest.Vpx when VpxSetup.FindExe(s) == null =>
                 "Visual Pinball X isn't installed. Install it from VR Table Manager's Setup tab.",
-            TableManifest.FuturePinball when !File.Exists(FpSetup.LoaderPath(s)) =>
-                "BAM's FPLoader.exe wasn't found. Check the Future Pinball folder in VR Table Manager.",
+            TableManifest.FuturePinball when !File.Exists(FpSetup.LoaderPath(s, vr: true)) =>
+                "BAM-OpenVR's FPLoader.exe wasn't found. Install BAM-OpenVR from VR Table Manager's Setup tab.",
             TableManifest.PinballFx
             or TableManifest.PinballM
                 when ZenGames.For(t.Engine) is { } g && PfxSetup.Detect(g) == null =>

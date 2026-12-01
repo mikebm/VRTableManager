@@ -43,6 +43,7 @@ Add-ons are matched to the table's ROM and installed where VPX's plugins look. T
 
 ### Setup
 - Installs the official VPX VR build, checks your OpenXR runtime (Meta Quest Link, Virtual Desktop, SteamVR), and sets the refresh rate, spacewarp and graphics quality. Rather tune VPX yourself? Switch the VR graphics off and VR play uses your own settings.
+- Future Pinball runs through BAM. Configure its desktop resolution and table view in Future Pinball itself; VR Table Manager doesn't change those settings. Running BAM as administrator is optional and shows a Windows UAC prompt each time.
 - **FIT VR TO ME** lines every table up the same way, at the right height and real size, so you're not moving each one around in the headset.
 - Set VPX's keys and buttons on the **Controls** page, for desktop and VR or just one of them.
 - Your own `VPinballX.ini` stays as it is, with separate VR and desktop settings on top. See [VPX settings for VR and desktop play](docs/vpx-settings.md).

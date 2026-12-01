@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.IO.Compression;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using VrTableManager.Models;
@@ -152,10 +153,205 @@ public static class UevrSetup
     }
 }
 
-/// <summary>
-/// BAM is only published on ravarcade.pl (no stable download API), so this only reports
-/// the latest version shown there; installing stays manual.
-/// </summary>
+/// <summary>Installs Future Pinball with desktop BAM and adds BAM-OpenVR beside it.</summary>
+public static class FuturePinballSetup
+{
+    public const string InstallerUrl = "https://www.ravarcade.pl/files/FP-BAM-setup.exe";
+    public const string OpenVrUrl = "https://www.ravarcade.pl/files/BAM-OpenVR.zip";
+
+    public static async Task InstallAsync(
+        AppSettings s,
+        IProgress<double>? progress,
+        Action<string>? status,
+        CancellationToken ct
+    )
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            throw new PlatformNotSupportedException("Future Pinball is Windows-only.");
+        }
+        if (string.IsNullOrWhiteSpace(s.FpDir))
+        {
+            s.FpDir = FpSetup.DefaultDir;
+        }
+
+        var installerPath = Path.Combine(
+            Path.GetTempPath(),
+            $"FP-BAM-setup-{Guid.NewGuid():N}.exe"
+        );
+        try
+        {
+            status?.Invoke("Downloading the official Future Pinball + BAM installer…");
+            await Http.DownloadFileAsync(InstallerUrl, installerPath, progress, ct);
+            ct.ThrowIfCancellationRequested();
+
+            status?.Invoke("Running the Future Pinball + BAM installer…");
+            using (var installer = Process.Start(new ProcessStartInfo(installerPath)
+            {
+                UseShellExecute = true,
+            }) ?? throw new InvalidOperationException("The Future Pinball installer didn't start."))
+            {
+                await WaitForInstallerAsync(installer, ct);
+                if (installer.ExitCode != 0)
+                {
+                    throw new InvalidOperationException(
+                        $"The Future Pinball installer exited with code {installer.ExitCode}."
+                    );
+                }
+            }
+
+            if (!File.Exists(Path.Combine(s.FpDir, "Future Pinball.exe")))
+            {
+                if (FpSetup.AutoDetect() is { } detected)
+                {
+                    s.FpDir = detected;
+                }
+            }
+            if (!File.Exists(Path.Combine(s.FpDir, "Future Pinball.exe")))
+            {
+                throw new InvalidOperationException(
+                    "Future Pinball wasn't found in the selected folder. Set the folder on Setup → Other games, then install BAM-OpenVR."
+                );
+            }
+
+            EnsureDesktopBam(s);
+            status?.Invoke("Installing BAM-OpenVR alongside desktop BAM…");
+            await InstallOpenVrAsync(s, progress, status, ct);
+        }
+        finally
+        {
+            if (File.Exists(installerPath))
+            {
+                File.Delete(installerPath);
+            }
+        }
+    }
+
+    public static void EnsureDesktopBam(AppSettings s)
+    {
+        if (!File.Exists(FpSetup.LoaderPath(s)))
+        {
+            throw new InvalidOperationException(
+                "Future Pinball was found, but desktop BAM's FPLoader.exe is missing from the selected folder. Rerun the official Future Pinball + BAM installer and choose this folder."
+            );
+        }
+    }
+
+    public static async Task WaitForInstallerAsync(Process installer, CancellationToken ct)
+    {
+        try
+        {
+            await installer.WaitForExitAsync(ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            if (!installer.HasExited)
+            {
+                try
+                {
+                    installer.Kill(entireProcessTree: true);
+                }
+                catch (InvalidOperationException) when (installer.HasExited)
+                {
+                }
+            }
+
+            await installer.WaitForExitAsync();
+            throw;
+        }
+    }
+
+    public static async Task InstallOpenVrAsync(
+        AppSettings s,
+        IProgress<double>? progress,
+        Action<string>? status,
+        CancellationToken ct
+    )
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            throw new PlatformNotSupportedException("Future Pinball is Windows-only.");
+        }
+        if (
+            string.IsNullOrWhiteSpace(s.FpDir)
+            || !File.Exists(Path.Combine(s.FpDir, "Future Pinball.exe"))
+        )
+        {
+            throw new InvalidOperationException(
+                "Install Future Pinball first, then choose its folder on Setup → Other games."
+            );
+        }
+        if (Process.GetProcessesByName("FPLoader").Length > 0)
+        {
+            throw new InvalidOperationException("Close FPLoader before installing BAM-OpenVR.");
+        }
+
+        var archivePath = Path.Combine(
+            Path.GetTempPath(),
+            $"BAM-OpenVR-{Guid.NewGuid():N}.zip"
+        );
+        try
+        {
+            status?.Invoke("Downloading BAM-OpenVR…");
+            await Http.DownloadFileAsync(OpenVrUrl, archivePath, progress, ct);
+            ct.ThrowIfCancellationRequested();
+            status?.Invoke("Installing BAM-OpenVR beside desktop BAM…");
+            InstallOpenVrArchive(s, archivePath);
+        }
+        finally
+        {
+            if (File.Exists(archivePath))
+            {
+                File.Delete(archivePath);
+            }
+        }
+    }
+
+    public static void InstallOpenVrArchive(AppSettings s, string archivePath)
+    {
+        if (
+            string.IsNullOrWhiteSpace(s.FpDir)
+            || !File.Exists(Path.Combine(s.FpDir, "Future Pinball.exe"))
+        )
+        {
+            throw new InvalidOperationException(
+                "Choose the folder containing Future Pinball.exe before installing BAM-OpenVR."
+            );
+        }
+        if (!IsOpenVrArchive(archivePath))
+        {
+            throw new InvalidDataException("The downloaded file isn't a BAM-OpenVR package.");
+        }
+
+        TableInstaller.Extract(archivePath, s.FpDir);
+        if (!File.Exists(FpSetup.LoaderPath(s, vr: true)))
+        {
+            throw new InvalidDataException(
+                "The BAM-OpenVR package didn't install FPLoader.exe into BAM-OpenVR."
+            );
+        }
+    }
+
+    public static bool IsOpenVrArchive(string archivePath)
+    {
+        try
+        {
+            using var archive = ZipFile.OpenRead(archivePath);
+            var entries = archive.Entries
+                .Select(entry => entry.FullName.Replace('\\', '/'))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            return entries.Contains("BAM-OpenVR/FPLoader.exe")
+                && entries.Contains("BAM-OpenVR/plugins/OpenVR.dll")
+                && entries.Contains("BAM-OpenVR/plugins/openvr_api.dll");
+        }
+        catch (InvalidDataException)
+        {
+            return false;
+        }
+    }
+}
+
+/// <summary>BAM is published on ravarcade.pl; this reads its latest version for update status.</summary>
 public static partial class BamCheck
 {
     public const string DownloadPage = "https://www.ravarcade.pl/";
@@ -171,9 +367,9 @@ public static partial class BamCheck
         VersionRegex().Match(html) is { Success: true } m ? m.Groups[1].Value : null;
 
     /// <summary>Version stamped on the installed FPLoader.exe, if it carries one.</summary>
-    public static string? InstalledVersion(AppSettings s)
+    public static string? InstalledVersion(AppSettings s, bool vr = false)
     {
-        var loader = FpSetup.LoaderPath(s);
+        var loader = FpSetup.LoaderPath(s, vr);
         if (string.IsNullOrWhiteSpace(s.FpDir) || !File.Exists(loader))
         {
             return null;

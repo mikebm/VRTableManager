@@ -737,9 +737,16 @@ public static class VpxSetup
     }
 }
 
-/// <summary>Finds Future Pinball + BAM. Both are installed by the user; this just locates and checks them.</summary>
+/// <summary>Finds Future Pinball and its separate desktop BAM and BAM-OpenVR loaders.</summary>
 public static class FpSetup
 {
+    public static string DefaultDir =>
+        Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+            "VPinball",
+            "Future Pinball"
+        );
+
     public static IEnumerable<string> CandidateDirs()
     {
         yield return @"C:\Games\Future Pinball";
@@ -765,7 +772,14 @@ public static class FpSetup
                 .FirstOrDefault(d => File.Exists(Path.Combine(d, "Future Pinball.exe")))
             : null;
 
-    public static string LoaderPath(AppSettings s) => Path.Combine(s.FpDir, "BAM", "FPLoader.exe");
+    public static string LoaderPath(AppSettings s, bool vr = false) =>
+        Path.Combine(s.FpDir, vr ? "BAM-OpenVR" : "BAM", "FPLoader.exe");
+
+    public static bool HasFuturePinball(AppSettings s) =>
+        !string.IsNullOrWhiteSpace(s.FpDir)
+        && File.Exists(Path.Combine(s.FpDir, "Future Pinball.exe"));
+
+    public static bool HasBamOpenVr(AppSettings s) => File.Exists(LoaderPath(s, vr: true));
 
     public static string Describe(AppSettings s)
     {
@@ -774,31 +788,23 @@ public static class FpSetup
             return "Future Pinball is Windows-only.";
         }
 
-        if (
-            string.IsNullOrWhiteSpace(s.FpDir)
-            || !File.Exists(Path.Combine(s.FpDir, "Future Pinball.exe"))
-        )
+        if (!HasFuturePinball(s))
         {
             return "Future Pinball not found. Install it, then choose its folder.";
         }
 
-        if (!File.Exists(LoaderPath(s)))
+        var desktop = File.Exists(LoaderPath(s));
+        var vr = HasBamOpenVr(s);
+        return (desktop, vr) switch
         {
-            return "Future Pinball found, but BAM is missing (BAM\\FPLoader.exe). Install BAM to enable VR.";
-        }
-
-        var vr =
-            File.Exists(Path.Combine(s.FpDir, "BAM", "openvr_api.dll"))
-            || Directory
-                .EnumerateFiles(
-                    Path.Combine(s.FpDir, "BAM"),
-                    "*OpenVR*",
-                    SearchOption.TopDirectoryOnly
-                )
-                .Any();
-        return vr
-            ? "Future Pinball + BAM-OpenVR ready. Start SteamVR before playing."
-            : "Future Pinball + BAM found, but BAM-OpenVR isn't. Add the BAM-OpenVR files for VR.";
+            (true, true) =>
+                "Future Pinball + BAM desktop and BAM-OpenVR ready. Start SteamVR before VR play.",
+            (true, false) =>
+                "Future Pinball + BAM desktop ready. Install BAM-OpenVR for VR play.",
+            (false, true) =>
+                "Future Pinball + BAM-OpenVR ready for VR. Desktop BAM is missing.",
+            _ => "Future Pinball found, but both BAM desktop and BAM-OpenVR are missing.",
+        };
     }
 }
 
@@ -850,8 +856,7 @@ public sealed class FuturePinballEngine : IPinballEngine
     public string Id => Models.TableManifest.FuturePinball;
     public string DisplayName => "Future Pinball (BAM)";
 
-    // BAM decides VR vs desktop itself (VR when BAM-OpenVR is installed and SteamVR is running).
-    public bool SupportsDesktopMode => false;
+    public bool SupportsDesktopMode => true;
 
     public string DescribeSetup(AppSettings s) => FpSetup.Describe(s);
 
@@ -860,7 +865,7 @@ public sealed class FuturePinballEngine : IPinballEngine
         InstalledTable table,
         bool vr,
         CancellationToken ct
-    ) => Task.FromResult(Launcher.StartFp(s, table.TablePath));
+    ) => Task.FromResult(Launcher.StartFp(s, table.TablePath, vr));
 }
 
 public static class Engines
@@ -1062,15 +1067,25 @@ public static class Launcher
         return args;
     }
 
-    public static Process StartFp(AppSettings s, string tablePath)
+    public static Process StartFp(AppSettings s, string tablePath, bool vr)
     {
-        var loader = FpSetup.LoaderPath(s);
+        var loader = FpSetup.LoaderPath(s, vr);
         if (!File.Exists(loader))
         {
-            throw new InvalidOperationException("BAM's FPLoader.exe wasn't found (Setup tab).");
+            throw new InvalidOperationException(
+                vr
+                    ? "BAM-OpenVR's FPLoader.exe wasn't found (Setup → Other games)."
+                    : "BAM's desktop FPLoader.exe wasn't found (Setup → Other games)."
+            );
         }
 
-        var psi = new ProcessStartInfo(loader)
+        return Process.Start(FpStartInfo(s, tablePath, vr))!;
+    }
+
+    public static ProcessStartInfo FpStartInfo(AppSettings s, string tablePath, bool vr)
+    {
+        var loader = FpSetup.LoaderPath(s, vr);
+        return new ProcessStartInfo(loader)
         {
             WorkingDirectory = Path.GetDirectoryName(loader)!,
             // Verb "runas" needs the shell, which means arguments go in as one string.
@@ -1078,6 +1093,5 @@ public static class Launcher
             Verb = s.FpRunAsAdmin ? "runas" : "",
             Arguments = $"/open \"{tablePath}\" /play /exit",
         };
-        return Process.Start(psi)!;
     }
 }

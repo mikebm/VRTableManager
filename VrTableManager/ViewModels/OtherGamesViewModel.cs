@@ -20,6 +20,20 @@ public sealed partial class OtherGamesViewModel(MainViewModel app) : ChildViewMo
     [ObservableProperty]
     public partial string FpStatus { get; set; } = "";
 
+    [ObservableProperty]
+    public partial bool ShowInstallFuturePinball { get; set; }
+
+    [ObservableProperty]
+    public partial bool ShowInstallBamOpenVr { get; set; }
+
+    [ObservableProperty]
+    public partial bool ShowOpenFuturePinball { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(InstallFuturePinballCommand))]
+    [NotifyCanExecuteChangedFor(nameof(InstallBamOpenVrCommand))]
+    public partial bool IsInstallingFp { get; set; }
+
     // ---- Pinball FX and Pinball M (UEVR) ----
 
     [ObservableProperty]
@@ -64,6 +78,10 @@ public sealed partial class OtherGamesViewModel(MainViewModel app) : ChildViewMo
 
     internal void RefreshStatus()
     {
+        ShowOpenFuturePinball = FpSetup.HasFuturePinball(Settings);
+        ShowInstallFuturePinball = !ShowOpenFuturePinball;
+        ShowInstallBamOpenVr =
+            ShowOpenFuturePinball && !FpSetup.HasBamOpenVr(Settings);
         FpStatus = Engines.For(TableManifest.FuturePinball).DescribeSetup(Settings);
         PfxStatus = Engines.For(TableManifest.PinballFx).DescribeSetup(Settings);
         PmStatus = Engines.For(TableManifest.PinballM).DescribeSetup(Settings);
@@ -208,6 +226,81 @@ public sealed partial class OtherGamesViewModel(MainViewModel app) : ChildViewMo
         if (await Ui.PickFolderAsync("Future Pinball folder") is { } d)
         {
             FpDir = d;
+        }
+    }
+
+    [RelayCommand]
+    void OpenFuturePinball() =>
+        Ui.OpenExternal(Path.Combine(Settings.FpDir, "Future Pinball.exe"));
+
+    bool CanInstallFp() => !IsInstallingFp;
+
+    [RelayCommand(CanExecute = nameof(CanInstallFp))]
+    async Task InstallFuturePinballAsync()
+    {
+        IsInstallingFp = true;
+        var job = new JobItem("Future Pinball + BAM");
+        App.Downloads.Jobs.Insert(0, job);
+        try
+        {
+            if (string.IsNullOrWhiteSpace(FpDir))
+            {
+                FpDir = FpSetup.DefaultDir;
+            }
+
+            await FuturePinballSetup.InstallAsync(
+                Settings,
+                job.ProgressReporter,
+                job.Report,
+                job.Cts.Token
+            );
+            FpDir = Settings.FpDir;
+            job.Finish("✓ Future Pinball, desktop BAM and BAM-OpenVR installed.");
+        }
+        catch (OperationCanceledException) when (job.Cts.IsCancellationRequested)
+        {
+            job.Finish("Cancelled.", error: true);
+        }
+        catch (Exception e)
+        {
+            job.Finish("Failed: " + e.Message, error: true);
+        }
+        finally
+        {
+            IsInstallingFp = false;
+            App.RefreshSetupStatus();
+            App.Library.RefreshInstalled();
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanInstallFp))]
+    async Task InstallBamOpenVrAsync()
+    {
+        IsInstallingFp = true;
+        var job = new JobItem("BAM-OpenVR");
+        App.Downloads.Jobs.Insert(0, job);
+        try
+        {
+            await FuturePinballSetup.InstallOpenVrAsync(
+                Settings,
+                job.ProgressReporter,
+                job.Report,
+                job.Cts.Token
+            );
+            job.Finish("✓ BAM-OpenVR installed beside desktop BAM.");
+        }
+        catch (OperationCanceledException) when (job.Cts.IsCancellationRequested)
+        {
+            job.Finish("Cancelled.", error: true);
+        }
+        catch (Exception e)
+        {
+            job.Finish("Failed: " + e.Message, error: true);
+        }
+        finally
+        {
+            IsInstallingFp = false;
+            App.RefreshSetupStatus();
         }
     }
 
