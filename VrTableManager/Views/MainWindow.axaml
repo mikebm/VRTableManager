@@ -34,7 +34,7 @@
       <TabControl.Styles>
         <Style Selector="TabControl.nav /template/ ItemsPresenter#PART_ItemsPresenter">
           <Setter Property="HorizontalAlignment" Value="Right" />
-          <Setter Property="Margin" Value="0,14,24,14" />
+          <Setter Property="Margin" Value="0,14,70,14" />
         </Style>
       </TabControl.Styles>
 
@@ -65,6 +65,26 @@
         <setup:SetupView />
       </TabItem>
     </TabControl>
+
+    <Button Classes="icon coffeeLink" Width="36" Height="36" Padding="0" Background="Transparent"
+            BorderBrush="Transparent" BorderThickness="0" Foreground="{StaticResource Dmd}"
+            HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+            HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,14,24,0"
+            ToolTip.Tip="Enjoying the app? Support development by buying the developer a coffee."
+            Command="{Binding OpenPageCommand}" CommandParameter="https://buymeacoffee.com/mikebm">
+      <Button.Styles>
+        <Style Selector="Button.coffeeLink:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+          <Setter Property="Background" Value="Transparent" />
+          <Setter Property="BorderBrush" Value="Transparent" />
+          <Setter Property="Foreground" Value="{StaticResource Dmd}" />
+        </Style>
+        <Style Selector="Button.coffeeLink:pressed /template/ ContentPresenter#PART_ContentPresenter">
+          <Setter Property="Background" Value="Transparent" />
+        </Style>
+      </Button.Styles>
+      <TextBlock Text="☕" FontSize="20" Foreground="{StaticResource Dmd}"
+                 HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" />
+    </Button>
 
     <!-- Logo, drawn over the left side of the header bar -->
     <StackPanel Orientation="Horizontal" Spacing="10" Margin="26,0,0,0" Height="64" VerticalAlignment="Top"

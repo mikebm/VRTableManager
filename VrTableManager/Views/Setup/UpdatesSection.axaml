@@ -121,6 +121,18 @@
           </StackPanel>
         </Border>
 
+        <Border Classes="panel" BorderBrush="{StaticResource Line}">
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="4" VerticalAlignment="Center">
+              <TextBlock Classes="h2" Text="Enjoying VR Table Manager?" />
+              <TextBlock Classes="body" Text="Support development by buying me a coffee." />
+            </StackPanel>
+            <Button Grid.Column="1" Classes="small" Content="BUY ME A COFFEE" Margin="16,0,0,0"
+                    VerticalAlignment="Center" Command="{Binding App.OpenPageCommand}"
+                    CommandParameter="https://buymeacoffee.com/mikebm" />
+          </Grid>
+        </Border>
+
         <Button Classes="small setupNext" Content="NEXT: MAINTENANCE  ›" Command="{Binding App.ShowSetupSectionCommand}" CommandParameter="maintenance" />
       </StackPanel>
     </Grid>
