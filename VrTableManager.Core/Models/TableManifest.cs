@@ -79,7 +79,7 @@ public sealed class TableManifest
     /// <summary>The PuP pack folder the table script opens (<c>PuPlayer.Init …, "name"</c>), if it uses PinUP Player.</summary>
     public string? PupName { get; set; }
 
-    /// <summary>The PuP pack this app installed into pupvideos\, for update checks; null when none was.</summary>
+    /// <summary>The PuP pack this app installed, for update checks; null when none was.</summary>
     public InstalledAddon? PupPack { get; set; }
 
     /// <summary>The DMD colorization this app installed (serum\ or vni\); null when none was.</summary>

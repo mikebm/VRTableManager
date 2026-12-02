@@ -15,6 +15,12 @@ public sealed partial class OtherGamesViewModel(MainViewModel app) : ChildViewMo
     public partial string FpDir { get; set; } = "";
 
     [ObservableProperty]
+    public partial string FpPupVideosDir { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string FpPupStatus { get; set; } = "";
+
+    [ObservableProperty]
     public partial bool FpRunAsAdmin { get; set; }
 
     [ObservableProperty]
@@ -30,8 +36,12 @@ public sealed partial class OtherGamesViewModel(MainViewModel app) : ChildViewMo
     public partial bool ShowOpenFuturePinball { get; set; }
 
     [ObservableProperty]
+    public partial bool ShowInstallPinupPlayer { get; set; }
+
+    [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(InstallFuturePinballCommand))]
     [NotifyCanExecuteChangedFor(nameof(InstallBamOpenVrCommand))]
+    [NotifyCanExecuteChangedFor(nameof(InstallPinupPlayerCommand))]
     public partial bool IsInstallingFp { get; set; }
 
     // ---- Pinball FX and Pinball M (UEVR) ----
@@ -58,6 +68,13 @@ public sealed partial class OtherGamesViewModel(MainViewModel app) : ChildViewMo
 
     partial void OnFpRunAsAdminChanged(bool value) => SaveSetting(s => s.FpRunAsAdmin = value);
 
+    partial void OnFpPupVideosDirChanged(string value)
+    {
+        SaveSetting(s => s.FpPupVideosDir = value);
+        App.RefreshSetupStatus();
+        App.Library.RefreshInstalled();
+    }
+
     partial void OnApplyPinballUevrProfileChanged(bool value)
     {
         SaveSetting(s => s.ApplyPinballUevrProfile = value);
@@ -70,6 +87,14 @@ public sealed partial class OtherGamesViewModel(MainViewModel app) : ChildViewMo
     internal override void LoadSettings(AppSettings s)
     {
         FpDir = s.FpDir;
+        FpPupVideosDir = s.FpPupVideosDir;
+        if (
+            string.IsNullOrWhiteSpace(FpPupVideosDir)
+            && PinupPlayerSetup.FindSystemDir(s) is { } systemDir
+        )
+        {
+            FpPupVideosDir = PinupPlayerSetup.PupVideosDir(systemDir);
+        }
         UevrDir = s.UevrDir;
         FpRunAsAdmin = s.FpRunAsAdmin;
         ApplyPinballUevrProfile = s.ApplyPinballUevrProfile;
@@ -78,11 +103,20 @@ public sealed partial class OtherGamesViewModel(MainViewModel app) : ChildViewMo
 
     internal void RefreshStatus()
     {
+        if (
+            string.IsNullOrWhiteSpace(FpPupVideosDir)
+            && PinupPlayerSetup.FindSystemDir(Settings) is { } detectedPlayerDir
+        )
+        {
+            FpPupVideosDir = PinupPlayerSetup.PupVideosDir(detectedPlayerDir);
+        }
+
         ShowOpenFuturePinball = FpSetup.HasFuturePinball(Settings);
         ShowInstallFuturePinball = !ShowOpenFuturePinball;
-        ShowInstallBamOpenVr =
-            ShowOpenFuturePinball && !FpSetup.HasBamOpenVr(Settings);
+        ShowInstallBamOpenVr = ShowOpenFuturePinball && !FpSetup.HasBamOpenVr(Settings);
         FpStatus = Engines.For(TableManifest.FuturePinball).DescribeSetup(Settings);
+        FpPupStatus = PinupPlayerSetup.Describe(Settings);
+        ShowInstallPinupPlayer = PinupPlayerSetup.FindSystemDir(Settings) == null;
         PfxStatus = Engines.For(TableManifest.PinballFx).DescribeSetup(Settings);
         PmStatus = Engines.For(TableManifest.PinballM).DescribeSetup(Settings);
         PfxProfileStatus = DescribeUevrProfile(ZenGames.PinballFx);
@@ -230,8 +264,16 @@ public sealed partial class OtherGamesViewModel(MainViewModel app) : ChildViewMo
     }
 
     [RelayCommand]
-    void OpenFuturePinball() =>
-        Ui.OpenExternal(Path.Combine(Settings.FpDir, "Future Pinball.exe"));
+    async Task BrowseFpPupVideosDirAsync()
+    {
+        if (await Ui.PickFolderAsync("PinUPSystem PUPVideos folder") is { } d)
+        {
+            FpPupVideosDir = d;
+        }
+    }
+
+    [RelayCommand]
+    void OpenFuturePinball() => Ui.OpenExternal(Path.Combine(Settings.FpDir, "Future Pinball.exe"));
 
     bool CanInstallFp() => !IsInstallingFp;
 
@@ -301,6 +343,67 @@ public sealed partial class OtherGamesViewModel(MainViewModel app) : ChildViewMo
         {
             IsInstallingFp = false;
             App.RefreshSetupStatus();
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanInstallFp))]
+    async Task InstallPinupPlayerAsync()
+    {
+        string systemDir;
+        try
+        {
+            systemDir = PinupPlayerSetup.SystemDirForVideos(FpPupVideosDir);
+        }
+        catch (Exception e) when (
+            e is ArgumentException
+                or NotSupportedException
+                or PathTooLongException
+                or InvalidOperationException
+        )
+        {
+            FpPupStatus = "Couldn't prepare the PinUP Player install: " + e.Message;
+            return;
+        }
+
+        if (
+            !await Ui.ConfirmAsync(
+                "Install PinUP Player only",
+                $"Download the official standalone PinUP Player package and install it to:\n{systemDir}\n\n"
+                    + "This does not install PinUP Popper. The official registration script will run as administrator, register PinUP Player with Windows, and open its display setup. It won't install VPX/B2S/VPINMAME drivers. PinUP Player is licensed for non-commercial use; review the official guide and license before continuing.",
+                "Download and install"
+            )
+        )
+        {
+            return;
+        }
+
+        IsInstallingFp = true;
+        var job = new JobItem("PinUP Player only");
+        App.Downloads.Jobs.Insert(0, job);
+        try
+        {
+            await PinupPlayerSetup.InstallAsync(
+                systemDir,
+                job.ProgressReporter,
+                job.Report,
+                job.Cts.Token
+            );
+            FpPupVideosDir = PinupPlayerSetup.PupVideosDir(systemDir);
+            job.Finish("✓ PinUP Player installed and registered. Finish display setup in its configuration window.");
+        }
+        catch (OperationCanceledException) when (job.Cts.IsCancellationRequested)
+        {
+            job.Finish("Cancelled.", error: true);
+        }
+        catch (Exception e)
+        {
+            job.Finish("Failed: " + e.Message, error: true);
+        }
+        finally
+        {
+            IsInstallingFp = false;
+            App.RefreshSetupStatus();
+            App.Library.RefreshInstalled();
         }
     }
 

@@ -110,6 +110,15 @@ public static class PupPackChecks
                 && PupPacks.Describe(sources[0]) == "v3.0.1 by A, B, C +2",
             "menu labels show version, authors and the catalog's note"
         );
+        yield return (
+            VpsCatalog.HasSupportedTables(
+                new VpsGame { TableFiles = [new VpsTableFile { TableFormat = "FP" }] }
+            )
+                && !VpsCatalog.HasSupportedTables(
+                    new VpsGame { TableFiles = [new VpsTableFile { TableFormat = "Other" }] }
+                ),
+            "FP-only catalog games remain available for table matching and add-ons"
+        );
 
         // "incl. PuP" (BTILC 2026): the pack is a second file on the table's own page, with no PuP entry in the catalog.
         var btilc = new VpsGame
@@ -168,6 +177,67 @@ public static class PupPackChecks
         yield return (
             Addons.CanHold(table, settings) && !Addons.CanHold(loose, settings),
             "only tables in their own folder get a PuP pack"
+        );
+
+        var fpPupVideos = Path.Combine(root, "future-pinball", "PinUPSystem", "PUPVideos");
+        Directory.CreateDirectory(fpPupVideos);
+        settings.FpPupVideosDir = fpPupVideos;
+        var fpFolder = Path.Combine(root, "future-pinball", "Tables");
+        Directory.CreateDirectory(fpFolder);
+        var fpTablePath = Path.Combine(fpFolder, "Jaws.fpt");
+        File.WriteAllText(
+            fpTablePath,
+            "Set PuPlayer = CreateObject(\"PinUpPlayer.PinDisplay\")\r\nPuPlayer.Init pBackglass, \"fp_jaws\"\r\n"
+        );
+        var fpTable = new InstalledTable(
+            new TableManifest
+            {
+                Engine = TableManifest.FuturePinball,
+                GameId = "g",
+                GameName = "Jaws",
+                VpxFile = "Jaws.fpt",
+                PupName = "fp_jaws",
+            },
+            fpTablePath,
+            fpFolder
+        );
+        yield return (
+            Addons.Supports(fpTable, AddonKind.Pup)
+                && Addons.CanHold(fpTable, settings, AddonKind.Pup)
+                && !Addons.CanHold(fpTable, settings, AddonKind.AltColor)
+                && !Addons.CanHold(fpTable, settings)
+                && !Addons.CanHold(fpTable, new AppSettings { FpPupVideosDir = "" }, AddonKind.Pup),
+            "Future Pinball tables offer PuP only when the shared PUPVideos folder is configured"
+        );
+        var fpZip = Zip(
+            root,
+            "fp-pup.zip",
+            ("PinUPSystem/PUPVideos/fp_jaws/screens.pup", "s"),
+            ("PinUPSystem/PUPVideos/fp_jaws/playlists.pup", "p"),
+            ("PinUPSystem/PUPVideos/fp_jaws/Backglass/intro.mp4", "v")
+        );
+        var fpExpected = PupPacks.ExpectedNames(fpTable);
+        var fpRecord = PupPacks
+            .Install(fpZip, fpTable, sources[1], fpExpected, settings: settings)
+            .Record;
+        fpTable.Manifest.PupPack = fpRecord;
+        yield return (
+            fpExpected.Script == "fp_jaws"
+                && fpRecord.Folder == "fp_jaws"
+                && File.Exists(Path.Combine(fpPupVideos, "fp_jaws", "screens.pup"))
+                && Addons.StateOf(fpTable, AddonKind.Pup, settings).Tracked?.Folder == "fp_jaws",
+            "Future Pinball PuP installs into shared PUPVideos and tracks only that table's pack"
+        );
+        PupPacks.Remove(fpTable, fpRecord.Folder, settings, removeFiles: false);
+        yield return (
+            File.Exists(Path.Combine(fpPupVideos, "fp_jaws", "screens.pup")),
+            "a shared Future Pinball PuP folder is kept when another table still uses it"
+        );
+        PupPacks.Remove(fpTable, fpRecord.Folder, settings);
+        yield return (
+            !Directory.Exists(Path.Combine(fpPupVideos, "fp_jaws"))
+                && Directory.Exists(fpPupVideos),
+            "Future Pinball PuP removal deletes the pack but keeps PinUPSystem's shared folder"
         );
 
         var names = PupPacks.ExpectedNames(table);

@@ -51,6 +51,52 @@ static class FpSetupChecks
             )
         );
 
+        var playerFiles = Path.Combine(root, "pinup-player-package", "PinUPSystem");
+        Directory.CreateDirectory(playerFiles);
+        File.WriteAllText(Path.Combine(playerFiles, "PinUpPlayer.exe"), "player");
+        File.WriteAllText(Path.Combine(playerFiles, "PinUpPlayerRegister.bat"), "register");
+        var installedPlayer = Path.Combine(root, "pinup-player-installed");
+        Directory.CreateDirectory(Path.Combine(installedPlayer, "PUPVideos"));
+        File.WriteAllText(
+            Path.Combine(installedPlayer, "PUPVideos", "my-pack.txt"),
+            "keep"
+        );
+        PinupPlayerSetup.InstallSystemFiles(playerFiles, installedPlayer);
+        results.Add(
+            (
+                PinupPlayerSetup.IsInstalled(installedPlayer)
+                    && File.ReadAllText(
+                        Path.Combine(installedPlayer, "PUPVideos", "my-pack.txt")
+                    ) == "keep"
+                    && PinupPlayerSetup.FindInstalledSystemDir(
+                        [Path.Combine(root, "missing-player"), installedPlayer]
+                    ) == installedPlayer
+                    && PinupPlayerSetup.FindSystemDir(
+                        new AppSettings
+                        {
+                            FpPupVideosDir = Path.Combine(installedPlayer, "PUPVideos"),
+                        }
+                    ) == installedPlayer
+                    && PinupPlayerSetup.SystemDirForVideos(
+                        Path.Combine(installedPlayer, "PUPVideos")
+                    ) == installedPlayer,
+                "installs standalone PinUP Player files without replacing existing PUPVideos"
+            )
+        );
+        var playerArchive = Path.Combine(root, "pinup-player-test.zip");
+        using (var package = ZipFile.Open(playerArchive, ZipArchiveMode.Create))
+        {
+            Add(package, "PinUPSystem/PinUpPlayer.exe");
+            Add(package, "PinUPSystem/PinUpPlayerRegister.bat");
+            Add(package, "ReadME.txt");
+        }
+        results.Add(
+            (
+                PinupPlayerSetup.IsPlayerArchive(playerArchive),
+                "recognizes the official standalone PinUP Player archive layout"
+            )
+        );
+
         results.Add(
             (
                 FpSetup.HasFuturePinball(settings) && FpSetup.HasBamOpenVr(settings),

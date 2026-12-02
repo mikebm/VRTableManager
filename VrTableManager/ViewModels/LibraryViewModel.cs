@@ -158,6 +158,7 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
             item.IsBusy = _busyTables.Contains(item.Table.TablePath); // keep a running fetch's button greyed after a rescan
             item.RefreshUserArtwork();
             item.Compact = IsCompactCards;
+            App.Addons.RefreshAddonState(item);
             if (item.Table.IsVpx)
             {
                 item.LobbyGenericCabinet = Settings.IsGenericCabinetTable(item.Table.TablePath);
@@ -174,7 +175,6 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
                     item.Table.TablePath,
                     StringComparer.OrdinalIgnoreCase
                 );
-                App.Addons.RefreshAddonState(item);
                 item.AttractAudioSources = App.Media.AttractAudioSourcesFor(item.Table);
                 item.WheelArtSources = App.Media.WheelArtSourcesFor(item.Table);
             }
@@ -188,8 +188,8 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
     internal Task _gameLinking = Task.CompletedTask;
 
     /// <summary>
-    /// Tables copied in by Import tables have no catalog entry, so no picture, backglass, add-ons or rules:
-    /// link the ones that can be matched surely (CatalogLink), once per table. Needs the catalog loaded.
+    /// Imported or older tables may have no catalog entry, so no picture, backglass, add-ons or rules: link the
+    /// ones that can be matched surely (CatalogLink), once per table. Needs the catalog loaded.
     /// </summary>
     internal async Task LinkImportedTablesAsync()
     {

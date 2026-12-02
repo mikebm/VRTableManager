@@ -65,6 +65,9 @@ public sealed class AppSettings
     /// <summary>Future Pinball install folder (contains BAM\FPLoader.exe). Empty until found.</summary>
     public string FpDir { get; set; } = "";
 
+    /// <summary>PinUPSystem's shared PUPVideos folder for Future Pinball packs.</summary>
+    public string FpPupVideosDir { get; set; } = "";
+
     /// <summary>Run FPLoader elevated (shows a Windows UAC prompt for each launch).</summary>
     public bool FpRunAsAdmin { get; set; }
 

@@ -21,7 +21,8 @@ public sealed partial class AddonsViewModel(MainViewModel app) : ChildViewModel(
     {
         var t = slot.Item.Table;
         if (
-            !Addons.CanHold(t, Settings)
+            !Addons.Supports(t, slot.Kind)
+            || t.IsIncomplete
             || t.Manifest.GameId == ""
             || App.Catalog.CatalogGame(t.Manifest.GameId) is not { } game
         )
@@ -50,15 +51,17 @@ public sealed partial class AddonsViewModel(MainViewModel app) : ChildViewModel(
     {
         foreach (var slot in item.Addons)
         {
-            slot.State = Addons.StateOf(item.Table, slot.Kind);
+            slot.State = Addons.StateOf(item.Table, slot.Kind, Settings);
             // Colours and sounds are the ROM's: only a table that runs one can take them. Any table can have a
             // backglass, and the script doesn't say whether it wants one, so it's always offered.
             var hasRom = item.Table.Manifest.RomNames.Count > 0;
             var romFree = slot.Kind is AddonKind.Pup or AddonKind.Backglass;
-            slot.CanAddFile = Addons.CanHold(item.Table, Settings) && (romFree || hasRom);
+            slot.CanAddFile =
+                Addons.CanHold(item.Table, Settings, slot.Kind) && (romFree || hasRom);
             slot.ScriptWantsIt = slot.Kind switch
             {
-                AddonKind.Pup => !string.IsNullOrEmpty(item.Table.Manifest.PupName),
+                AddonKind.Pup => !string.IsNullOrEmpty(item.Table.Manifest.PupName)
+                    || item.Table.Manifest.Engine == TableManifest.FuturePinball,
                 AddonKind.Backglass => true,
                 _ => hasRom,
             };
@@ -75,7 +78,8 @@ public sealed partial class AddonsViewModel(MainViewModel app) : ChildViewModel(
 
         var updates = Addons.FindUpdates(
             App.Library._allInstalled.Select(i => i.Table),
-            App.Catalog._allGames
+            App.Catalog._allGames,
+            Settings
         );
         foreach (var item in App.Library._allInstalled)
         {
@@ -142,6 +146,19 @@ public sealed partial class AddonsViewModel(MainViewModel app) : ChildViewModel(
 
     async Task GetAddonAsync(AddonKind kind, InstalledTable table, VpsGame game, VpsFile file)
     {
+        if (
+            kind == AddonKind.Pup
+            && table.Manifest.Engine == TableManifest.FuturePinball
+            && string.IsNullOrWhiteSpace(Settings.FpPupVideosDir)
+        )
+        {
+            await Ui.ChoiceAsync(
+                "Choose the PinUPSystem PUPVideos folder",
+                "Future Pinball packs use PinUP Player's shared PUPVideos folder. Set it in Setup → Other games before installing this pack.",
+                ["OK"]
+            );
+            return;
+        }
         if (!App.Library.TryBeginBusy(table.TablePath))
         {
             return;
@@ -361,7 +378,15 @@ public sealed partial class AddonsViewModel(MainViewModel app) : ChildViewModel(
                     try
                     {
                         pup = await Task.Run(() =>
-                            PupPacks.Install(downloaded, table, file, names, job.Report, password)
+                            PupPacks.Install(
+                                downloaded,
+                                table,
+                                file,
+                                names,
+                                job.Report,
+                                password,
+                                Settings
+                            )
                         );
                         break;
                     }
@@ -380,7 +405,9 @@ public sealed partial class AddonsViewModel(MainViewModel app) : ChildViewModel(
                         }
                         if (password.Length == 0)
                         {
-                            throw new InvalidDataException("A password is required to unpack this PuP pack.");
+                            throw new InvalidDataException(
+                                "A password is required to unpack this PuP pack."
+                            );
                         }
                     }
                 }
@@ -388,12 +415,21 @@ public sealed partial class AddonsViewModel(MainViewModel app) : ChildViewModel(
                 table.Manifest.PupName ??= names.Script;
                 note =
                     (
-                        names.ScriptTurnsPupOff
-                            ? " The table script has usePUP = False: set it to True (VPX editor → Script) to see the pack."
-                        : Settings.UsePupPlugin
-                            ? " It shows on the cabinet's backglass and DMD in VR."
-                        : " Turn on the PinUP Player plugin in Setup to see it in VR."
-                    ) + pup.Layout.Note($"{PupPacks.FolderName}\\{record.Folder}");
+                        table.Manifest.Engine == TableManifest.FuturePinball
+                            ? " The pack is installed in Future Pinball's configured shared PinUP Player PUPVideos folder."
+                            : (
+                                names.ScriptTurnsPupOff
+                                    ? " The table script has usePUP = False: set it to True (VPX editor → Script) to see the pack."
+                                : Settings.UsePupPlugin
+                                    ? " It shows on the cabinet's backglass and DMD in VR."
+                                : " Turn on the PinUP Player plugin in Setup to see it in VR."
+                            )
+                    )
+                    + pup.Layout.Note(
+                        table.Manifest.Engine == TableManifest.FuturePinball
+                            ? Path.Combine(Settings.FpPupVideosDir, record.Folder)
+                            : $"{PupPacks.FolderName}\\{record.Folder}"
+                    );
             }
             else if (kind == AddonKind.Backglass)
             {
@@ -489,6 +525,25 @@ public sealed partial class AddonsViewModel(MainViewModel app) : ChildViewModel(
             return;
         }
 
+        var sharedInUse =
+            slot.Kind == AddonKind.Pup
+            && table.Manifest.Engine == TableManifest.FuturePinball
+            && App.Library._allInstalled.Any(other =>
+                !ReferenceEquals(other.Table, table)
+                && other.Table.Manifest.Engine == TableManifest.FuturePinball
+                && (
+                    string.Equals(
+                        other.Table.Manifest.PupPack?.Folder,
+                        folder,
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                    || string.Equals(
+                        other.Table.Manifest.PupName,
+                        folder,
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                )
+            );
         var shown = slot.Kind switch
         {
             AddonKind.Pup => $"{PupPacks.FolderName}\\{folder}",
@@ -498,7 +553,15 @@ public sealed partial class AddonsViewModel(MainViewModel app) : ChildViewModel(
         if (
             !await Ui.ConfirmAsync(
                 $"Remove {slot.Name}?",
-                $"Delete {shown} from {slot.Item.Title}'s folder? The table itself stays."
+                slot.Kind == AddonKind.Pup && table.Manifest.Engine == TableManifest.FuturePinball
+                    ? $"Remove {shown} from Future Pinball's shared PinUP Player folder?"
+                        + (
+                            sharedInUse
+                                ? " Another managed table still uses it, so its files will stay."
+                                : ""
+                        )
+                        + " The table itself stays."
+                    : $"Delete {shown} from {slot.Item.Title}'s folder? The table itself stays."
             )
         )
         {
@@ -509,7 +572,7 @@ public sealed partial class AddonsViewModel(MainViewModel app) : ChildViewModel(
         {
             if (slot.Kind == AddonKind.Pup)
             {
-                PupPacks.Remove(table, folder);
+                PupPacks.Remove(table, folder, Settings, removeFiles: !sharedInUse);
             }
             else if (slot.Kind == AddonKind.Backglass)
             {
@@ -540,7 +603,7 @@ public sealed partial class AddonsViewModel(MainViewModel app) : ChildViewModel(
         var t = slot.Item.Table;
         var dir = slot.Kind switch
         {
-            AddonKind.Pup => Path.Combine(t.Folder, PupPacks.FolderName),
+            AddonKind.Pup => PupPacks.VideosDirFor(t, Settings) ?? t.Folder,
             AddonKind.AltSound => Path.Combine(t.Folder, AltPacks.SoundFolder),
             AddonKind.Backglass => t.Folder,
             _ => slot.State.Folders.FirstOrDefault() is { } f

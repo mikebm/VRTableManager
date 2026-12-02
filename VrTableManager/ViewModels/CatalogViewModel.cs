@@ -584,7 +584,7 @@ public sealed partial class CatalogViewModel(MainViewModel app) : ChildViewModel
             // "incl. PuP" tables mostly offer the pack as a second file on their page, which the table download doesn't bring.
             var pupNote =
                 VpsCatalog.HasFeature(tf, PupPacks.BundledFeature)
-                && !PupPacks.StateOf(installed).IsInstalled
+                && !PupPacks.StateOf(installed, Settings).IsInstalled
                     ? " Its PuP pack is a separate file on the table's page: get it from PUP on its card."
                     : "";
             // This job is done; the ROM (if any) gets its own entry in the downloads list.

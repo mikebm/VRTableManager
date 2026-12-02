@@ -86,13 +86,19 @@ public static class VpsCatalog
         await using var stream = File.OpenRead(CachePath);
         var games = await JsonSerializer.DeserializeAsync<List<VpsGame>>(stream, Json, ct) ?? [];
         return games
-            .Where(g => g.TableFiles?.Any(IsVpx) == true)
+            .Where(HasSupportedTables)
             .OrderBy(g => g.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
     }
 
     public static bool IsVpx(VpsTableFile t) =>
         string.Equals(t.TableFormat, "VPX", StringComparison.OrdinalIgnoreCase);
+
+    public static bool IsFuturePinball(VpsTableFile t) =>
+        string.Equals(t.TableFormat, "FP", StringComparison.OrdinalIgnoreCase);
+
+    public static bool HasSupportedTables(VpsGame game) =>
+        game.TableFiles?.Any(t => IsVpx(t) || IsFuturePinball(t)) == true;
 
     public static bool HasFeature(VpsFile f, string feature) =>
         f.Features?.Any(x => string.Equals(x, feature, StringComparison.OrdinalIgnoreCase)) == true;

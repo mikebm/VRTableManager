@@ -31,6 +31,21 @@
               <TextBox Text="{Binding FpDir}" PlaceholderText="C:\Games\Future Pinball" />
               <Button Grid.Column="1" Content="BROWSE" Margin="8,0,0,0" Command="{Binding BrowseFpDirCommand}" />
             </Grid>
+            <TextBlock Classes="muted" TextWrapping="Wrap"
+                       Text="Future Pinball PuP packs need PinUP Player (not the PinUP Popper front-end) and use its shared PUPVideos folder. The app looks for existing installs automatically; set the folder here if needed. VPX packs continue to use each table's own folder." />
+            <TextBlock Classes="body" Foreground="{StaticResource Text}" TextWrapping="Wrap"
+                       Text="{Binding FpPupStatus}" />
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBox Text="{Binding FpPupVideosDir}" PlaceholderText="C:\PinUPSystem\PUPVideos" />
+              <Button Grid.Column="1" Content="BROWSE" Margin="8,0,0,0" Command="{Binding BrowseFpPupVideosDirCommand}" />
+            </Grid>
+            <WrapPanel>
+              <Button Classes="small primary" Content="INSTALL PINUP PLAYER ONLY" Margin="0,0,8,8"
+                      IsVisible="{Binding ShowInstallPinupPlayer}" Command="{Binding InstallPinupPlayerCommand}"
+                      IsEnabled="{Binding !IsInstallingFp}" />
+              <Button Classes="small" Content="OFFICIAL PLAYER INSTALL GUIDE" Margin="0,0,8,8"
+                      Command="{Binding App.OpenPageCommand}" CommandParameter="https://www.nailbuster.com/wikipinup/doku.php?id=pinup_player_install" />
+            </WrapPanel>
             <Button Classes="small" Content="OPEN FUTURE PINBALL" HorizontalAlignment="Left"
                     IsVisible="{Binding ShowOpenFuturePinball}" Command="{Binding OpenFuturePinballCommand}" />
             <CheckBox Content="Run FPLoader as administrator (shows a Windows UAC prompt each launch)" IsChecked="{Binding FpRunAsAdmin}" />

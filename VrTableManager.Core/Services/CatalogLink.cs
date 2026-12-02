@@ -11,12 +11,12 @@ namespace VrTableManager.Services;
 /// </list>
 /// <see cref="TryLink"/> (automatic, after every scan) never sets the table file id: a wrong version shows updates
 /// that aren't. <see cref="AutoLink"/> (when you ask: AUTO-LINK, or after Import tables) also links the version
-/// when <see cref="TableFileGuess"/> is sure of it.
+/// of VPX tables when <see cref="TableFileGuess"/> is sure of it.
 /// </summary>
 public static class CatalogLink
 {
     /// <summary>Bump when matching learns something new, so unlinked tables are tried again.</summary>
-    public const int Version = 1;
+    public const int Version = 2;
 
     /// <summary>Score the name alone needs (see <see cref="TableFileMatch.Score"/>; 1 ≈ every word of the game's name).</summary>
     const double NameOnly = 0.9;
@@ -29,19 +29,22 @@ public static class CatalogLink
 
     /// <summary>
     /// The catalog game the table is, or null when it isn't clear. <paramref name="names"/> are what the table
-    /// is called on disk: its .vpx file name and its folder name.
+    /// is called on disk: its table file name and its folder name.
     /// </summary>
     public static VpsGame? Find(
         IEnumerable<string> romNames,
         IEnumerable<string> names,
-        IReadOnlyList<VpsGame> games
+        IReadOnlyList<VpsGame> games,
+        bool futurePinball = false
     )
     {
-        var vpxGames = games.Where(g => g.TableFiles?.Any(VpsCatalog.IsVpx) == true).ToList();
+        bool HasTableFormat(VpsTableFile f) =>
+            futurePinball ? VpsCatalog.IsFuturePinball(f) : VpsCatalog.IsVpx(f);
+        var candidates = games.Where(g => g.TableFiles?.Any(HasTableFormat) == true).ToList();
         // Score() strips an extension, which would eat "2.0" off a folder name: give every name one.
         var labels = names
             .Where(n => !string.IsNullOrWhiteSpace(n))
-            .Select(n => Path.GetFileNameWithoutExtension(n) + ".vpx")
+            .Select(n => Path.GetFileNameWithoutExtension(n) + (futurePinball ? ".fpt" : ".vpx"))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Select(TableFileMatch.Prepare)
             .ToList();
@@ -53,7 +56,7 @@ public static class CatalogLink
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         if (roms.Count > 0)
         {
-            var byRom = vpxGames
+            var byRom = candidates
                 .Where(g =>
                     g.RomFiles?.Any(r => r.Version is { } v && roms.Contains(v.Trim())) == true
                 )
@@ -68,7 +71,7 @@ public static class CatalogLink
             }
         }
 
-        var ranked = vpxGames
+        var ranked = candidates
             .Select(g => (g, s: Score(g)))
             .Where(x => x.s > 0)
             .OrderByDescending(x => x.s)
@@ -83,21 +86,26 @@ public static class CatalogLink
     }
 
     /// <summary>
-    /// Tries to link an unlinked VPX table and records that it tried. Returns true when the manifest changed
+    /// Tries to link an unlinked VPX or Future Pinball table and records that it tried. Returns true when the manifest changed
     /// (linked, or only marked as tried) and should be saved.
     /// </summary>
     public static bool TryLink(InstalledTable t, IReadOnlyList<VpsGame> games)
     {
         var m = t.Manifest;
+        var futurePinball = m.Engine == TableManifest.FuturePinball;
         if (
-            !t.IsVpx
-            || t.SharedFolder
+            (!t.IsVpx && !futurePinball)
+            || (
+                t.IsVpx
+                && (
+                    t.SharedFolder
+                    // A shared VPX folder cannot safely keep a table-specific manifest.
+                    || !File.Exists(Path.Combine(t.Folder, "vrtm.json"))
+                )
+            )
             || m.GameId != ""
             || m.CatalogLink >= Version
             || games.Count == 0
-            // Only tables with a vrtm.json of their own: writing one into a folder you set up by hand would
-            // make this app treat the folder as its own (Remove deletes the whole folder).
-            || !File.Exists(Path.Combine(t.Folder, "vrtm.json"))
         )
         {
             return false;
@@ -107,7 +115,8 @@ public static class CatalogLink
         var game = Find(
             m.RomNames,
             [Path.GetFileName(t.TablePath), Path.GetFileName(t.Folder), m.GameName],
-            games
+            games,
+            futurePinball
         );
         if (game != null)
         {
@@ -134,7 +143,7 @@ public static class CatalogLink
     }
 
     /// <summary>
-    /// AUTO-LINK (asked for, unlike <see cref="TryLink"/>): links a table to its catalog game, and to the table file
+    /// AUTO-LINK (asked for, unlike <see cref="TryLink"/>): links a VPX table to its catalog game, and to the table file
     /// (version) <see cref="TableFileGuess"/> is sure of, so updates are checked. The manifest needs saving unless
     /// the result is <see cref="AutoLinkResult.Skipped"/>. Reads the .vpx's Table Info, so run it off the UI thread.
     /// </summary>

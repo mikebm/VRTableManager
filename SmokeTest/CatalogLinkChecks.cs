@@ -56,6 +56,44 @@ static class CatalogLinkChecks
             )
         );
 
+        var fpJaws = new VpsGame
+        {
+            Id = "fp-jaws",
+            Name = "Jaws",
+            TableFiles = [new VpsTableFile { Id = "fp-jaws-table", TableFormat = "FP" }],
+            PupPackFiles =
+            [
+                new VpsFile
+                {
+                    Id = "fp-jaws-pup",
+                    Urls = [new VpsUrl { Url = "https://vpuniverse.com/files/file/1-jaws-pup/" }],
+                },
+            ],
+        };
+        var fpTables = Path.Combine(root, "catalog-link", "Future Pinball", "Tables");
+        Directory.CreateDirectory(fpTables);
+        var fpTablePath = Path.Combine(fpTables, "Jaws.fpt");
+        File.WriteAllText(fpTablePath, "table");
+        var fpManifest = new TableManifest
+        {
+            Engine = TableManifest.FuturePinball,
+            GameName = "Jaws",
+            VpxFile = "Jaws.fpt",
+        };
+        var fpTable = new InstalledTable(fpManifest, fpTablePath, fpTables) { SharedFolder = true };
+        var fpLinked = CatalogLink.TryLink(fpTable, [fpJaws]);
+        TableInstaller.SaveManifest(fpTable);
+        results.Add(
+            (
+                fpLinked
+                    && fpManifest.GameId == "fp-jaws"
+                    && fpManifest.TableFileId == ""
+                    && File.Exists(Path.ChangeExtension(fpTablePath, ".vrtm.json"))
+                    && PupPacks.SourcesFor(fpJaws, fpTable).Count == 1,
+                "catalog link: an unlinked Future Pinball table gets its unambiguous game's PuP choices"
+            )
+        );
+
         // The pass over an imported table: links, writes vrtm.json, and only tries once.
         var folder = Path.Combine(root, "catalog-link", "Jurassic Park VPW");
         Directory.CreateDirectory(folder);

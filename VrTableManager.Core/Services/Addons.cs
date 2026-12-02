@@ -2,7 +2,7 @@ using VrTableManager.Models;
 
 namespace VrTableManager.Services;
 
-/// <summary>Catalog extras a VPX table can have beside it, each in its own folder of the table folder.</summary>
+/// <summary>Catalog extras a table can have beside it or in PinUP Player's shared folder.</summary>
 public enum AddonKind
 {
     Pup,
@@ -32,8 +32,8 @@ public sealed record AddonState(InstalledAddon? Tracked, IReadOnlyList<string> F
 
 /// <summary>
 /// What PuP packs, colorizations and AltSound share: catalog links that can be fetched, the record in vrtm.json,
-/// update checks, and unpacking big archives into the table folder. VPX 10.8.1 looks for all of them in the
-/// table's own folder (docs\FileLayout.md): pupvideos\, serum\, vni\ and altsound\.
+/// update checks, and unpacking big archives. VPX add-ons go in the table folder; Future Pinball PuP packs go in
+/// PinUP Player's configured shared folder.
 /// </summary>
 public static class Addons
 {
@@ -52,6 +52,16 @@ public static class Addons
     /// <summary>A table VPX can give add-ons: a VPX table in its own folder (loose .vpx files share one).</summary>
     public static bool CanHold(InstalledTable t, AppSettings s) =>
         t.IsVpx && !t.IsIncomplete && !s.IsTablesRoot(t.Folder);
+
+    public static bool Supports(InstalledTable t, AddonKind kind) =>
+        t.IsVpx
+        || (t.Manifest.Engine == TableManifest.FuturePinball && kind == AddonKind.Pup);
+
+    /// <summary>Future Pinball can have PuP packs in its configured shared PinUP Player folder.</summary>
+    public static bool CanHold(InstalledTable t, AppSettings s, AddonKind kind) =>
+        t.Manifest.Engine == TableManifest.FuturePinball && kind == AddonKind.Pup
+            ? !t.IsIncomplete && !string.IsNullOrWhiteSpace(s.FpPupVideosDir)
+            : CanHold(t, s);
 
     /// <summary>
     /// The file's first link that goes to a download page: not a site's front page or a category listing
@@ -136,10 +146,14 @@ public static class Addons
             _ => game.AltSoundFiles ?? [],
         };
 
-    public static AddonState StateOf(InstalledTable t, AddonKind kind) =>
+    public static AddonState StateOf(
+        InstalledTable t,
+        AddonKind kind,
+        AppSettings? settings = null
+    ) =>
         kind switch
         {
-            AddonKind.Pup => PupPacks.StateOf(t),
+            AddonKind.Pup => PupPacks.StateOf(t, settings),
             AddonKind.Backglass => Backglasses.StateOf(t),
             _ => AltPacks.StateOf(t, kind),
         };
@@ -150,7 +164,8 @@ public static class Addons
     /// </summary>
     public static List<AddonUpdate> FindUpdates(
         IEnumerable<InstalledTable> installed,
-        IReadOnlyList<VpsGame> games
+        IReadOnlyList<VpsGame> games,
+        AppSettings? settings = null
     )
     {
         var byId = games.ToDictionary(g => g.Id);
@@ -180,7 +195,7 @@ public static class Addons
                     ? !TableUpdates.SameVersion(f.Version, rec.Version)
                     : string.IsNullOrWhiteSpace(rec.Version)
                         && f.UpdatedAt > (rec.SourceUpdatedAt ?? long.MaxValue);
-                if (newer && StateOf(t, kind).Tracked != null)
+                if (newer && StateOf(t, kind, settings).Tracked != null)
                 {
                     result.Add(new AddonUpdate(t, game, f, kind));
                 }

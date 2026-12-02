@@ -55,7 +55,7 @@ var vrGames = games
     .ToList();
 var fpGames = games.Where(g => g.TableFiles!.Any(t => t.TableFormat == "FP")).ToList();
 Console.WriteLine(
-    $"catalog: {games.Count} machines with VPX tables, {vrGames.Count} VR-ready, {fpGames.Count} with FP tables"
+    $"catalog: {games.Count} games with supported tables, {vrGames.Count} VPX VR-ready, {fpGames.Count} with FP tables"
 );
 Check(games.Count > 500, "catalog loads");
 Check(vrGames.Count > 50, "VR filter finds tables");
