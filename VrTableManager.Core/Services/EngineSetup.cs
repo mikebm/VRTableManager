@@ -1074,9 +1074,14 @@ public static class Launcher
         {
             throw new InvalidOperationException(
                 vr
-                    ? "BAM-OpenVR's FPLoader.exe wasn't found (Setup → Other games)."
-                    : "BAM's desktop FPLoader.exe wasn't found (Setup → Other games)."
+                    ? "BAM-OpenVR's FPLoader.exe wasn't found (Setup → Future Pinball)."
+                    : "BAM's desktop FPLoader.exe wasn't found (Setup → Future Pinball)."
             );
+        }
+
+        if (s.ApplyFpRecommendedSettings)
+        {
+            FuturePinballProfile.Apply(vr);
         }
 
         return Process.Start(FpStartInfo(s, tablePath, vr))!;

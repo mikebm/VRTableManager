@@ -210,7 +210,7 @@ public static class FuturePinballSetup
             if (!File.Exists(Path.Combine(s.FpDir, "Future Pinball.exe")))
             {
                 throw new InvalidOperationException(
-                    "Future Pinball wasn't found in the selected folder. Set the folder on Setup → Other games, then install BAM-OpenVR."
+                    "Future Pinball wasn't found in the selected folder. Set the folder on Setup → Future Pinball, then install BAM-OpenVR."
                 );
             }
 
@@ -278,7 +278,7 @@ public static class FuturePinballSetup
         )
         {
             throw new InvalidOperationException(
-                "Install Future Pinball first, then choose its folder on Setup → Other games."
+                "Install Future Pinball first, then choose its folder on Setup → Future Pinball."
             );
         }
         if (Process.GetProcessesByName("FPLoader").Length > 0)

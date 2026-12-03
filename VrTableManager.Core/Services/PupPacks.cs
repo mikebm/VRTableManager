@@ -234,7 +234,7 @@ public static class PupPacks
             var pupDir =
                 VideosDirFor(table, settings)
                 ?? throw new InvalidOperationException(
-                    "Choose the PinUPSystem PUPVideos folder on Setup → Other games before installing a Future Pinball PuP pack."
+                    "Choose the PinUPSystem PUPVideos folder on Setup → Future Pinball before installing a Future Pinball PuP pack."
                 );
             var dest = Path.Combine(pupDir, TableInstaller.SafeName(name));
             status?.Invoke(

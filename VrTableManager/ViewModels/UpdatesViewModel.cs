@@ -111,7 +111,7 @@ public sealed partial class UpdatesViewModel(MainViewModel app) : ChildViewModel
                 : bam == null ? $"{bamOpenVrInstalled} Couldn't read the latest version from ravarcade.pl."
                 : bamOpenVrHave == null
                     ? $"{bamOpenVrInstalled} Latest BAM is v{bam}."
-                : $"Latest BAM is v{bam}; {bamOpenVrInstalled} Install or repair it on Setup → Other games.";
+                : $"Latest BAM is v{bam}; {bamOpenVrInstalled} Install or repair it on Setup → Future Pinball.";
 
             App.Library.ApplyTableUpdates();
             LastChecked = $"Checked {DateTime.Now:t}";

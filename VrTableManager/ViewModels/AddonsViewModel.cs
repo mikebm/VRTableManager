@@ -154,7 +154,7 @@ public sealed partial class AddonsViewModel(MainViewModel app) : ChildViewModel(
         {
             await Ui.ChoiceAsync(
                 "Choose the PinUPSystem PUPVideos folder",
-                "Future Pinball packs use PinUP Player's shared PUPVideos folder. Set it in Setup → Other games before installing this pack.",
+                "Future Pinball packs use PinUP Player's shared PUPVideos folder. Set it in Setup → Future Pinball before installing this pack.",
                 ["OK"]
             );
             return;

@@ -33,12 +33,12 @@
             </Grid>
           </RadioButton>
           <RadioButton Classes="setupNav" GroupName="setupNav"
-                       IsChecked="{Binding SetupSection, Converter={x:Static v:Converters.SectionIs}, ConverterParameter=play}">
+                       IsChecked="{Binding SetupSection, Converter={x:Static v:Converters.SectionIs}, ConverterParameter=games}">
             <Grid ColumnDefinitions="30,*">
               <TextBlock Classes="navNum" Text="02" />
               <StackPanel Grid.Column="1">
-                <TextBlock Classes="navTitle" Text="Playing tables" />
-                <TextBlock Classes="navSub" Text="PinMAME, PuP, backglass" />
+                <TextBlock Classes="navTitle" Text="Future Pinball" />
+                <TextBlock Classes="navSub" Text="Desktop, VR, BAM and PuP" />
               </StackPanel>
             </Grid>
           </RadioButton>
@@ -111,12 +111,12 @@
             </Grid>
           </RadioButton>
           <RadioButton Classes="setupNav" GroupName="setupNav"
-                       IsChecked="{Binding SetupSection, Converter={x:Static v:Converters.SectionIs}, ConverterParameter=games}">
+                       IsChecked="{Binding SetupSection, Converter={x:Static v:Converters.SectionIs}, ConverterParameter=uevr}">
             <Grid ColumnDefinitions="30,*">
               <TextBlock Classes="navNum" Text="09" />
               <StackPanel Grid.Column="1">
-                <TextBlock Classes="navTitle" Text="Other games" />
-                <TextBlock Classes="navSub" Text="Future Pinball, Pinball FX &amp; M" />
+                <TextBlock Classes="navTitle" Text="Pinball FX &amp; M" />
+                <TextBlock Classes="navSub" Text="Zen games through UEVR" />
               </StackPanel>
             </Grid>
           </RadioButton>
@@ -154,8 +154,8 @@
     <Panel Grid.Column="1">
       <!-- 01 Visual Pinball X -->
       <setup:VpxSection DataContext="{Binding Vpx}" IsVisible="{Binding $parent.((vm:MainViewModel)DataContext).SetupSection, Converter={x:Static v:Converters.SectionIs}, ConverterParameter=vpx}" />
-      <!-- 02 Playing tables -->
-      <setup:PlaySection DataContext="{Binding Play}" IsVisible="{Binding $parent.((vm:MainViewModel)DataContext).SetupSection, Converter={x:Static v:Converters.SectionIs}, ConverterParameter=play}" />
+      <!-- 02 Future Pinball -->
+      <setup:FuturePinballSection DataContext="{Binding OtherGames}" IsVisible="{Binding $parent.((vm:MainViewModel)DataContext).SetupSection, Converter={x:Static v:Converters.SectionIs}, ConverterParameter=games}" />
       <!-- 03 Controls -->
       <setup:ControlsSection DataContext="{Binding Controls}" IsVisible="{Binding $parent.((vm:MainViewModel)DataContext).SetupSection, Converter={x:Static v:Converters.SectionIs}, ConverterParameter=controls}" />
       <!-- 04 Headset -->
@@ -168,8 +168,8 @@
       <setup:LobbySection DataContext="{Binding Lobby}" IsVisible="{Binding $parent.((vm:MainViewModel)DataContext).SetupSection, Converter={x:Static v:Converters.SectionIs}, ConverterParameter=lobby}" />
       <!-- 08 Downloads -->
       <setup:DownloadsSection DataContext="{Binding Downloads}" IsVisible="{Binding $parent.((vm:MainViewModel)DataContext).SetupSection, Converter={x:Static v:Converters.SectionIs}, ConverterParameter=downloads}" />
-      <!-- 09 Other games -->
-      <setup:OtherGamesSection DataContext="{Binding OtherGames}" IsVisible="{Binding $parent.((vm:MainViewModel)DataContext).SetupSection, Converter={x:Static v:Converters.SectionIs}, ConverterParameter=games}" />
+      <!-- 09 Pinball FX and M -->
+      <setup:OtherGamesSection DataContext="{Binding OtherGames}" IsVisible="{Binding $parent.((vm:MainViewModel)DataContext).SetupSection, Converter={x:Static v:Converters.SectionIs}, ConverterParameter=uevr}" />
       <!-- 10 Updates -->
       <setup:UpdatesSection DataContext="{Binding Updates}" IsVisible="{Binding $parent.((vm:MainViewModel)DataContext).SetupSection, Converter={x:Static v:Converters.SectionIs}, ConverterParameter=updates}" />
       <!-- 11 Maintenance -->

@@ -1,11 +1,11 @@
 # Pinball FX and Pinball M
 
-Zen's Pinball FX and Pinball M (now sold as Pinball FX Midnight) aren't VR games, but [UEVR](https://github.com/praydog/UEVR) can put them in your headset. VR Table Manager sets that up and launches them for you. Future Pinball is on the same Setup page, played in VR through BAM.
+Zen's Pinball FX and Pinball M (now sold as Pinball FX Midnight) aren't VR games, but [UEVR](https://github.com/praydog/UEVR) can put them in your headset. VR Table Manager sets that up and launches them for you. Future Pinball has a separate Setup section and plays in VR through BAM.
 
 ## Setting it up
 
 1. Install Pinball FX or Pinball M from Steam or Epic. The app finds them by itself, and each shows up in My Tables as one entry.
-2. Download UEVR and unzip it somewhere. **Setup → Other games → UEVR DOWNLOAD PAGE** takes you there.
+2. Download UEVR and unzip it somewhere. **Setup → Pinball FX & M → UEVR DOWNLOAD PAGE** takes you there.
 3. On the same page, point **Folder containing UEVRInjector.exe** at that folder.
 
 That's all you need. If you have a community UEVR profile for the game, **IMPORT PROFILE** installs it.
@@ -27,7 +27,7 @@ Before each VR launch, from the app or the VR lobby, the app writes a handful of
 - menus stay in front of you, at a readable size and distance;
 - the Quest controllers are off for the game, and UEVR's own menu only opens on a long thumbstick press, closed at start.
 
-Nothing else in the profile changes, and your original profile is backed up the first time. Under **Setup → Other games**, each game has **RESET TO PINBALL DEFAULTS** and **RESTORE MY ORIGINAL**. Untick **Apply pinball settings to UEVR before each VR launch** to leave the profile alone completely, and untick **Show the 'before you start' checklist before launching** to skip the checklist.
+Nothing else in the profile changes, and your original profile is backed up the first time. Under **Setup → Pinball FX & M**, each game has **RESET TO PINBALL DEFAULTS** and **RESTORE MY ORIGINAL**. Untick **Apply pinball settings to UEVR before each VR launch** to leave the profile alone completely, and untick **Show the 'before you start' checklist before launching** to skip the checklist.
 
 ## Updates
 

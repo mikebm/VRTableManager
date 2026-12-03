@@ -71,6 +71,9 @@ public sealed class AppSettings
     /// <summary>Run FPLoader elevated (shows a Windows UAC prompt for each launch).</summary>
     public bool FpRunAsAdmin { get; set; }
 
+    /// <summary>Apply TerryRed's recommended Future Pinball desktop/VR settings before each table launch.</summary>
+    public bool ApplyFpRecommendedSettings { get; set; } = true;
+
     /// <summary>Folder containing UEVRInjector.exe (Pinball FX in VR). Empty until found.</summary>
     public string UevrDir { get; set; } = "";
 

@@ -1,4 +1,4 @@
-<!-- Setup → 09 Other games. -->
+<!-- Setup → 09 Pinball FX and M. -->
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:VrTableManager.ViewModels"
@@ -14,54 +14,9 @@
       <StackPanel Classes="setupPage">
         <StackPanel Classes="setupHead">
           <TextBlock Classes="eyebrow" Text="09 · TABLES" />
-          <TextBlock Classes="display" FontSize="42" Text="Other games" />
-          <TextBlock Classes="body" Text="Optional: Future Pinball through BAM, and Zen's Pinball FX and Pinball M through UEVR. VPX doesn't need either." />
+          <TextBlock Classes="display" FontSize="42" Text="Pinball FX &amp; M" />
+          <TextBlock Classes="body" Text="Optional Zen pinball games, launched in VR through UEVR." />
         </StackPanel>
-
-        <Border Classes="panel">
-          <StackPanel Spacing="10">
-            <StackPanel Orientation="Horizontal" Spacing="10">
-              <TextBlock Classes="h2" Text="Future Pinball" />
-              <Border Classes="chip quiet" VerticalAlignment="Center"><TextBlock Text="Optional" /></Border>
-            </StackPanel>
-            <TextBlock Classes="body" Foreground="{StaticResource Text}" Text="{Binding FpStatus}" />
-            <TextBlock Classes="muted" TextWrapping="Wrap"
-                       Text="The official Future Pinball + BAM setup wizard opens here; choose the folder shown below. When it finishes, BAM-OpenVR is installed beside desktop BAM automatically. You can also install or repair BAM-OpenVR by itself. Desktop play uses BAM\FPLoader.exe; VR play uses BAM-OpenVR\FPLoader.exe and needs SteamVR (with Quest Link or Virtual Desktop under it). Open Future Pinball below to configure its desktop display and table view; this app doesn't change those settings." />
-            <Grid ColumnDefinitions="*,Auto">
-              <TextBox Text="{Binding FpDir}" PlaceholderText="C:\Games\Future Pinball" />
-              <Button Grid.Column="1" Content="BROWSE" Margin="8,0,0,0" Command="{Binding BrowseFpDirCommand}" />
-            </Grid>
-            <TextBlock Classes="muted" TextWrapping="Wrap"
-                       Text="Future Pinball PuP packs need PinUP Player (not the PinUP Popper front-end) and use its shared PUPVideos folder. The app looks for existing installs automatically; set the folder here if needed. VPX packs continue to use each table's own folder." />
-            <TextBlock Classes="body" Foreground="{StaticResource Text}" TextWrapping="Wrap"
-                       Text="{Binding FpPupStatus}" />
-            <Grid ColumnDefinitions="*,Auto">
-              <TextBox Text="{Binding FpPupVideosDir}" PlaceholderText="C:\PinUPSystem\PUPVideos" />
-              <Button Grid.Column="1" Content="BROWSE" Margin="8,0,0,0" Command="{Binding BrowseFpPupVideosDirCommand}" />
-            </Grid>
-            <WrapPanel>
-              <Button Classes="small primary" Content="INSTALL PINUP PLAYER ONLY" Margin="0,0,8,8"
-                      IsVisible="{Binding ShowInstallPinupPlayer}" Command="{Binding InstallPinupPlayerCommand}"
-                      IsEnabled="{Binding !IsInstallingFp}" />
-              <Button Classes="small" Content="OFFICIAL PLAYER INSTALL GUIDE" Margin="0,0,8,8"
-                      Command="{Binding App.OpenPageCommand}" CommandParameter="https://www.nailbuster.com/wikipinup/doku.php?id=pinup_player_install" />
-            </WrapPanel>
-            <Button Classes="small" Content="OPEN FUTURE PINBALL" HorizontalAlignment="Left"
-                    IsVisible="{Binding ShowOpenFuturePinball}" Command="{Binding OpenFuturePinballCommand}" />
-            <CheckBox Content="Run FPLoader as administrator (shows a Windows UAC prompt each launch)" IsChecked="{Binding FpRunAsAdmin}" />
-            <WrapPanel>
-              <Button Classes="small primary" Content="INSTALL FUTURE PINBALL + BAM" Margin="0,0,8,8"
-                      IsVisible="{Binding ShowInstallFuturePinball}"
-                      Command="{Binding InstallFuturePinballCommand}" IsEnabled="{Binding !IsInstallingFp}" />
-              <Button Classes="small" Content="INSTALL MISSING BAM-OPENVR" Margin="0,0,8,8"
-                      IsVisible="{Binding ShowInstallBamOpenVr}"
-                      Command="{Binding InstallBamOpenVrCommand}" IsEnabled="{Binding !IsInstallingFp}" />
-              <Button Classes="small" Content="BAM DOWNLOAD PAGE" Margin="0,0,8,8" Command="{Binding App.OpenPageCommand}" CommandParameter="https://www.ravarcade.pl/" />
-              <Button Classes="small" Content="BAM OPENVR GUIDE" Margin="0,0,8,8" Command="{Binding App.OpenPageCommand}" CommandParameter="https://pinballnirvana.com/forums/threads/bam-openvr-guide-by-terryred.19916/" />
-            </WrapPanel>
-            <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsInstallingFp}" />
-          </StackPanel>
-        </Border>
 
         <Border Classes="panel">
           <StackPanel Spacing="10">

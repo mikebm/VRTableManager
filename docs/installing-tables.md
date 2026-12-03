@@ -100,7 +100,7 @@ Add-ons are recorded in `vrtm.json`, so when a newer version comes out you get a
 PinUP Player videos for the backglass, DMD and topper. In VR, VPX shows them on the cabinet.
 
 - **What it does:** VPX 10.8.1's PinUP plugin reads packs from the table's own folder, so the pack goes in `pupvideos\<pack>\`. The app finds the actual pack folder anywhere in the download (the one with `screens.pup` and `playlists.pup`) and names it after what the table's script opens, so the script finds it. Only that folder is copied. Option `.bat` files and installers in the pack are never run.
-- **Future Pinball:** packs are installed to PinUP Player's shared `PUPVideos` folder, selected under **Setup → Other games → Future Pinball**. Setup detects common PinUP Player locations and offers the official Player-only install; PinUP Popper is not required. VPX packs remain table-local. The shared folder is used by all Future Pinball tables; removing a pack from one table leaves its files in place while another managed table still tracks that pack.
+- **Future Pinball:** packs are installed to PinUP Player's shared `PUPVideos` folder, selected under **Setup → Future Pinball**. Setup detects common PinUP Player locations and offers the official Player-only install; PinUP Popper is not required. VPX packs remain table-local. The shared folder is used by all Future Pinball tables; removing a pack from one table leaves its files in place while another managed table still tracks that pack.
 - **Fix the PuP DMD for VR** in the **⋯** menu is for tables whose PuP DMD doesn't show on the VR cabinet in VPX 10.8.1. It switches the table's PuP display to VPX's Score View. The original table file is kept, and **Undo the PuP DMD fix** puts it back.
 
 ### Colour DMD
@@ -127,7 +127,7 @@ A `.directb2s` backglass, shown beside the table on the desktop, or in VR when V
 
 ## Turning the plugins on
 
-The add-ons above need VPX's plugins switched on: PinMAME, Serum, VNI, AltSound, PinUP, FlexDMD and B2S. The app turns them on for VR and desktop play by default. Each group has a switch under **Setup → Playing tables**. They're set in the app's VR and desktop settings files, not your own `VPinballX.ini`. See [VPX settings for VR and desktop play](vpx-settings.md).
+The add-ons above need VPX's plugins switched on: PinMAME, Serum, VNI, AltSound, PinUP, FlexDMD and B2S. The app turns them on for VR and desktop play by default. Each group has a switch under **Setup → Visual Pinball X → While playing VPX**. They're set in the app's VR and desktop settings files, not your own `VPinballX.ini`. See [VPX settings for VR and desktop play](vpx-settings.md).
 
 ## Updates
 

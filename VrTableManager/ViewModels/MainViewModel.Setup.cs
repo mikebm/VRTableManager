@@ -10,14 +10,14 @@ public sealed partial class MainViewModel
     public static readonly string[] SetupSections =
     [
         "vpx",
-        "play",
+        "games",
         "controls",
         "headset",
         "fit",
         "graphics",
         "lobby",
         "downloads",
-        "games",
+        "uevr",
         "updates",
         "maintenance",
     ];

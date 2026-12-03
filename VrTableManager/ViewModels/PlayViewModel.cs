@@ -7,10 +7,10 @@ using VrTableManager.Services;
 namespace VrTableManager.ViewModels;
 
 // Playing a table from My Tables (checks before a VR launch, play counts, what VPX logged), per-table VR settings,
-// and Setup → Play.
+// and the launch settings shown on Setup → Visual Pinball X.
 public sealed partial class PlayViewModel(MainViewModel app) : ChildViewModel(app)
 {
-    // ---- Setup → Play ----
+    // ---- Play behavior and VPX settings ----
 
     /// <summary>The window hides while a table runs and comes back when it closes.</summary>
     [ObservableProperty]
@@ -104,6 +104,11 @@ public sealed partial class PlayViewModel(MainViewModel app) : ChildViewModel(ap
             }
             App.Library.PlayStatus = $"Starting {item.Title}…";
             proc = await engine.LaunchAsync(Settings, item.Table, vr, CancellationToken.None);
+            if (item.Table.Manifest.Engine == TableManifest.FuturePinball)
+            {
+                App.RefreshSetupStatus();
+            }
+
             App.Library.PlayStatus = $"Playing {item.Title}…";
             var started = DateTime.Now;
             var path = item.Table.TablePath;

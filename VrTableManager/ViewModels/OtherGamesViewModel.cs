@@ -6,7 +6,7 @@ using VrTableManager.Services;
 
 namespace VrTableManager.ViewModels;
 
-// Setup → Other games: Future Pinball, and Pinball FX / Pinball M through UEVR.
+// Setup → Future Pinball and Pinball FX / Pinball M through UEVR.
 public sealed partial class OtherGamesViewModel(MainViewModel app) : ChildViewModel(app)
 {
     // ---- Future Pinball ----
@@ -24,6 +24,21 @@ public sealed partial class OtherGamesViewModel(MainViewModel app) : ChildViewMo
     public partial bool FpRunAsAdmin { get; set; }
 
     [ObservableProperty]
+    public partial bool ApplyFpRecommendedSettings { get; set; }
+
+    [ObservableProperty]
+    public partial bool ShowRestoreFpSetup { get; set; }
+
+    [ObservableProperty]
+    public partial string FpSettingsStatus { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string FpBamProfilesStatus { get; set; } = "";
+
+    [ObservableProperty]
+    public partial bool ShowInstallFpBamProfiles { get; set; }
+
+    [ObservableProperty]
     public partial string FpStatus { get; set; } = "";
 
     [ObservableProperty]
@@ -39,6 +54,7 @@ public sealed partial class OtherGamesViewModel(MainViewModel app) : ChildViewMo
     public partial bool ShowInstallPinupPlayer { get; set; }
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(InstallFpBamProfilesCommand))]
     [NotifyCanExecuteChangedFor(nameof(InstallFuturePinballCommand))]
     [NotifyCanExecuteChangedFor(nameof(InstallBamOpenVrCommand))]
     [NotifyCanExecuteChangedFor(nameof(InstallPinupPlayerCommand))]
@@ -67,6 +83,16 @@ public sealed partial class OtherGamesViewModel(MainViewModel app) : ChildViewMo
     }
 
     partial void OnFpRunAsAdminChanged(bool value) => SaveSetting(s => s.FpRunAsAdmin = value);
+
+    partial void OnApplyFpRecommendedSettingsChanged(bool value)
+    {
+        SaveSetting(s => s.ApplyFpRecommendedSettings = value);
+        FpSettingsStatus = value
+            ? "Recommended desktop/VR settings will be applied before each table launch."
+            : FuturePinballProfile.HasOriginalBackup
+                ? "Recommended launch settings are off. You can still restore the original registry values."
+                : "Recommended Future Pinball settings are off.";
+    }
 
     partial void OnFpPupVideosDirChanged(string value)
     {
@@ -97,6 +123,7 @@ public sealed partial class OtherGamesViewModel(MainViewModel app) : ChildViewMo
         }
         UevrDir = s.UevrDir;
         FpRunAsAdmin = s.FpRunAsAdmin;
+        ApplyFpRecommendedSettings = s.ApplyFpRecommendedSettings;
         ApplyPinballUevrProfile = s.ApplyPinballUevrProfile;
         ShowZenReminder = s.ShowZenReminder;
     }
@@ -118,6 +145,35 @@ public sealed partial class OtherGamesViewModel(MainViewModel app) : ChildViewMo
         FpPupStatus = PinupPlayerSetup.Describe(Settings);
         ShowInstallPinupPlayer = PinupPlayerSetup.FindSystemDir(Settings) == null;
         PfxStatus = Engines.For(TableManifest.PinballFx).DescribeSetup(Settings);
+        ShowRestoreFpSetup =
+            FuturePinballProfile.HasOriginalBackup
+            || (
+                ShowOpenFuturePinball
+                && FuturePinballBamProfiles.HasBackup(Settings.FpDir)
+            );
+        FpSettingsStatus = ApplyFpRecommendedSettings
+            ? "Recommended desktop/VR settings are applied before each table launch. Your original settings are backed up the first time."
+            : FuturePinballProfile.HasOriginalBackup
+                ? "Recommended launch settings are off. You can still restore the original registry values."
+                : "Recommended Future Pinball settings are off.";
+        ShowInstallFpBamProfiles =
+            ShowOpenFuturePinball
+            && File.Exists(FpSetup.LoaderPath(Settings))
+            && FpSetup.HasBamOpenVr(Settings);
+        try
+        {
+            FpBamProfilesStatus = !ShowOpenFuturePinball
+                ? "Install Future Pinball and both BAM loaders before applying TerryRed's setup."
+                : FuturePinballBamProfiles.IsApplied(Settings.FpDir)
+                    ? "TerryRed's desktop/VR BAM profiles and PinEvent defaults are installed."
+                    : FuturePinballBamProfiles.HasBackup(Settings.FpDir)
+                        ? "TerryRed's setup is not fully applied. VRTM has a backup of the original files."
+                        : "Install TerryRed's BAM profiles and PinEvent defaults from your extracted Essentials package.";
+        }
+        catch (Exception e)
+        {
+            FpBamProfilesStatus = "Couldn't check TerryRed's Future Pinball setup: " + e.Message;
+        }
         PmStatus = Engines.For(TableManifest.PinballM).DescribeSetup(Settings);
         PfxProfileStatus = DescribeUevrProfile(ZenGames.PinballFx);
         PmProfileStatus = DescribeUevrProfile(ZenGames.PinballM);
@@ -274,6 +330,96 @@ public sealed partial class OtherGamesViewModel(MainViewModel app) : ChildViewMo
 
     [RelayCommand]
     void OpenFuturePinball() => Ui.OpenExternal(Path.Combine(Settings.FpDir, "Future Pinball.exe"));
+
+    [RelayCommand]
+    async Task InstallFpBamProfilesAsync()
+    {
+        IsInstallingFp = true;
+        string? failure = null;
+        try
+        {
+            var source = FuturePinballBamProfiles.FindExtractedAioFolder();
+            source ??= await Ui.PickFolderAsync(
+                "Choose the extracted Future Pinball and BAM Essentials folder"
+            );
+            if (source is null)
+            {
+                return;
+            }
+
+            FuturePinballBamProfiles.Install(Settings.FpDir, source);
+            ApplyFpRecommendedSettings = true;
+            FpBamProfilesStatus =
+                "TerryRed's desktop/VR BAM profiles and PinEvent defaults are installed.";
+            App.RefreshSetupStatus();
+        }
+        catch (Exception e)
+        {
+            failure = "Couldn't install BAM profiles: " + e.Message;
+        }
+        finally
+        {
+            IsInstallingFp = false;
+            App.RefreshSetupStatus();
+            if (failure is not null)
+            {
+                FpBamProfilesStatus = failure;
+            }
+        }
+    }
+
+    [RelayCommand]
+    async Task RestoreOriginalFpSetupAsync()
+    {
+        if (
+            !ShowRestoreFpSetup
+            || !await Ui.ConfirmAsync(
+                "Restore original Future Pinball setup",
+                "Restore the original Future Pinball registry settings and BAM profile files saved by VRTM?\n\n"
+                    + "TerryRed's Future Pinball launch settings will be turned off.",
+                "Restore"
+            )
+        )
+        {
+            return;
+        }
+
+        try
+        {
+            var registryBackupExists = FuturePinballProfile.HasOriginalBackup;
+            if (registryBackupExists && !FuturePinballProfile.RestoreOriginal())
+            {
+                throw new InvalidOperationException(
+                    "The saved Future Pinball registry backup is no longer available."
+                );
+            }
+
+            var bamBackupExists =
+                ShowOpenFuturePinball && FuturePinballBamProfiles.HasBackup(Settings.FpDir);
+            if (
+                bamBackupExists
+                && !FuturePinballBamProfiles.RestoreOriginal(Settings.FpDir)
+            )
+            {
+                throw new InvalidOperationException(
+                    "The saved BAM profile backup is no longer available."
+                );
+            }
+
+            ApplyFpRecommendedSettings = false;
+            App.RefreshSetupStatus();
+            FpSettingsStatus = registryBackupExists
+                ? "Original Future Pinball settings restored; TerryRed launch settings are off."
+                : "TerryRed launch settings are off; no registry backup needed restoring.";
+            FpBamProfilesStatus = bamBackupExists
+                ? "Original BAM profiles and PinEvent settings have been restored."
+                : "BAM profiles and PinEvent settings were unchanged.";
+        }
+        catch (Exception e)
+        {
+            FpSettingsStatus = "Couldn't restore the original Future Pinball setup: " + e.Message;
+        }
+    }
 
     bool CanInstallFp() => !IsInstallingFp;
 

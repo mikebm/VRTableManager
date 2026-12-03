@@ -46,7 +46,7 @@
           </StackPanel>
         </Border>
 
-        <Button Classes="small setupNext" Content="NEXT: OTHER GAMES  ›" Command="{Binding App.ShowSetupSectionCommand}" CommandParameter="games" />
+        <Button Classes="small setupNext" Content="NEXT: PINBALL FX &amp; M  ›" Command="{Binding App.ShowSetupSectionCommand}" CommandParameter="uevr" />
       </StackPanel>
     </Grid>
   </ScrollViewer>
