@@ -50,6 +50,7 @@ public static class FuturePinballProfile
     [
         new(gamePlayerPath, "ArcadeMode", 0),
         new(gamePlayerPath, "SecondMonitorEnable", 0),
+        new(gamePlayerPath, "RotateDegrees", 0),
         new(gamePlayerPath, "VerticalSync", vr ? 0 : 1),
         new(gamePlayerPath, "PlayfieldReflections", vr ? 0 : 1),
         new(gamePlayerPath, "RenderBallMirrors", 1),

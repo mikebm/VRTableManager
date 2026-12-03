@@ -284,6 +284,7 @@ static class FpSetupChecks
                 {
                     gamePlayer.SetValue("VerticalSync", 7, RegistryValueKind.DWord);
                     gamePlayer.SetValue("Width", 1600, RegistryValueKind.DWord);
+                    gamePlayer.SetValue("RotateDegrees", 3, RegistryValueKind.DWord);
                 }
                 using (
                     var editor = Registry.CurrentUser.CreateSubKey(editorKey)
@@ -304,6 +305,7 @@ static class FpSetupChecks
                 var vrProfileApplied =
                     backedUp
                     && (int)vrSettings!.GetValue("VerticalSync")! == 0
+                    && (int)vrSettings.GetValue("RotateDegrees")! == 0
                     && (int)vrSettings.GetValue("PlayfieldReflections")! == 0
                     && (int)vrSettings.GetValue("Width")! == 1600
                     && (int)vrEditor!.GetValue("LoadImagesIntoEditor")! == 0;
@@ -317,6 +319,7 @@ static class FpSetupChecks
                 var desktopProfileApplied =
                     !secondBackup
                     && (int)desktopSettings!.GetValue("VerticalSync")! == 1
+                    && (int)desktopSettings.GetValue("RotateDegrees")! == 0
                     && (int)desktopSettings.GetValue("PlayfieldReflections")! == 1
                     && (int)desktopSettings.GetValue("Width")! == 1600;
                 var restored = FuturePinballProfile.RestoreOriginal(
@@ -332,6 +335,7 @@ static class FpSetupChecks
                             && desktopProfileApplied
                             && restored
                             && (int)restoredSettings!.GetValue("VerticalSync")! == 7
+                            && (int)restoredSettings.GetValue("RotateDegrees")! == 3
                             && (int)restoredSettings.GetValue("Width")! == 1600
                             && !restoredSettings.GetValueNames().Contains("PlayfieldReflections")
                             && (int)restoredEditor!.GetValue("LoadImagesIntoEditor")! == 1,
