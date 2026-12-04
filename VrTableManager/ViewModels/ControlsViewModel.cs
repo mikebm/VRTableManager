@@ -1,12 +1,16 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using VrTableManager.Services;
 
 namespace VrTableManager.ViewModels;
 
-/// <summary>One VPX action on Setup → Controls: the key it has in desktop and in VR play.</summary>
-public sealed partial class ControlRow(VpxKeyMap.Control control, bool firstInGroup)
+/// <summary>One VPX action on Setup → VPX controls: its desktop and VR bindings.</summary>
+public sealed partial class ControlRow(
+    VpxKeyMap.Control control,
+    bool firstInGroup
+)
     : ObservableObject
 {
     public VpxKeyMap.Control Control { get; } = control;
@@ -29,9 +33,136 @@ public sealed partial class ControlRow(VpxKeyMap.Control control, bool firstInGr
     public bool CaptureAdds { get; set; }
 }
 
-// Setup → Controls: VPX's keyboard mappings, set here instead of in VPX's in-game menu.
+public sealed partial class FuturePinballSettingRow(
+    string setting,
+    string label,
+    string kind,
+    string value,
+    IReadOnlyList<string> choices
+) : ObservableObject
+{
+    public string Setting { get; } = setting;
+    public string Label { get; } = label;
+    public string Kind { get; } = kind;
+    public bool IsChoice => Choices.Count > 0;
+    public IReadOnlyList<string> Choices { get; } = choices;
+
+    [ObservableProperty]
+    public partial string Value { get; set; } = value;
+}
+
+public sealed partial class FuturePinballAnalogRow(
+    string label,
+    string axisSetting,
+    string gainSetting,
+    string axis,
+    double gain,
+    IReadOnlyList<string> axisChoices,
+    bool isEnabled
+) : ObservableObject
+{
+    public string Label { get; } = label;
+    public string AxisSetting { get; } = axisSetting;
+    public string GainSetting { get; } = gainSetting;
+    [ObservableProperty]
+    public partial IReadOnlyList<string> AxisChoices { get; set; } = axisChoices;
+
+    [ObservableProperty]
+    public partial bool IsEnabled { get; set; } = isEnabled;
+
+    [ObservableProperty]
+    public partial string Axis { get; set; } = axis;
+
+    [ObservableProperty]
+    public partial double Gain { get; set; } = gain;
+
+    public string GainDisplay => Gain.ToString("+0.##;-0.##;0.##", System.Globalization.CultureInfo.InvariantCulture);
+
+    partial void OnGainChanged(double value) => OnPropertyChanged(nameof(GainDisplay));
+}
+
+// Setup → VPX controls: VPX's keyboard mappings, set here instead of in VPX's in-game menu.
 public sealed partial class ControlsViewModel(MainViewModel app) : ChildViewModel(app)
 {
+    bool _updatingFuturePinballRows;
+
+    public IReadOnlyList<string> FuturePinballButtonChoices { get; } =
+    [
+        "Not assigned",
+        "Disabled",
+        .. Enumerable
+            .Range(1, FuturePinballGamepad.MaximumButtonNumber)
+            .Select(n => $"Button {n}"),
+    ];
+
+    public ObservableCollection<string> FuturePinballProfiles { get; } = [];
+    public ObservableCollection<FuturePinballSettingRow> FuturePinballButtonRows { get; } = [];
+    public ObservableCollection<FuturePinballAnalogRow> FuturePinballAnalogRows { get; } = [];
+
+    [ObservableProperty]
+    public partial string? SelectedFuturePinballProfile { get; set; } =
+        FuturePinballGamepad.BuiltInProfiles[0];
+
+    partial void OnSelectedFuturePinballProfileChanged(string? value)
+    {
+        if (value == null || FindFuturePinballBindings(value) is not { } settings)
+        {
+            return;
+        }
+
+        RefreshFuturePinballRows(settings);
+    }
+
+    /// <summary>Result of loading or applying Future Pinball controller profiles.</summary>
+    [ObservableProperty]
+    public partial string FuturePinballGamepadStatus { get; set; } = "";
+
+    [RelayCommand]
+    async Task ApplyFuturePinballBindingsAsync()
+    {
+        var pick = await Ui.ChoiceAsync(
+            "Apply Future Pinball controller settings?",
+            $"This writes the settings for {SelectedFuturePinballProfile} to its Future Pinball controller profile. Other device profiles are not changed.",
+            ["APPLY SETTINGS", "CANCEL"]
+        );
+        if (pick != 0)
+        {
+            return;
+        }
+
+        try
+        {
+            if (!OperatingSystem.IsWindows())
+            {
+                throw new PlatformNotSupportedException(
+                    "Future Pinball controller mappings are stored in the Windows registry."
+                );
+            }
+
+            if (SelectedFuturePinballProfile is not { } profile
+                || FindFuturePinballBindings(profile) is not { } values)
+            {
+                throw new InvalidOperationException("Choose a Future Pinball controller profile first.");
+            }
+
+            FuturePinballGamepadStatus =
+                "✓ "
+                + FuturePinballGamepad.ApplyConfiguredBindings(
+                    new Dictionary<string, Dictionary<string, int>>(
+                        StringComparer.OrdinalIgnoreCase
+                    )
+                    {
+                        [profile] = values,
+                    }
+                );
+        }
+        catch (Exception e)
+        {
+            FuturePinballGamepadStatus =
+                "Couldn't apply Future Pinball's controller mappings: " + e.Message;
+        }
+    }
+
     /// <summary>Result of the last "use my desktop controls" import, shown under the button.</summary>
     [ObservableProperty]
     public partial string ControlsStatus { get; set; } = "";
@@ -104,6 +235,7 @@ public sealed partial class ControlsViewModel(MainViewModel app) : ChildViewMode
     public void RefreshControls()
     {
         ControlsTargetIndex = (int)Settings.ControlsTarget;
+        RefreshFuturePinballProfiles();
         try
         {
             ControlsSupported = VpxKeyMap.IsSupported(Settings);
@@ -138,6 +270,397 @@ public sealed partial class ControlsViewModel(MainViewModel app) : ChildViewMode
         {
             KeyMapStatus = "Couldn't read VPX's controls: " + e.Message;
         }
+    }
+
+    void RefreshFuturePinballProfiles()
+    {
+        Settings.FuturePinballGamepadBindings ??= new(
+            StringComparer.OrdinalIgnoreCase
+        );
+        IReadOnlyList<string> profiles = FuturePinballGamepad.BuiltInProfiles;
+        if (OperatingSystem.IsWindows())
+        {
+            try
+            {
+                profiles = FuturePinballGamepad.DiscoverProfiles();
+            }
+            catch (Exception e)
+            {
+                FuturePinballGamepadStatus =
+                    "Couldn't read Future Pinball's controller profiles: " + e.Message;
+            }
+        }
+
+        var savedProfiles = Settings.FuturePinballGamepadBindings;
+        var settingsChanged = false;
+        foreach (var profile in profiles)
+        {
+            Dictionary<string, int>? actual = null;
+            if (OperatingSystem.IsWindows())
+            {
+                try
+                {
+                    actual = FuturePinballGamepad.ReadProfileSettings(profile);
+                }
+                catch (Exception e)
+                {
+                    FuturePinballGamepadStatus =
+                        "Couldn't read Future Pinball's "
+                        + profile
+                        + " mappings: "
+                        + e.Message;
+                }
+            }
+
+            var bindings = FindFuturePinballBindings(profile);
+            if (bindings == null)
+            {
+                bindings = actual ?? FuturePinballGamepad.DefaultProfileSettings(profile);
+                savedProfiles[profile] = bindings;
+                settingsChanged = true;
+            }
+            else if (actual != null)
+            {
+                foreach (var (key, value) in actual)
+                {
+                    if (!bindings.ContainsKey(key))
+                    {
+                        bindings[key] = value;
+                        settingsChanged = true;
+                    }
+                }
+            }
+        }
+
+        if (
+            !FuturePinballProfiles.SequenceEqual(profiles, StringComparer.OrdinalIgnoreCase)
+        )
+        {
+            FuturePinballProfiles.Clear();
+            foreach (var profile in profiles)
+            {
+                FuturePinballProfiles.Add(profile);
+            }
+        }
+
+        if (
+            SelectedFuturePinballProfile is not { } selected
+            || !profiles.Contains(selected, StringComparer.OrdinalIgnoreCase)
+        )
+        {
+            SelectedFuturePinballProfile = profiles[0];
+        }
+        else
+        {
+            OnSelectedFuturePinballProfileChanged(selected);
+        }
+
+        if (
+            SelectedFuturePinballProfile is { } selectedProfile
+            && FindFuturePinballBindings(selectedProfile) is { } selectedSettings
+        )
+        {
+            RefreshFuturePinballRows(selectedSettings);
+        }
+
+        if (settingsChanged)
+        {
+            try
+            {
+                Settings.Save();
+            }
+            catch (Exception e)
+            {
+                FuturePinballGamepadStatus =
+                    "Couldn't save discovered Future Pinball profiles: " + e.Message;
+            }
+        }
+    }
+
+    Dictionary<string, int>? FindFuturePinballBindings(string profileName) =>
+        Settings.FuturePinballGamepadBindings.FirstOrDefault(pair =>
+            pair.Key.Equals(profileName, StringComparison.OrdinalIgnoreCase)
+        ).Value;
+
+    void RefreshFuturePinballRows(IReadOnlyDictionary<string, int> settings)
+    {
+        _updatingFuturePinballRows = true;
+        try
+        {
+            if (FuturePinballButtonRows.Count == 0)
+            {
+                foreach (var (setting, label) in FuturePinballGamepad.ButtonActions)
+                {
+                    AddSettingRow(
+                        FuturePinballButtonRows,
+                        NewSettingRow(setting, label, "button", settings)
+                    );
+                }
+
+                var analogSettings = new[]
+                {
+                    ("Plunger", "JoypadPlungerAxis", "JoypadPlungerGain"),
+                    ("Nudge X", "JoypadNudgeAxisX", "JoypadNudgeGainX"),
+                    ("Nudge Y", "JoypadNudgeAxisY", "JoypadNudgeGainY"),
+                    ("Test Roller X", "JoypadPinballRollerAxisX", "JoypadPinballRollerGainX"),
+                    ("Test Roller Y", "JoypadPinballRollerAxisY", "JoypadPinballRollerGainY"),
+                };
+                foreach (var (label, axisSetting, gainSetting) in analogSettings)
+                {
+                    var row = NewAnalogRow(
+                        label,
+                        axisSetting,
+                        gainSetting,
+                        settings
+                    );
+                    row.PropertyChanged += SaveFuturePinballAnalogSetting;
+                    FuturePinballAnalogRows.Add(row);
+                }
+            }
+
+            foreach (var row in FuturePinballButtonRows)
+            {
+                if (settings.TryGetValue(row.Setting, out var value))
+                {
+                    row.Value = FormatSettingValue(row.Kind, value);
+                }
+            }
+
+            foreach (var row in FuturePinballAnalogRows)
+            {
+                var profile = SelectedFuturePinballProfile ?? "";
+                row.AxisChoices = FuturePinballGamepad.AxisChoicesForProfile(
+                    profile,
+                    row.AxisSetting
+                );
+                row.IsEnabled = FuturePinballGamepad.IsAxisEnabledForProfile(
+                    profile,
+                    row.AxisSetting
+                );
+                if (settings.TryGetValue(row.AxisSetting, out var axis))
+                {
+                    row.Axis = FuturePinballGamepad.FormatAxis(
+                        profile,
+                        row.AxisSetting,
+                        axis
+                    );
+                }
+
+                if (settings.TryGetValue(row.GainSetting, out var gain))
+                {
+                    row.Gain = gain / 1000d;
+                }
+            }
+        }
+        finally
+        {
+            _updatingFuturePinballRows = false;
+        }
+    }
+
+    void AddSettingRow(
+        ObservableCollection<FuturePinballSettingRow> rows,
+        FuturePinballSettingRow row
+    )
+    {
+        row.PropertyChanged += SaveFuturePinballSetting;
+        rows.Add(row);
+    }
+
+    FuturePinballAnalogRow NewAnalogRow(
+        string label,
+        string axisSetting,
+        string gainSetting,
+        IReadOnlyDictionary<string, int> settings
+    ) =>
+        new(
+            label,
+            axisSetting,
+            gainSetting,
+            FuturePinballGamepad.FormatAxis(
+                SelectedFuturePinballProfile ?? "",
+                axisSetting,
+                settings.GetValueOrDefault(axisSetting, -1)
+            ),
+            settings.GetValueOrDefault(gainSetting, 1000) / 1000d,
+            FuturePinballGamepad.AxisChoicesForProfile(
+                SelectedFuturePinballProfile ?? "",
+                axisSetting
+            ),
+            FuturePinballGamepad.IsAxisEnabledForProfile(
+                SelectedFuturePinballProfile ?? "",
+                axisSetting
+            )
+        );
+
+    FuturePinballSettingRow NewSettingRow(
+        string setting,
+        string label,
+        string kind,
+        IReadOnlyDictionary<string, int> settings
+    )
+    {
+        var choices = kind switch
+        {
+            "button" => FuturePinballButtonChoices,
+            _ => Array.Empty<string>(),
+        };
+        var value = settings.GetValueOrDefault(setting, -1);
+        return new FuturePinballSettingRow(
+            setting,
+            label,
+            kind,
+            FormatSettingValue(kind, value),
+            choices
+        );
+    }
+
+    void SaveFuturePinballSetting(object? sender, PropertyChangedEventArgs e)
+    {
+        if (
+            _updatingFuturePinballRows
+            || e.PropertyName != nameof(FuturePinballSettingRow.Value)
+            || sender is not FuturePinballSettingRow row
+            || SelectedFuturePinballProfile is not { } profile
+            || FindFuturePinballBindings(profile) is not { } settings
+        )
+        {
+            return;
+        }
+
+        if (!TryParseSettingValue(row.Kind, row.Value, out var value))
+        {
+            FuturePinballGamepadStatus = $"Enter a valid {row.Label.ToLowerInvariant()} value.";
+            return;
+        }
+
+        try
+        {
+            FuturePinballGamepad.ValidateSetting(row.Setting, value);
+            settings[row.Setting] = value;
+            Settings.Save();
+            FuturePinballGamepadStatus =
+                "Saved Future Pinball settings. Apply them to update the selected controller profile.";
+        }
+        catch (Exception ex)
+        {
+            FuturePinballGamepadStatus = "Couldn't save Future Pinball settings: " + ex.Message;
+        }
+    }
+
+    void SaveFuturePinballAnalogSetting(object? sender, PropertyChangedEventArgs e)
+    {
+        if (
+            _updatingFuturePinballRows
+            || sender is not FuturePinballAnalogRow row
+            || SelectedFuturePinballProfile is not { } profile
+            || FindFuturePinballBindings(profile) is not { } settings
+        )
+        {
+            return;
+        }
+
+        string setting;
+        int value;
+        if (e.PropertyName == nameof(FuturePinballAnalogRow.Axis))
+        {
+            setting = row.AxisSetting;
+            if (
+                SelectedFuturePinballProfile is not { } selectedProfile
+                || !FuturePinballGamepad.TryParseAxis(
+                    selectedProfile,
+                    row.AxisSetting,
+                    row.Axis,
+                    out value
+                )
+            )
+            {
+                FuturePinballGamepadStatus = $"Choose a valid {row.Label} axis.";
+                return;
+            }
+        }
+        else if (e.PropertyName == nameof(FuturePinballAnalogRow.Gain))
+        {
+            setting = row.GainSetting;
+            value = (int)Math.Round(row.Gain * 1000, MidpointRounding.AwayFromZero);
+        }
+        else
+        {
+            return;
+        }
+
+        try
+        {
+            FuturePinballGamepad.ValidateSetting(setting, value);
+            settings[setting] = value;
+            Settings.Save();
+            FuturePinballGamepadStatus =
+                "Saved Future Pinball settings. Apply them to update the selected controller profile.";
+        }
+        catch (Exception ex)
+        {
+            FuturePinballGamepadStatus = "Couldn't save Future Pinball settings: " + ex.Message;
+        }
+    }
+
+    static string FormatSettingValue(string kind, int value) =>
+        kind switch
+        {
+            "button" => value switch
+            {
+                -1 => "Not assigned",
+                -2 => "Disabled",
+                _ => $"Button {value}",
+            },
+            "toggle" => value == 0 ? "Off" : "On",
+            _ => value.ToString(),
+        };
+
+    static bool TryParseSettingValue(string kind, string? text, out int value)
+    {
+        if (kind == "button")
+        {
+            if (text == "Not assigned")
+            {
+                value = -1;
+                return true;
+            }
+            if (text == "Disabled")
+            {
+                value = -2;
+                return true;
+            }
+
+            if (
+                text is { } choice
+                && choice.StartsWith("Button ", StringComparison.Ordinal)
+                && int.TryParse(choice.AsSpan("Button ".Length), out value)
+            )
+            {
+                return true;
+            }
+        }
+        else if (kind == "toggle")
+        {
+            if (text == "Off")
+            {
+                value = 0;
+                return true;
+            }
+
+            if (text == "On")
+            {
+                value = 1;
+                return true;
+            }
+        }
+        else if (int.TryParse(text, out value))
+        {
+            return true;
+        }
+
+        value = -1;
+        return false;
     }
 
     /// <summary>Controller names by device (<c>SDLJoy_…_1</c>), from VPX's settings and the controllers seen here.</summary>

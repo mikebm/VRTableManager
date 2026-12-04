@@ -42,10 +42,11 @@ Add-ons are matched to the table's ROM and installed where VPX's plugins look. T
 - **Pinball FX and Pinball M** launch in VR through UEVR, with pinball-tuned VR settings. See [Pinball FX and Pinball M](docs/pinball-fx-and-pinball-m.md).
 
 ### Setup
+- Setup is grouped into **VPX**, **General**, **Future Pinball**, and **Other**. VPX installation, controls and VR graphics stay together; shared headset and app settings are under General; Future Pinball has its own setup and controls pages.
 - Installs the official VPX VR build, checks your OpenXR runtime (Meta Quest Link, Virtual Desktop, SteamVR), and sets the refresh rate, spacewarp and graphics quality. Rather tune VPX yourself? Switch the VR graphics off and VR play uses your own settings.
 - Future Pinball runs through BAM. Configure its desktop resolution and table view in Future Pinball itself; VR Table Manager doesn't change those settings. Running BAM as administrator is optional and shows a Windows UAC prompt each time.
 - **FIT VR TO ME** lines every table up the same way, at the right height and real size, so you're not moving each one around in the headset.
-- Set VPX's keys and buttons on the **Controls** page, for desktop and VR or just one of them.
+- Configure VPX keys and buttons on **VPX → VPX controls**; Future Pinball's device-specific buttons and analog controls are on **Future Pinball → Controls**. Xbox and DualSense profile defaults come from the supplied setup guides; Virtual Desktop gamepad support is configured separately.
 - Your own `VPinballX.ini` stays as it is, with separate VR and desktop settings on top. See [VPX settings for VR and desktop play](docs/vpx-settings.md).
 - Copies the tables of another VPX install (with their ROMs, NVRAM, AltSound, AltColor and PuP packs) into the per-table layout, leaving the other install alone.
 - Tells you what went wrong when a table crashes or exits early, from VPX's own log.

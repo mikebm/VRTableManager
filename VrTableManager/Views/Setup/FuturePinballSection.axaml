@@ -1,4 +1,4 @@
-<!-- Setup → 02 Future Pinball. -->
+<!-- Setup → 10 Future Pinball. -->
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:VrTableManager.ViewModels"
@@ -11,7 +11,7 @@
       </Grid.ColumnDefinitions>
       <StackPanel Classes="setupPage">
         <StackPanel Classes="setupHead">
-          <TextBlock Classes="eyebrow" Text="02 · PINBALL" />
+          <TextBlock Classes="eyebrow" Text="10 · FUTURE PINBALL" />
           <TextBlock Classes="display" FontSize="42" Text="Future Pinball" />
           <TextBlock Classes="body" Text="Install and configure Future Pinball for desktop or VR. VPX doesn't require it." />
         </StackPanel>
@@ -89,8 +89,8 @@
           </StackPanel>
         </Border>
 
-        <Button Classes="small setupNext" Content="NEXT: CONTROLS  ›"
-                Command="{Binding App.ShowSetupSectionCommand}" CommandParameter="controls" />
+        <Button Classes="small setupNext" Content="NEXT: FUTURE PINBALL CONTROLS  ›"
+                Command="{Binding App.ShowSetupSectionCommand}" CommandParameter="fp-controls" />
       </StackPanel>
     </Grid>
   </ScrollViewer>

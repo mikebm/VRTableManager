@@ -13,7 +13,7 @@
       </Grid.ColumnDefinitions>
       <StackPanel Classes="setupPage">
         <StackPanel Classes="setupHead">
-          <TextBlock Classes="eyebrow" Text="08 · TABLES" />
+          <TextBlock Classes="eyebrow" Text="07 · GENERAL" />
           <TextBlock Classes="display" FontSize="42" Text="Downloads" />
           <TextBlock Classes="body" Text="Where tables come from, and what happens to the files once they're installed." />
         </StackPanel>
@@ -46,7 +46,7 @@
           </StackPanel>
         </Border>
 
-        <Button Classes="small setupNext" Content="NEXT: PINBALL FX &amp; M  ›" Command="{Binding App.ShowSetupSectionCommand}" CommandParameter="uevr" />
+        <Button Classes="small setupNext" Content="NEXT: UPDATES  ›" Command="{Binding App.ShowSetupSectionCommand}" CommandParameter="updates" />
       </StackPanel>
     </Grid>
   </ScrollViewer>

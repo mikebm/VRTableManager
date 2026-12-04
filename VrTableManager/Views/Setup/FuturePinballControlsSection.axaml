@@ -1,0 +1,81 @@
+<!-- Setup → 11 Future Pinball controls. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:VrTableManager.ViewModels"
+             x:Class="VrTableManager.Views.Setup.FuturePinballControlsSection"
+             x:DataType="vm:ControlsViewModel">
+  <ScrollViewer>
+    <Grid>
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" MaxWidth="980" />
+      </Grid.ColumnDefinitions>
+      <StackPanel Classes="setupPage">
+        <StackPanel Classes="setupHead">
+          <TextBlock Classes="eyebrow" Text="11 · FUTURE PINBALL" />
+          <TextBlock Classes="display" FontSize="42" Text="Future Pinball controls" />
+          <TextBlock Classes="body" TextWrapping="Wrap"
+                     Text="Configure Future Pinball's device-specific controller profiles. Virtual Desktop can expose Quest controllers to Future Pinball as an Xbox gamepad when its gamepad support is enabled." />
+        </StackPanel>
+
+        <Border Classes="panel">
+          <StackPanel Spacing="10">
+            <TextBlock Classes="h2" Text="Controller settings" />
+            <TextBlock Classes="body" TextWrapping="Wrap"
+                       Text="Choose a Future Pinball controller profile, set its button mappings and analog axes/gains, then apply. Buttons match Future Pinball's 1–14 range; analog gain sliders run from -2 to +2." />
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+              <TextBlock Text="Device profile" VerticalAlignment="Center" FontWeight="SemiBold" />
+              <ComboBox Grid.Column="1" ItemsSource="{Binding FuturePinballProfiles}"
+                        SelectedItem="{Binding SelectedFuturePinballProfile}"
+                        MinWidth="320" HorizontalAlignment="Left" />
+            </Grid>
+            <TextBlock Classes="eyebrow" Text="BUTTON MAPPINGS" Margin="0,8,0,0" />
+            <Grid ColumnDefinitions="*,180" ColumnSpacing="12">
+              <TextBlock Classes="muted" Text="FUTURE PINBALL ACTION" />
+              <TextBlock Grid.Column="1" Classes="muted" Text="BUTTON" />
+            </Grid>
+            <ItemsControl ItemsSource="{Binding FuturePinballButtonRows}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:FuturePinballSettingRow">
+                  <Grid ColumnDefinitions="*,180" ColumnSpacing="12" Margin="0,2">
+                    <TextBlock Text="{Binding Label}" VerticalAlignment="Center" FontWeight="SemiBold" />
+                    <ComboBox Grid.Column="1"
+                              ItemsSource="{Binding $parent[ItemsControl].((vm:ControlsViewModel)DataContext).FuturePinballButtonChoices}"
+                              SelectedItem="{Binding Value}" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Classes="eyebrow" Text="PLUNGER, NUDGE &amp; TEST ROLLER" Margin="0,8,0,0" />
+            <ItemsControl ItemsSource="{Binding FuturePinballAnalogRows}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:FuturePinballAnalogRow">
+                  <Grid ColumnDefinitions="120,140,Auto,*,48" ColumnSpacing="8" Margin="0,2"
+                        IsEnabled="{Binding IsEnabled}">
+                    <TextBlock Text="{Binding Label}" VerticalAlignment="Center" FontWeight="SemiBold" />
+                    <ComboBox Grid.Column="1" ItemsSource="{Binding AxisChoices}"
+                              SelectedItem="{Binding Axis}" />
+                    <TextBlock Grid.Column="2" Text="Gain" VerticalAlignment="Center" />
+                    <Slider Grid.Column="3" Minimum="-2" Maximum="2" SmallChange="0.01"
+                            Value="{Binding Gain}" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="4" Text="{Binding GainDisplay}" VerticalAlignment="Center"
+                               HorizontalAlignment="Right" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <WrapPanel>
+              <Button Classes="small" Content="APPLY FUTURE PINBALL SETTINGS"
+                      Command="{Binding ApplyFuturePinballBindingsCommand}" />
+            </WrapPanel>
+            <TextBlock Classes="body" Foreground="{StaticResource Lamp}" TextWrapping="Wrap"
+                       Text="{Binding FuturePinballGamepadStatus}"
+                       IsVisible="{Binding FuturePinballGamepadStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          </StackPanel>
+        </Border>
+
+        <Button Classes="small setupNext" Content="NEXT: PINBALL FX &amp; M  ›"
+                Command="{Binding App.ShowSetupSectionCommand}" CommandParameter="uevr" />
+      </StackPanel>
+    </Grid>
+  </ScrollViewer>
+</UserControl>

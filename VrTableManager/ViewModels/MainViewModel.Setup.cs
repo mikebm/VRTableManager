@@ -10,16 +10,17 @@ public sealed partial class MainViewModel
     public static readonly string[] SetupSections =
     [
         "vpx",
-        "games",
         "controls",
+        "graphics",
         "headset",
         "fit",
-        "graphics",
         "lobby",
         "downloads",
-        "uevr",
         "updates",
         "maintenance",
+        "games",
+        "fp-controls",
+        "uevr",
     ];
 
     [ObservableProperty]

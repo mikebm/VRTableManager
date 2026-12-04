@@ -1,4 +1,4 @@
-<!-- Setup → 09 Pinball FX and M. -->
+<!-- Setup → 12 Other games. -->
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:VrTableManager.ViewModels"
@@ -13,7 +13,7 @@
       </Grid.ColumnDefinitions>
       <StackPanel Classes="setupPage">
         <StackPanel Classes="setupHead">
-          <TextBlock Classes="eyebrow" Text="09 · TABLES" />
+          <TextBlock Classes="eyebrow" Text="12 · OTHER" />
           <TextBlock Classes="display" FontSize="42" Text="Pinball FX &amp; M" />
           <TextBlock Classes="body" Text="Optional Zen pinball games, launched in VR through UEVR." />
         </StackPanel>
@@ -75,7 +75,6 @@
           </StackPanel>
         </Border>
 
-        <Button Classes="small setupNext" Content="NEXT: UPDATES  ›" Command="{Binding App.ShowSetupSectionCommand}" CommandParameter="updates" />
       </StackPanel>
     </Grid>
   </ScrollViewer>

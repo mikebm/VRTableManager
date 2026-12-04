@@ -13,7 +13,7 @@
       </Grid.ColumnDefinitions>
       <StackPanel Classes="setupPage">
         <StackPanel Classes="setupHead">
-          <TextBlock Classes="eyebrow" Text="05 · VIRTUAL REALITY" />
+          <TextBlock Classes="eyebrow" Text="05 · GENERAL" />
           <TextBlock Classes="display" FontSize="42" Text="Fit &amp; position" />
           <TextBlock Classes="body" Text="How high and how far away every VPX table stands in the headset, and how big it is." />
         </StackPanel>
@@ -102,7 +102,7 @@
           </StackPanel>
         </Border>
 
-        <Button Classes="small setupNext" Content="NEXT: VR GRAPHICS  ›" Command="{Binding App.ShowSetupSectionCommand}" CommandParameter="graphics" />
+        <Button Classes="small setupNext" Content="NEXT: VR LOBBY  ›" Command="{Binding App.ShowSetupSectionCommand}" CommandParameter="lobby" />
       </StackPanel>
     </Grid>
   </ScrollViewer>

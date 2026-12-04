@@ -13,7 +13,7 @@
       </Grid.ColumnDefinitions>
       <StackPanel Classes="setupPage">
         <StackPanel Classes="setupHead">
-          <TextBlock Classes="eyebrow" Text="10 · THIS APP" />
+          <TextBlock Classes="eyebrow" Text="08 · GENERAL" />
           <TextBlock Classes="display" FontSize="42" Text="Updates" />
           <TextBlock Classes="body" Text="New versions of this app, your tables and add-ons, VPX, UEVR and BAM, checked each time the app starts." />
         </StackPanel>

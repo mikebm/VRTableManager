@@ -1,4 +1,4 @@
-<!-- Setup → 01 Visual Pinball X. -->
+<!-- Setup → 01 VPX. -->
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:VrTableManager.ViewModels"
@@ -13,9 +13,9 @@
       </Grid.ColumnDefinitions>
       <StackPanel Classes="setupPage">
         <StackPanel Classes="setupHead">
-          <TextBlock Classes="eyebrow" Text="01 · PINBALL" />
+          <TextBlock Classes="eyebrow" Text="01 · VPX" />
           <TextBlock Classes="display" FontSize="42" Text="Visual Pinball X" />
-          <TextBlock Classes="body" Text="VPX, your headset (04) and a table site (08) are all you need. Future Pinball and Zen's Pinball FX/M are optional extras, each with its own setup section." />
+          <TextBlock Classes="body" Text="VPX, your headset (04) and a table site (07) are all you need. Future Pinball and Zen's Pinball FX/M are optional extras, each with its own setup section." />
         </StackPanel>
 
         <Border Classes="panel" BorderBrush="{StaticResource LineHi}">
@@ -170,7 +170,7 @@
           </StackPanel>
         </Border>
 
-        <Button Classes="small setupNext" Content="NEXT: FUTURE PINBALL  ›" Command="{Binding App.ShowSetupSectionCommand}" CommandParameter="games" />
+        <Button Classes="small setupNext" Content="NEXT: VPX CONTROLS  ›" Command="{Binding App.ShowSetupSectionCommand}" CommandParameter="controls" />
       </StackPanel>
     </Grid>
   </ScrollViewer>

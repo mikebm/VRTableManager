@@ -51,6 +51,232 @@ static class FpSetupChecks
                 "Future Pinball does not default to UAC elevation"
             )
         );
+        var gainConversionWorks =
+            FuturePinballGamepad.GainToSliderValue(1000) == 1
+            && FuturePinballGamepad.GainToSliderValue(-1000) == -1
+            && FuturePinballGamepad.SliderValueToGain(1.25) == 1250
+            && FuturePinballGamepad.SliderValueToGain(-2) == -2000;
+        var outOfRangeGainRejected = false;
+        try
+        {
+            FuturePinballGamepad.SliderValueToGain(2.01);
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            outOfRangeGainRejected = true;
+        }
+        results.Add(
+            (
+                gainConversionWorks && outOfRangeGainRejected,
+                "converts Future Pinball analog gain values to the -2 to +2 slider range"
+            )
+        );
+        var mousePlungerChoices = FuturePinballGamepad.AxisChoicesForProfile(
+            "Mouse",
+            "JoypadPlungerAxis"
+        );
+        var mouseRollerChoices = FuturePinballGamepad.AxisChoicesForProfile(
+            "Mouse",
+            "JoypadPinballRollerAxisX"
+        );
+        var controllerChoices = FuturePinballGamepad.AxisChoicesForProfile(
+            "Wireless Controller",
+            "JoypadPlungerAxis"
+        );
+        var axisChoicesMatchFuturePinball =
+            mousePlungerChoices.SequenceEqual(["-none-", "Left-Right", "Up-Down", "Wheel"])
+            && mouseRollerChoices.SequenceEqual(mousePlungerChoices)
+            && controllerChoices.SequenceEqual(["-none-", "X-Axis", "Y-Axis", "Z-Axis"])
+            && !FuturePinballGamepad.IsAxisEnabledForProfile("Mouse", "JoypadNudgeAxisX")
+            && FuturePinballGamepad.IsAxisEnabledForProfile(
+                "Wireless Controller",
+                "JoypadNudgeAxisX"
+            )
+            && FuturePinballGamepad.TryParseAxis(
+                "Mouse",
+                "JoypadPlungerAxis",
+                "Wheel",
+                out var mouseWheelAxis
+            )
+            && mouseWheelAxis == 3
+            && FuturePinballGamepad.FormatAxis(
+                "Mouse",
+                "JoypadPlungerAxis",
+                mouseWheelAxis
+            ) == "Wheel";
+        results.Add(
+            (
+                axisChoicesMatchFuturePinball,
+                "uses mouse-specific plunger and roller axes and disables mouse nudge"
+            )
+        );
+
+        if (OperatingSystem.IsWindows())
+        {
+            var registryPath = $@"SOFTWARE\VrTableManagerSmokeTest\{Guid.NewGuid():N}";
+            var appliedProfiles = false;
+            try
+            {
+                using var joypads = Registry.CurrentUser.CreateSubKey(registryPath)!;
+                using (var xbox = joypads.CreateSubKey("Controller (Xbox One For Windows)")!)
+                {
+                    xbox.SetValue("JoypadStartGame", 99, RegistryValueKind.DWord);
+                    xbox.SetValue("UnrelatedSetting", 77, RegistryValueKind.DWord);
+                }
+
+                using (var generic = joypads.CreateSubKey("Joypad")!)
+                {
+                    generic.SetValue("JoypadPinballRoller", 88, RegistryValueKind.DWord);
+                }
+
+                using (var dualSense = joypads.CreateSubKey("DualSense Wireless Controller")!)
+                {
+                    dualSense.SetValue("UnrelatedSetting", 55, RegistryValueKind.DWord);
+                }
+
+                using (var custom = joypads.CreateSubKey("Custom Pinball Device")!)
+                {
+                    custom.SetValue("JoypadExit", 22, RegistryValueKind.DWord);
+                    custom.SetValue("JoypadRightFlipper", -2, RegistryValueKind.DWord);
+                    custom.SetValue("JoypadPlungerGain", -1000, RegistryValueKind.DWord);
+                    custom.SetValue("UnrelatedSetting", 66, RegistryValueKind.DWord);
+                }
+
+                var profiles = FuturePinballGamepad.DiscoverProfiles(joypads);
+                var dualSenseSettings = FuturePinballGamepad.ReadProfileSettings(
+                    "DualSense Wireless Controller",
+                    joypads
+                );
+                var customSettings = FuturePinballGamepad.ReadProfileSettings(
+                    "Custom Pinball Device",
+                    joypads
+                );
+                results.Add(
+                    (
+                        profiles.Contains("Controller (Xbox One For Windows)")
+                            && profiles.Contains("DualSense Wireless Controller")
+                            && profiles.Contains("Custom Pinball Device")
+                            && dualSenseSettings["JoypadDigitalPlunger"] == 1
+                            && dualSenseSettings["JoypadPlungerAxis"] == 1
+                            && dualSenseSettings["JoypadNudgeGainX"] == 1000
+                            && dualSenseSettings["JoypadPinballRollerAxisX"] == -1
+                            && customSettings["JoypadRightFlipper"] == -2
+                            && customSettings["JoypadPlungerGain"] == -1000,
+                        "discovers controller profiles and reads Future Pinball analog settings"
+                    )
+                );
+
+                var invalidButtonRejected = false;
+                try
+                {
+                    FuturePinballGamepad.ApplyConfiguredBindings(
+                        joypads,
+                        new Dictionary<string, Dictionary<string, int>>
+                        {
+                            ["Joypad"] = new() {                             ["JoypadLeftFlipper"] = 15 },
+                        }
+                    );
+                }
+                catch (ArgumentOutOfRangeException)
+                {
+                    invalidButtonRejected = true;
+                }
+
+                using (var xbox = joypads.OpenSubKey("Controller (Xbox One For Windows)")!)
+                using (var generic = joypads.OpenSubKey("Joypad")!)
+                {
+                    invalidButtonRejected &=
+                        (int)xbox.GetValue("JoypadStartGame", -1) == 99
+                        && (int)generic.GetValue("JoypadPinballRoller", -1) == 88;
+                }
+                results.Add(
+                    (
+                        invalidButtonRejected,
+                        "rejects button numbers above 14 without changing the profiles"
+                    )
+                );
+
+                FuturePinballGamepad.ApplyConfiguredBindings(
+                    joypads,
+                    new Dictionary<string, Dictionary<string, int>>(
+                        StringComparer.OrdinalIgnoreCase
+                    )
+                    {
+                        ["Controller (Xbox One For Windows)"] = new Dictionary<string, int>
+                        {
+                            ["JoypadLeftFlipper"] = 8,
+                            ["JoypadInsertCoin2"] = 2,
+                        },
+                        ["Joypad"] = new Dictionary<string, int>
+                        {
+                            ["JoypadLeftFlipper"] = 4,
+                            ["JoypadInsertCoin2"] = -1,
+                        },
+                        ["DualSense Wireless Controller"] = new Dictionary<string, int>
+                        {
+                            ["JoypadLeftFlipper"] = 6,
+                            ["JoypadRightFlipper"] = 7,
+                            ["JoypadInsertCoin"] = 8,
+                            ["JoypadStartGame"] = 9,
+                            ["JoypadInsertCoin2"] = -1,
+                        },
+                        ["Custom Pinball Device"] = new Dictionary<string, int>
+                        {
+                            ["JoypadLeftFlipper"] = 10,
+                            ["JoypadStartGame"] = 12,
+                            ["JoypadInsertCoin"] = 13,
+                            ["JoypadInsertCoin2"] = -1,
+                        },
+                    }
+                );
+                using var xboxProfile = joypads.OpenSubKey("Controller (Xbox One For Windows)")!;
+                using var genericProfile = joypads.OpenSubKey("Joypad")!;
+                using var dualSenseProfile = joypads.OpenSubKey("DualSense Wireless Controller")!;
+                using var customProfile = joypads.OpenSubKey("Custom Pinball Device")!;
+                var xboxApplied =
+                    (int)xboxProfile.GetValue("JoypadLeftFlipper", -1) == 8
+                    && (int)xboxProfile.GetValue("JoypadRightFlipper", -1) == 5
+                    && (int)xboxProfile.GetValue("JoypadStartGame", -1) == 7
+                    && (int)xboxProfile.GetValue("JoypadPlungerAxis", -1) == 2
+                    && (int)xboxProfile.GetValue("JoypadInsertCoin2", -1) == 2
+                    && (int)xboxProfile.GetValue("UnrelatedSetting", -1) == 77;
+                var genericApplied =
+                    (int)genericProfile.GetValue("JoypadPinballRoller", -1) == 9
+                    && (int)genericProfile.GetValue("JoypadLeftFlipper", -1) == 4
+                    && (int)genericProfile.GetValue("JoypadInsertCoin2", -1) == -1
+                    && (int)genericProfile.GetValue("JoypadSpecial1", -1) == 3;
+                var dualSenseApplied =
+                    (int)dualSenseProfile.GetValue("JoypadLeftFlipper", -1) == 6
+                    && (int)dualSenseProfile.GetValue("JoypadRightFlipper", -1) == 7
+                    && (int)dualSenseProfile.GetValue("JoypadInsertCoin", -1) == 8
+                    && (int)dualSenseProfile.GetValue("JoypadStartGame", -1) == 9
+                    && (int)dualSenseProfile.GetValue("JoypadDigitalPlunger", -1) == 1
+                    && (int)dualSenseProfile.GetValue("JoypadPlungerAxis", -1) == 1
+                    && (int)dualSenseProfile.GetValue("JoypadBackbox", -1) == 13
+                    && (int)dualSenseProfile.GetValue("JoypadToggleHud", -1) == 14
+                    && (int)dualSenseProfile.GetValue("UnrelatedSetting", -1) == 55;
+                var customApplied =
+                    (int)customProfile.GetValue("JoypadLeftFlipper", -1) == 10
+                    && (int)customProfile.GetValue("JoypadExit", -1) == 22
+                    && (int)customProfile.GetValue("JoypadRightFlipper", -1) == -2
+                    && (int)customProfile.GetValue("JoypadPlungerGain", -1) == -1000
+                    && (int)customProfile.GetValue("UnrelatedSetting", -1) == 66
+                    && (int)customProfile.GetValue("JoypadSupport", -1) == 1;
+                appliedProfiles =
+                    xboxApplied && genericApplied && dualSenseApplied && customApplied;
+            }
+            finally
+            {
+                Registry.CurrentUser.DeleteSubKeyTree(registryPath, throwOnMissingSubKey: false);
+            }
+
+            results.Add(
+                (
+                    appliedProfiles,
+                    "applies profile-specific button and analog settings while preserving untouched values"
+                )
+            );
+        }
 
         var playerFiles = Path.Combine(root, "pinup-player-package", "PinUPSystem");
         Directory.CreateDirectory(playerFiles);

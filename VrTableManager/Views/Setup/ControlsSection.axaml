@@ -1,4 +1,4 @@
-<!-- Setup → 03 Controls. -->
+<!-- Setup → 02 VPX controls. -->
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:VrTableManager.ViewModels"
@@ -11,10 +11,10 @@
       </Grid.ColumnDefinitions>
       <StackPanel Classes="setupPage">
         <StackPanel Classes="setupHead">
-          <TextBlock Classes="eyebrow" Text="03 · PINBALL" />
-          <TextBlock Classes="display" FontSize="42" Text="Controls" />
+          <TextBlock Classes="eyebrow" Text="02 · VPX" />
+          <TextBlock Classes="display" FontSize="42" Text="VPX controls" />
           <TextBlock Classes="body" TextWrapping="Wrap"
-                     Text="The keys and buttons VPX uses for each action, set here instead of in VPX's in-game menu. Click SET and press a key, or a button on a game controller or cabinet board (in joystick mode), to make it the action's key or button. ADD gives it another as well, and RESET puts VPX's default key back. The Quest controllers' buttons are set in VPX's menu in the headset." />
+                     Text="Set the keys and buttons VPX uses for each action. Click SET and press a key, or a button on a game controller or cabinet board (in joystick mode), to make it the action's key or button. ADD gives it another as well, and RESET puts VPX's default key back. The Quest controllers' buttons are set in VPX's menu in the headset." />
         </StackPanel>
 
         <Border Classes="panel" IsVisible="{Binding !ControlsSupported}">
@@ -24,6 +24,7 @@
 
         <Border Classes="panel" IsVisible="{Binding ControlsSupported}">
           <StackPanel Spacing="10">
+            <TextBlock Classes="h2" Text="Keys and buttons" />
             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
               <TextBlock Text="Save keys for" VerticalAlignment="Center" FontWeight="SemiBold" />
               <ComboBox Grid.Column="1" ItemsSource="{Binding ControlsTargets}" SelectedIndex="{Binding ControlsTargetIndex}"
@@ -87,7 +88,7 @@
           </StackPanel>
         </Border>
 
-        <Button Classes="small setupNext" Content="NEXT: HEADSET  ›" Command="{Binding App.ShowSetupSectionCommand}" CommandParameter="headset" />
+        <Button Classes="small setupNext" Content="NEXT: VR GRAPHICS  ›" Command="{Binding App.ShowSetupSectionCommand}" CommandParameter="graphics" />
       </StackPanel>
     </Grid>
   </ScrollViewer>

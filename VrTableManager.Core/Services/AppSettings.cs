@@ -74,6 +74,10 @@ public sealed class AppSettings
     /// <summary>Apply TerryRed's recommended Future Pinball desktop/VR settings before each table launch.</summary>
     public bool ApplyFpRecommendedSettings { get; set; } = true;
 
+    /// <summary>Future Pinball controller settings, keyed by device profile and Joypad registry value.</summary>
+    public Dictionary<string, Dictionary<string, int>> FuturePinballGamepadBindings { get; set; } =
+        new(StringComparer.OrdinalIgnoreCase);
+
     /// <summary>Folder containing UEVRInjector.exe (Pinball FX in VR). Empty until found.</summary>
     public string UevrDir { get; set; } = "";
 

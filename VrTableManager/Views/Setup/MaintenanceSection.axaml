@@ -1,4 +1,4 @@
-<!-- Setup → 11 Maintenance. -->
+<!-- Setup → 09 General maintenance. -->
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:VrTableManager.ViewModels"
@@ -13,7 +13,7 @@
       </Grid.ColumnDefinitions>
       <StackPanel Classes="setupPage">
         <StackPanel Classes="setupHead">
-          <TextBlock Classes="eyebrow" Text="11 · THIS APP" />
+          <TextBlock Classes="eyebrow" Text="09 · GENERAL" />
           <TextBlock Classes="display" FontSize="42" Text="Maintenance" />
           <TextBlock Classes="body" Text="When something goes wrong, what's using space, and a backup of what you can't download again." />
         </StackPanel>
@@ -101,6 +101,8 @@
 
         <TextBlock Classes="mono" TextWrapping="Wrap" Margin="0,8,0,0"
                    Text="Table data from the Virtual Pinball Spreadsheet (virtualpinballspreadsheet.github.io). This app doesn't host tables. Thank the authors on the sites you download from. High scores: this program makes use of content from the Pinball Memory Maps project (github.com/tomlogic/pinball-memory-maps), available under the Open Database License (ODbL) v1.0." />
+        <Button Classes="small setupNext" Content="NEXT: FUTURE PINBALL  ›"
+                Command="{Binding App.ShowSetupSectionCommand}" CommandParameter="games" />
       </StackPanel>
     </Grid>
   </ScrollViewer>

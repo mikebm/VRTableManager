@@ -23,7 +23,7 @@ public enum ControlsTarget
 /// </summary>
 public static class VpxKeyMap
 {
-    /// <summary>One VPX action: its <c>Mapping.</c> name, a label, the group it's listed in, and VPX's default key (SDL).</summary>
+    /// <summary>A VPX action and, when shared, its matching Future Pinball Joypad value.</summary>
     public sealed record Control(string Mapping, string Label, string Group, int DefaultKey);
 
     /// <summary>The actions listed on the Setup tab, in order. VPX's default keys are those VPX 10.8.1 writes.</summary>

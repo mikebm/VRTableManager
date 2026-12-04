@@ -13,7 +13,7 @@
       </Grid.ColumnDefinitions>
       <StackPanel Classes="setupPage">
         <StackPanel Classes="setupHead">
-          <TextBlock Classes="eyebrow" Text="04 · VIRTUAL REALITY" />
+          <TextBlock Classes="eyebrow" Text="04 · GENERAL" />
           <TextBlock Classes="display" FontSize="42" Text="Headset" />
           <TextBlock Classes="body"
                      Text="VPX talks to your headset through the PC's OpenXR runtime. Easiest: install the Meta Quest Link app, connect with a USB-C cable or Air Link, and make Meta Quest Link the active OpenXR runtime (Link app → Settings → General). Virtual Desktop (VDXR) and SteamVR also work." />
