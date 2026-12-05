@@ -365,15 +365,17 @@ public sealed partial class AddonsViewModel(MainViewModel app) : ChildViewModel(
         try
         {
             var downloaded = localFile ?? await FetchAddonAsync(kind, file, job);
-            InstalledAddon record;
+            InstalledAddon? record = null;
+            var mediaOnly = false;
+            string? mediaOnlyDestination = null;
             var note = "";
             if (kind == AddonKind.Pup)
             {
                 job.Report("Reading the table script…");
                 var names = await Task.Run(() => PupPacks.ExpectedNames(table));
                 string? password = null;
-                PupInstall pup;
-                while (true)
+                PupInstall? pup = null;
+                while (pup == null && !mediaOnly)
                 {
                     try
                     {
@@ -389,6 +391,52 @@ public sealed partial class AddonsViewModel(MainViewModel app) : ChildViewModel(
                             )
                         );
                         break;
+                    }
+                    catch (InvalidDataException e)
+                        when (
+                            localFile != null
+                            && Addons.IsArchive(localFile)
+                            && PupPacks.IsMissingPackFilesError(e)
+                        )
+                    {
+                        var pupDir =
+                            PupPacks.VideosDirFor(table, Settings)
+                            ?? throw new InvalidOperationException(
+                                "Choose the PinUPSystem PUPVideos folder on Setup → Future Pinball before installing a Future Pinball PuP pack."
+                            );
+                        if (
+                            !await Ui.ConfirmAsync(
+                                "No PuP configuration files found",
+                                "This archive has no screens.pup or playlists.pup, so it may contain media only and won't work as a complete PuP pack.\n\n"
+                                        + $"Extract its contents into a dedicated subfolder under:\n{pupDir}\n\n"
+                                        + "An existing folder with the same name will be replaced. The result will be listed as a media-only install and can be removed separately.",
+                                "EXTRACT ANYWAY"
+                            )
+                        )
+                        {
+                            throw new OperationCanceledException();
+                        }
+
+                        var mediaOnlyFolder = await Task.Run(() =>
+                            PupPacks.ExtractMediaOnly(
+                                downloaded,
+                                table,
+                                job.Report,
+                                password,
+                                Settings
+                            )
+                        );
+                        mediaOnlyDestination = Path.Combine(pupDir, mediaOnlyFolder);
+                        PupPacks.RemoveReplaced(
+                            table,
+                            Addons.Record(table, kind),
+                            mediaOnlyFolder,
+                            App.Library._allInstalled.Select(i => i.Table),
+                            Settings
+                        );
+                        record = Addons.NewRecord(file, PupPacks.FolderName, mediaOnlyFolder);
+                        record.MediaOnly = true;
+                        mediaOnly = true;
                     }
                     catch (ArchivePasswordRequiredException e)
                     {
@@ -411,25 +459,29 @@ public sealed partial class AddonsViewModel(MainViewModel app) : ChildViewModel(
                         }
                     }
                 }
-                record = pup.Record;
-                table.Manifest.PupName ??= names.Script;
-                note =
-                    (
-                        table.Manifest.Engine == TableManifest.FuturePinball
-                            ? " The pack is installed in Future Pinball's configured shared PinUP Player PUPVideos folder."
-                            : (
-                                names.ScriptTurnsPupOff
-                                    ? " The table script has usePUP = False: set it to True (VPX editor → Script) to see the pack."
-                                : Settings.UsePupPlugin
-                                    ? " It shows on the cabinet's backglass and DMD in VR."
-                                : " Turn on the PinUP Player plugin in Setup to see it in VR."
-                            )
-                    )
-                    + pup.Layout.Note(
-                        table.Manifest.Engine == TableManifest.FuturePinball
-                            ? Path.Combine(Settings.FpPupVideosDir, record.Folder)
-                            : $"{PupPacks.FolderName}\\{record.Folder}"
-                    );
+                if (pup is { } installedPup)
+                {
+                    var pupRecord = installedPup.Record;
+                    record = pupRecord;
+                    table.Manifest.PupName ??= names.Script;
+                    note =
+                        (
+                            table.Manifest.Engine == TableManifest.FuturePinball
+                                ? " The pack is installed in Future Pinball's configured shared PinUP Player PUPVideos folder."
+                                : (
+                                    names.ScriptTurnsPupOff
+                                        ? " The table script has usePUP = False: set it to True (VPX editor → Script) to see the pack."
+                                    : Settings.UsePupPlugin
+                                        ? " It shows on the cabinet's backglass and DMD in VR."
+                                    : " Turn on the PinUP Player plugin in Setup to see it in VR."
+                                )
+                        )
+                        + installedPup.Layout.Note(
+                            table.Manifest.Engine == TableManifest.FuturePinball
+                                ? Path.Combine(Settings.FpPupVideosDir, pupRecord.Folder)
+                                : $"{PupPacks.FolderName}\\{pupRecord.Folder}"
+                        );
+                }
             }
             else if (kind == AddonKind.Backglass)
             {
@@ -461,16 +513,22 @@ public sealed partial class AddonsViewModel(MainViewModel app) : ChildViewModel(
                     : " VPX plays it instead of the ROM's own sounds.";
             }
             DownloadsViewModel.CleanJobDownloads(job); // archives can be gigabytes
-            Addons.SetRecord(table, kind, record);
-            TableInstaller.SaveManifest(table);
-            job.Finish(
-                $"✓ {(updating ? "Updated" : "Installed")} {KindName(kind)}{(record.Version is { } v ? " v" + v : "")} "
-                    + (
-                        kind == AddonKind.Backglass
-                            ? $"as {record.Folder}.{note}"
-                            : $"in {record.Location}\\{record.Folder}.{note}"
-                    )
-            );
+            if (record is { } installed)
+            {
+                Addons.SetRecord(table, kind, installed);
+                TableInstaller.SaveManifest(table);
+                job.Finish(
+                    installed.MediaOnly
+                        ? $"✓ Extracted media-only PuP archive into {mediaOnlyDestination}. "
+                            + "It is tracked as installed but has no PuP configuration files."
+                        : $"✓ {(updating ? "Updated" : "Installed")} {KindName(kind)}{(installed.Version is { } v ? " v" + v : "")} "
+                            + (
+                                kind == AddonKind.Backglass
+                                    ? $"as {installed.Folder}.{note}"
+                                    : $"in {installed.Location}\\{installed.Folder}.{note}"
+                            )
+                );
+            }
             App.Library.RefreshInstalled();
         }
         catch (OperationCanceledException)
@@ -527,22 +585,10 @@ public sealed partial class AddonsViewModel(MainViewModel app) : ChildViewModel(
 
         var sharedInUse =
             slot.Kind == AddonKind.Pup
-            && table.Manifest.Engine == TableManifest.FuturePinball
-            && App.Library._allInstalled.Any(other =>
-                !ReferenceEquals(other.Table, table)
-                && other.Table.Manifest.Engine == TableManifest.FuturePinball
-                && (
-                    string.Equals(
-                        other.Table.Manifest.PupPack?.Folder,
-                        folder,
-                        StringComparison.OrdinalIgnoreCase
-                    )
-                    || string.Equals(
-                        other.Table.Manifest.PupName,
-                        folder,
-                        StringComparison.OrdinalIgnoreCase
-                    )
-                )
+            && PupPacks.IsUsedByAnotherFuturePinballTable(
+                table,
+                folder,
+                App.Library._allInstalled.Select(i => i.Table)
             );
         var shown = slot.Kind switch
         {

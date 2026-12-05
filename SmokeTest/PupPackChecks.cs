@@ -228,6 +228,26 @@ public static class PupPackChecks
                 && Addons.StateOf(fpTable, AddonKind.Pup, settings).Tracked?.Folder == "fp_jaws",
             "Future Pinball PuP installs into shared PUPVideos and tracks only that table's pack"
         );
+        var otherFpTable = new InstalledTable(
+            new TableManifest
+            {
+                Engine = TableManifest.FuturePinball,
+                PupName = fpRecord.Folder,
+            },
+            Path.Combine(root, "fp-pup-other", "other.fpt"),
+            Path.Combine(root, "fp-pup-other")
+        );
+        PupPacks.RemoveReplaced(
+            fpTable,
+            fpRecord,
+            "replacement",
+            [fpTable, otherFpTable],
+            settings
+        );
+        yield return (
+            File.Exists(Path.Combine(fpPupVideos, "fp_jaws", "screens.pup")),
+            "replacing a shared Future Pinball PuP preserves the folder used by another table"
+        );
         PupPacks.Remove(fpTable, fpRecord.Folder, settings, removeFiles: false);
         yield return (
             File.Exists(Path.Combine(fpPupVideos, "fp_jaws", "screens.pup")),
@@ -327,7 +347,7 @@ public static class PupPackChecks
                 .name == "mb_106",
             "without a name in the script, the pack keeps its own folder name"
         );
-        bool threw;
+        InvalidDataException? missingPackError = null;
         try
         {
             PupPacks.Install(
@@ -336,15 +356,101 @@ public static class PupPackChecks
                 game.PupPackFiles[1],
                 names
             );
-            threw = false;
         }
-        catch (InvalidDataException)
+        catch (InvalidDataException e)
         {
-            threw = true;
+            missingPackError = e;
         }
         yield return (
-            threw && File.Exists(Path.Combine(folder, "pupvideos", "jaws50", "screens.pup")),
+            missingPackError != null
+                && File.Exists(Path.Combine(folder, "pupvideos", "jaws50", "screens.pup")),
             "an archive with no pack in it is refused and leaves the installed pack alone"
+        );
+        yield return (
+            missingPackError is { } error
+                && PupPacks.IsMissingPackFilesError(error)
+                && !PupPacks.IsMissingPackFilesError(new InvalidDataException("Bad password.")),
+            "only a missing PuP configuration error qualifies for the media-only fallback"
+        );
+
+        var mediaOnlyTableFolder = Path.Combine(root, "pup-media-only");
+        var mediaOnlyTable = new InstalledTable(
+            new TableManifest { GameName = "Media only" },
+            Path.Combine(mediaOnlyTableFolder, "media.vpx"),
+            mediaOnlyTableFolder
+        );
+        var mediaOnlyArchive = Zip(
+            root,
+            "media-only.zip",
+            ("STLE/audioattract/intro.mp3", "audio")
+        );
+        var legacyMediaFolder = Path.Combine(
+            mediaOnlyTableFolder,
+            "pupvideos",
+            "STLE"
+        );
+        Directory.CreateDirectory(legacyMediaFolder);
+        File.WriteAllText(Path.Combine(legacyMediaFolder, "legacy.mp4"), "legacy");
+        var mediaOnlyFolder = PupPacks.ExtractMediaOnly(mediaOnlyArchive, mediaOnlyTable);
+        yield return (
+            mediaOnlyFolder == "STLE"
+                && !File.Exists(Path.Combine(legacyMediaFolder, "legacy.mp4"))
+                && !Directory.Exists(Path.Combine(mediaOnlyTableFolder, "pupvideos", "STLE (2)")),
+            "a media-only install replaces its same-named legacy folder instead of creating a suffixed duplicate"
+        );
+        var oldMediaOnlyFolder = Path.Combine(
+            mediaOnlyTableFolder,
+            "pupvideos",
+            "old-media-only"
+        );
+        Directory.CreateDirectory(oldMediaOnlyFolder);
+        File.WriteAllText(Path.Combine(oldMediaOnlyFolder, "old.mp4"), "old");
+        var oldMediaOnlyRecord = new InstalledAddon
+        {
+            Location = PupPacks.FolderName,
+            Folder = "old-media-only",
+            MediaOnly = true,
+        };
+        mediaOnlyTable.Manifest.PupPack = oldMediaOnlyRecord;
+        PupPacks.RemoveReplaced(
+            mediaOnlyTable,
+            oldMediaOnlyRecord,
+            mediaOnlyFolder,
+            [mediaOnlyTable]
+        );
+        yield return (
+            !Directory.Exists(oldMediaOnlyFolder)
+                && Directory.Exists(Path.Combine(mediaOnlyTableFolder, "pupvideos", mediaOnlyFolder)),
+            "replacing a media-only install removes its old dedicated folder"
+        );
+        var mediaOnlyRecord = Addons.NewRecord(
+            game.PupPackFiles[1],
+            PupPacks.FolderName,
+            mediaOnlyFolder
+        );
+        mediaOnlyRecord.MediaOnly = true;
+        mediaOnlyTable.Manifest.PupPack = mediaOnlyRecord;
+        yield return (
+            File.ReadAllText(
+                Path.Combine(
+                    mediaOnlyTableFolder,
+                    "pupvideos",
+                    mediaOnlyFolder,
+                    "audioattract",
+                    "intro.mp3"
+                )
+            ) == "audio",
+            "a manually accepted media-only archive extracts into its own pupvideos subfolder"
+        );
+        yield return (
+            PupPacks.StateOf(mediaOnlyTable).Tracked?.MediaOnly == true
+                && PupPacks.StateOf(mediaOnlyTable).Folders.Contains(mediaOnlyFolder),
+            "a force-installed media-only archive is shown as installed"
+        );
+        PupPacks.Remove(mediaOnlyTable);
+        yield return (
+            !Directory.Exists(Path.Combine(mediaOnlyTableFolder, "pupvideos")),
+            "removing a tracked media-only install deletes only its dedicated folder"
         );
 
         PupPacks.Remove(table);

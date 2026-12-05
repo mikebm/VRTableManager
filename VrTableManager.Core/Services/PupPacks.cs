@@ -40,6 +40,8 @@ public static class PupPacks
 
     /// <summary>Files that mark a PuP pack folder.</summary>
     static readonly string[] PackFiles = ["screens.pup", "playlists.pup", "triggers.pup"];
+    const string MissingPackFilesMessage =
+        "No PuP pack in the download (no screens.pup or playlists.pup). It may be an add-on for another pack.";
 
     /// <summary>Folder names in packs that hold packs rather than being one.</summary>
     static readonly string[] Containers =
@@ -109,6 +111,14 @@ public static class PupPacks
             .Select(d => Path.GetFileName(d)!)
             .OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
             .ToList();
+        if (
+            t.Manifest.PupPack is { MediaOnly: true } mediaOnly
+            && Directory.Exists(Path.Combine(root, mediaOnly.Folder))
+            && !folders.Contains(mediaOnly.Folder, StringComparer.OrdinalIgnoreCase)
+        )
+        {
+            folders.Add(mediaOnly.Folder);
+        }
         if (t.Manifest.Engine == TableManifest.FuturePinball)
         {
             // PUPVideos is shared by all FP tables; only a pack this table tracks (or names) belongs on its card.
@@ -125,7 +135,7 @@ public static class PupPacks
                 : null;
         // A pack this app installed with none of its videos (before packs shipped like Futurama's were
         // recognised, only one layout's files went in): not installed, so the table offers it again.
-        if (tracked != null && LacksMedia(Path.Combine(root, tracked.Folder)))
+        if (tracked is { MediaOnly: false } && LacksMedia(Path.Combine(root, tracked.Folder)))
         {
             folders.RemoveAll(f => f.Equals(tracked.Folder, StringComparison.OrdinalIgnoreCase));
             tracked = null;
@@ -225,9 +235,7 @@ public static class PupPacks
             var roots = PackRoots(staging);
             if (roots.Count == 0)
             {
-                throw new InvalidDataException(
-                    "No PuP pack in the download (no screens.pup or playlists.pup). It may be an add-on for another pack."
-                );
+                throw new InvalidDataException(MissingPackFilesMessage);
             }
 
             var (root, name) = Choose(roots, staging, expectedNames);
@@ -285,6 +293,76 @@ public static class PupPacks
         }
     }
 
+    public static bool IsMissingPackFilesError(InvalidDataException error) =>
+        error.Message.Equals(MissingPackFilesMessage, StringComparison.Ordinal);
+
+    /// <summary>Extracts a manually selected media-only archive into the table's PuPVideos directory.</summary>
+    public static string ExtractMediaOnly(
+        string archive,
+        InstalledTable table,
+        Action<string>? status = null,
+        string? password = null,
+        AppSettings? settings = null
+    )
+    {
+        if (!Addons.IsArchive(archive))
+        {
+            throw new InvalidDataException(
+                $"Expected a PuP pack archive, got {Path.GetFileName(archive)}."
+            );
+        }
+
+        var pupDir =
+            VideosDirFor(table, settings)
+            ?? throw new InvalidOperationException(
+                "Choose the PinUPSystem PUPVideos folder on Setup → Future Pinball before installing a Future Pinball PuP pack."
+            );
+        var staging = Addons.StagingDir("pup-media");
+        try
+        {
+            status?.Invoke("Unpacking the media-only PuP archive…");
+            TableInstaller.Extract(archive, staging, password);
+            var directories = Directory.EnumerateDirectories(staging).ToList();
+            var files = Directory.EnumerateFiles(staging).ToList();
+            var (source, name) =
+                directories.Count == 1 && files.Count == 0
+                    ? (directories[0], Path.GetFileName(directories[0]))
+                    : (staging, Path.GetFileNameWithoutExtension(archive));
+            var safeName = TableInstaller.SafeName(name);
+            var dest = Path.Combine(pupDir, safeName);
+            if (File.Exists(dest))
+            {
+                throw new IOException(
+                    $"A file named {Path.GetFileName(dest)} already exists in the PuPVideos folder."
+                );
+            }
+
+            status?.Invoke($"Installing media into {FolderName}\\{Path.GetFileName(dest)}…");
+            var fresh = dest + Addons.NewSuffix;
+            Addons.CleanUpSwap(dest);
+            try
+            {
+                Addons.MoveTree(source, fresh);
+                Addons.SwapIn(fresh, dest);
+            }
+            catch
+            {
+                Addons.TryDeleteFolder(fresh);
+                throw;
+            }
+
+            return Path.GetFileName(dest);
+        }
+        finally
+        {
+            try
+            {
+                Directory.Delete(staging, true);
+            }
+            catch { }
+        }
+    }
+
     /// <summary>Deletes the pack this app installed (or, given a name, that pack folder) from the table's pupvideos\.</summary>
     public static void Remove(
         InstalledTable table,
@@ -312,6 +390,49 @@ public static class PupPacks
         {
             Addons.DeleteIfEmpty(pupDir);
         }
+    }
+
+    public static bool IsUsedByAnotherFuturePinballTable(
+        InstalledTable table,
+        string folder,
+        IEnumerable<InstalledTable> tables
+    ) =>
+        table.Manifest.Engine == TableManifest.FuturePinball
+        && tables.Any(other =>
+            !ReferenceEquals(other, table)
+            && other.Manifest.Engine == TableManifest.FuturePinball
+            && (
+                string.Equals(
+                    other.Manifest.PupPack?.Folder,
+                    folder,
+                    StringComparison.OrdinalIgnoreCase
+                )
+                || string.Equals(
+                    other.Manifest.PupName,
+                    folder,
+                    StringComparison.OrdinalIgnoreCase
+                )
+            )
+        );
+
+    public static void RemoveReplaced(
+        InstalledTable table,
+        InstalledAddon? previous,
+        string replacementFolder,
+        IEnumerable<InstalledTable> tables,
+        AppSettings? settings = null
+    )
+    {
+        if (
+            previous == null
+            || previous.Folder.Equals(replacementFolder, StringComparison.OrdinalIgnoreCase)
+            || IsUsedByAnotherFuturePinballTable(table, previous.Folder, tables)
+        )
+        {
+            return;
+        }
+
+        Remove(table, previous.Folder, settings);
     }
 
     static IReadOnlyList<string> PupNamesForState(InstalledTable table) =>

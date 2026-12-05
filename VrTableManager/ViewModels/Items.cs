@@ -1011,7 +1011,9 @@ public sealed partial class AddonSlot : ObservableObject
     public string Status =>
         Update is { } u ? $"{Name}: new version {u.Label}"
         : State.Tracked is { } t
-            ? $"{Name}{(t.Version is { } v ? " v" + v.Trim().TrimStart('v', 'V') : "")} installed{Format(t.Location)}"
+            ? $"{Name}{(t.Version is { } v ? " v" + v.Trim().TrimStart('v', 'V') : "")} installed"
+                + (t.MediaOnly ? " (media only)" : "")
+                + Format(t.Location)
         : State.IsInstalled ? $"{Name} installed ({string.Join(", ", State.Folders)})"
         : "";
 

@@ -128,4 +128,7 @@ public sealed class InstalledAddon
 
     /// <summary>VPS UpdatedAt (epoch ms) of the pack when it was installed.</summary>
     public long? SourceUpdatedAt { get; set; }
+
+    /// <summary>True when this folder contains media extracted without PuP configuration files.</summary>
+    public bool MediaOnly { get; set; }
 }
