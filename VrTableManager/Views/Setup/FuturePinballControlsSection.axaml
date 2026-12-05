@@ -22,6 +22,8 @@
             <TextBlock Classes="h2" Text="Controller settings" />
             <TextBlock Classes="body" TextWrapping="Wrap"
                        Text="Choose a Future Pinball controller profile, set its button mappings and analog axes/gains, then apply. Buttons match Future Pinball's 1–14 range; analog gain sliders run from -2 to +2." />
+            <TextBlock Classes="body" Foreground="{StaticResource Lamp}" TextWrapping="Wrap"
+                       Text="Important: Editing a profile only saves it in VR Table Manager. Select each controller profile you use and click APPLY FUTURE PINBALL SETTINGS to write it to Future Pinball. Apply again after making further changes." />
             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
               <TextBlock Text="Device profile" VerticalAlignment="Center" FontWeight="SemiBold" />
               <ComboBox Grid.Column="1" ItemsSource="{Binding FuturePinballProfiles}"
