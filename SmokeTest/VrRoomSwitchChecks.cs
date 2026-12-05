@@ -96,6 +96,51 @@ static class VrRoomSwitchChecks
             )
         );
 
+        // The script's original switch is restored as soon as the VPX process exits, not just on a later launch.
+        var exited = Table(root, "exit restore", getaway);
+        var exitLaunch = VrRoomSwitch.PrepareForLaunch(exited, vr: true, enabled: true);
+        var restoredAtExit = VrRoomSwitch.Restore(exitLaunch);
+        results.Add(
+            (
+                restoredAtExit == "VRRoom back to the table's own 0"
+                    && Sidecar(exited) == null
+                    && !File.Exists(VrRoomSwitch.NotePath(exited)),
+                "VR room switch: when play exits, its copy and note are removed and the table's own switch is restored"
+            )
+        );
+
+        // Even if the table's script is updated during play, restore the value captured when this launch began.
+        var changedDuringPlay = Table(root, "changed during play", getaway);
+        var updateLaunch = VrRoomSwitch.PrepareForLaunch(changedDuringPlay, vr: true, enabled: true);
+        var updatedScript = getaway.Replace("VRRoom = 0", "VRRoom = 1") + "' v2\r\n";
+        File.Delete(changedDuringPlay);
+        Table(root, "changed during play", updatedScript);
+        VrRoomSwitch.Restore(updateLaunch);
+        results.Add(
+            (
+                Sidecar(changedDuringPlay)
+                    == updatedScript.Replace("VRRoom = 1        '", "VRRoom = 0        '")
+                    && File.Exists(VrRoomSwitch.NotePath(changedDuringPlay)),
+                "VR room switch: restoring after a table update keeps the launch-time switch value in the updated script"
+            )
+        );
+
+        // A previous launch's delayed exit callback must not restore over a newer launch.
+        var overlapping = Table(root, "overlapping launches", getaway);
+        var earlierLaunch = VrRoomSwitch.PrepareForLaunch(overlapping, vr: true, enabled: true);
+        var laterLaunch = VrRoomSwitch.PrepareForLaunch(overlapping, vr: true, enabled: true);
+        var staleRestore = VrRoomSwitch.Restore(earlierLaunch);
+        var stillLaterLaunch = Sidecar(overlapping);
+        VrRoomSwitch.Restore(laterLaunch);
+        results.Add(
+            (
+                staleRestore == null
+                    && stillLaterLaunch == getaway.Replace("VRRoom = 0        '", "VRRoom = 1        '")
+                    && Sidecar(overlapping) == null,
+                "VR room switch: a stale exit restore cannot overwrite a newer launch"
+            )
+        );
+
         // Turning the option off puts the table back at its next launch.
         VrRoomSwitch.Prepare(vpx, vr: true, enabled: true);
         VrRoomSwitch.Prepare(vpx, vr: true, enabled: false);
@@ -137,6 +182,14 @@ static class VrRoomSwitchChecks
                     && Sidecar(own) == mine
                     && !File.Exists(VrRoomSwitch.NotePath(own)),
                 "VR room switch: a .vbs of the user's own is switched in place and put back, keeping their edits"
+            )
+        );
+        VrRoomSwitch.Prepare(own, vr: true, enabled: true);
+        VrRoomSwitch.Restore(own);
+        results.Add(
+            (
+                Sidecar(own) == mine && !File.Exists(VrRoomSwitch.NotePath(own)),
+                "VR room switch: when play exits, a user's own script is restored without losing their edits"
             )
         );
 

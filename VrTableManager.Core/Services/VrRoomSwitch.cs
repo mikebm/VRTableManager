@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -15,8 +16,8 @@ namespace VrTableManager.Services;
 /// Before VPX starts, this sets the switch for the mode being played: on (the table's own room choice, or 1) for
 /// VR, 0 for desktop. It never touches the .vpx: VPX 10.8 plays <c>&lt;table&gt;.vbs</c> next to the table in place
 /// of its built-in script, so the change is a copy of the script there. What the table had is kept in
-/// <c>&lt;table&gt;.vpx.vrroom</c>; once a launch wants the table's own value again, the copy is removed (or a
-/// script of the user's own is put back to its value) along with that note.
+/// <c>&lt;table&gt;.vpx.vrroom</c>; when the table exits, its own value is restored (removing the copy when it is no
+/// longer needed, or putting a script of the user's own back to its value) along with that note.
 /// </para>
 /// <para>
 /// In VR it also carries <see cref="VrBackglass"/>' block moving VPX's backglass onto a blank cabinet backglass.
@@ -48,6 +49,15 @@ public static partial class VrRoomSwitch
     /// <param name="ScriptHash">The table's built-in script the copy was made from.</param>
     /// <param name="WrittenHash">What this app last wrote to its copy; a copy changed since is the user's.</param>
     sealed record Note(int Own, bool Created, string? ScriptHash, string? WrittenHash = null);
+
+    /// <summary>A prepared VPX launch and the generation that owns its eventual restoration.</summary>
+    public sealed record Launch(string Vpx, long Generation, string? Changed);
+
+    static readonly object LaunchGate = new();
+    static readonly Dictionary<string, long> Launches = new(
+        OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal
+    );
+    static long nextLaunch;
 
     public static string ScriptPath(string vpx) => Path.ChangeExtension(vpx, ".vbs");
 
@@ -113,9 +123,139 @@ public static partial class VrRoomSwitch
         VrBackglass.Placement? backglass = null
     )
     {
+        lock (LaunchGate)
+        {
+            try
+            {
+                return PrepareCore(vpx, vr, enabled, fixPupRoot, backglass);
+            }
+            catch (Exception e)
+            {
+                return "VR room switch skipped: " + e.Message;
+            }
+        }
+    }
+
+    /// <summary>Prepares a script and tracks this launch so an older exit callback cannot overwrite it.</summary>
+    public static Launch PrepareForLaunch(
+        string vpx,
+        bool vr,
+        bool enabled,
+        bool fixPupRoot = true,
+        VrBackglass.Placement? backglass = null
+    )
+    {
+        lock (LaunchGate)
+        {
+            var key = Path.GetFullPath(vpx);
+            var generation = ++nextLaunch;
+            Launches[key] = generation;
+            string? changed;
+            try
+            {
+                changed = PrepareCore(vpx, vr, enabled, fixPupRoot, backglass);
+            }
+            catch (Exception e)
+            {
+                changed = "VR room switch skipped: " + e.Message;
+            }
+            return new Launch(vpx, generation, changed);
+        }
+    }
+
+    /// <summary>Restores the launch-time room-switch value, preserving any needed script fixes.</summary>
+    public static string? Restore(string vpx, bool fixPupRoot = true)
+    {
+        lock (LaunchGate)
+        {
+            return RestoreCore(vpx, fixPupRoot);
+        }
+    }
+
+    /// <summary>Restores only if <paramref name="launch"/> is still the latest launch for its table.</summary>
+    public static string? Restore(Launch launch, bool fixPupRoot = true)
+    {
+        lock (LaunchGate)
+        {
+            var key = Path.GetFullPath(launch.Vpx);
+            if (!Launches.TryGetValue(key, out var generation) || generation != launch.Generation)
+            {
+                return null;
+            }
+
+            try
+            {
+                return RestoreCore(launch.Vpx, fixPupRoot);
+            }
+            finally
+            {
+                Launches.Remove(key);
+            }
+        }
+    }
+
+    /// <summary>Restores the table's room-switch value once its VPX process exits.</summary>
+    public static void RestoreOnExit(
+        Process vpxProcess,
+        Launch launch,
+        bool fixPupRoot,
+        Action<string> log
+    )
+    {
+        Process watcher;
         try
         {
-            return PrepareCore(vpx, vr, enabled, fixPupRoot, backglass);
+            watcher = Process.GetProcessById(vpxProcess.Id);
+        }
+        catch (ArgumentException)
+        {
+            LogRestore(launch.Vpx);
+            return;
+        }
+        catch (Exception e)
+        {
+            log("couldn't watch VPX for VR room switch restoration: " + e.Message);
+            return;
+        }
+
+        _ = Task.Run(async () =>
+        {
+            using (watcher)
+            {
+                try
+                {
+                    await watcher.WaitForExitAsync();
+                }
+                catch (Exception e)
+                {
+                    log("couldn't wait for VPX to restore its VR room switch: " + e.Message);
+                    return;
+                }
+            }
+            LogRestore(launch.Vpx);
+        });
+
+        void LogRestore(string tablePath)
+        {
+            if (Restore(launch, fixPupRoot) is { } changed)
+            {
+                log($"{Path.GetFileName(tablePath)}: {changed}");
+            }
+        }
+    }
+
+    static string? RestoreCore(string vpx, bool fixPupRoot)
+    {
+        try
+        {
+            return PrepareCore(
+                vpx,
+                vr: false,
+                enabled: false,
+                fixPupRoot: fixPupRoot,
+                backglass: null,
+                restoreSnapshot: true
+            );
         }
         catch (Exception e)
         {
@@ -128,7 +268,8 @@ public static partial class VrRoomSwitch
         bool vr,
         bool enabled,
         bool fixPupRoot,
-        VrBackglass.Placement? backglass
+        VrBackglass.Placement? backglass,
+        bool restoreSnapshot = false
     )
     {
         var sidecar = ScriptPath(vpx);
@@ -140,7 +281,7 @@ public static partial class VrRoomSwitch
         // A copy made from an older version of the table (it was updated since) would hide the new script. One the
         // user changed since this app wrote it is theirs: it stays (an older version's note, without WrittenHash,
         // can't tell, and goes as it always did).
-        if (note is { Created: true } && note.ScriptHash != hash)
+        if (!restoreSnapshot && note is { Created: true } && note.ScriptHash != hash)
         {
             var ours =
                 note.WrittenHash == null

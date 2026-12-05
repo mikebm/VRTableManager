@@ -902,13 +902,13 @@ public static class Launcher
         };
         if (!s.ApplyVpxSettings)
         {
-            PrepareTableLaunch(tablePath, vr, s, cabinetBackglass: null);
             foreach (var a in VpxArgs(null, tablePath))
             {
                 psi.ArgumentList.Add(a);
             }
 
-            return Process.Start(psi)!;
+            var roomSwitchLaunch = PrepareTableLaunch(tablePath, vr, s, cabinetBackglass: null);
+            return StartVpxProcess(psi, roomSwitchLaunch, s.UsePupPlugin);
         }
 
         if (vr)
@@ -974,64 +974,104 @@ public static class Launcher
                     )
                 : null
         );
-        PrepareTableLaunch(tablePath, vr, s, cabinetBackglass);
-
         foreach (var a in VpxArgs(play.Path, tablePath))
         {
             psi.ArgumentList.Add(a);
         }
 
-        var proc = Process.Start(psi)!;
+        var launch = PrepareTableLaunch(tablePath, vr, s, cabinetBackglass);
+        var proc = StartVpxProcess(psi, launch, s.UsePupPlugin);
         VpxIniLayers.SaveBackOnExit(proc, play, PlaySession.Log);
         return proc;
     }
 
-    static void PrepareTableLaunch(
+    static Process StartVpxProcess(
+        ProcessStartInfo psi,
+        VrRoomSwitch.Launch roomSwitchLaunch,
+        bool fixPupRoot
+    )
+    {
+        Process proc;
+        try
+        {
+            proc = Process.Start(psi) ?? throw new InvalidOperationException("VPX didn't start.");
+        }
+        catch
+        {
+            LogRoomSwitchRestore(roomSwitchLaunch, fixPupRoot);
+            throw;
+        }
+        VrRoomSwitch.RestoreOnExit(proc, roomSwitchLaunch, fixPupRoot, PlaySession.Log);
+        return proc;
+    }
+
+    static void LogRoomSwitchRestore(VrRoomSwitch.Launch launch, bool fixPupRoot)
+    {
+        if (VrRoomSwitch.Restore(launch, fixPupRoot) is { } changed)
+        {
+            PlaySession.Log($"{Path.GetFileName(launch.Vpx)}: {changed}");
+        }
+    }
+
+    static VrRoomSwitch.Launch PrepareTableLaunch(
         string tablePath,
         bool vr,
         AppSettings s,
         VrBackglass.Placement? cabinetBackglass
     )
     {
-        if (
-            VrRoomSwitch.Prepare(tablePath, vr, s.AutoVrRoom, s.UsePupPlugin, cabinetBackglass) is
-            { } changed
-        )
+        var roomSwitchLaunch = VrRoomSwitch.PrepareForLaunch(
+            tablePath,
+            vr,
+            s.AutoVrRoom,
+            s.UsePupPlugin,
+            cabinetBackglass
+        );
+        try
         {
-            PlaySession.Log($"{Path.GetFileName(tablePath)}: {changed}");
-        }
-        // Without VPX's texture list (written when a table closes) a table's first launch plays very dark.
-        if (VpxTextureCache.Prepare(tablePath) is { } textures)
-        {
-            PlaySession.Log($"{Path.GetFileName(tablePath)}: {textures}");
-        }
-        // PuP packs on the layout for this launch: the VR one (packs installed before VR layouts were chosen, or
-        // copied from another install, get theirs now, once), or the pack's desktop one for desktop play.
-        if (s.UsePupPlugin)
-        {
-            var pupDir = Path.Combine(Path.GetDirectoryName(tablePath)!, PupPacks.FolderName);
-            foreach (var pack in PupPackOptions.SwitchFor(pupDir, vr))
+            if (roomSwitchLaunch.Changed is { } changed)
             {
-                PlaySession.Log(
-                    $"{Path.GetFileName(tablePath)}: PuP pack switched to its {(vr ? "VR" : "desktop")} layout ({pack})"
-                );
+                PlaySession.Log($"{Path.GetFileName(tablePath)}: {changed}");
             }
-            if (vr)
+            // Without VPX's texture list (written when a table closes) a table's first launch plays very dark.
+            if (VpxTextureCache.Prepare(tablePath) is { } textures)
             {
-                foreach (var pack in PupPackOptions.SetUpOnce(pupDir))
+                PlaySession.Log($"{Path.GetFileName(tablePath)}: {textures}");
+            }
+            // PuP packs on the layout for this launch: the VR one (packs installed before VR layouts were chosen, or
+            // copied from another install, get theirs now, once), or the pack's desktop one for desktop play.
+            if (s.UsePupPlugin)
+            {
+                var pupDir = Path.Combine(Path.GetDirectoryName(tablePath)!, PupPacks.FolderName);
+                foreach (var pack in PupPackOptions.SwitchFor(pupDir, vr))
                 {
                     PlaySession.Log(
-                        $"{Path.GetFileName(tablePath)}: PuP pack switched to its VR layout ({pack})"
+                        $"{Path.GetFileName(tablePath)}: PuP pack switched to its {(vr ? "VR" : "desktop")} layout ({pack})"
+                    );
+                }
+                if (vr)
+                {
+                    foreach (var pack in PupPackOptions.SetUpOnce(pupDir))
+                    {
+                        PlaySession.Log(
+                            $"{Path.GetFileName(tablePath)}: PuP pack switched to its VR layout ({pack})"
+                        );
+                    }
+                }
+                // After the switch: a pack put back on its VR layout by this launch gets them too.
+                foreach (var pack in PupPackOptions.WriteMissingEchoes(pupDir))
+                {
+                    PlaySession.Log(
+                        $"{Path.GetFileName(tablePath)}: PuP pack's layout files written as its .bat does ({pack})"
                     );
                 }
             }
-            // After the switch: a pack put back on its VR layout by this launch gets them too.
-            foreach (var pack in PupPackOptions.WriteMissingEchoes(pupDir))
-            {
-                PlaySession.Log(
-                    $"{Path.GetFileName(tablePath)}: PuP pack's layout files written as its .bat does ({pack})"
-                );
-            }
+            return roomSwitchLaunch;
+        }
+        catch
+        {
+            LogRoomSwitchRestore(roomSwitchLaunch, s.UsePupPlugin);
+            throw;
         }
     }
 
