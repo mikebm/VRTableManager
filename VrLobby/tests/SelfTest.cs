@@ -362,6 +362,19 @@ public static class SelfTest
         // screen checks below expect the plain one, until the loading video checks turn it on.
         lobby.Settings.LobbyLoadingVideos = false;
 
+        // The title-only setting hides every line below a table, including scores that finish loading later.
+        var titleOnlyTable = lobby.Shown[lobby.Selected];
+        lobby.Settings.LobbyShowTableDetails = false;
+        lobby.Rebuild(titleOnlyTable.Id);
+        Check(
+            lobby.HeaderText.Contains(titleOnlyTable.Title)
+                && lobby.StatusText == ""
+                && lobby.ScoresText == "",
+            "title-only setting hides table details and high scores below the title"
+        );
+        lobby.Settings.LobbyShowTableDetails = true;
+        lobby.Rebuild(titleOnlyTable.Id);
+
         // A tiny attract sound next to Medieval Madness, written before anything can select that table
         // (the lobby remembers per table whether it has a sound).
         var mmIndex = lobby.Shown.FindIndex(t => t.Title == "Medieval Madness");

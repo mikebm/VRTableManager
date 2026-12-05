@@ -93,6 +93,9 @@
                       IsEnabled="{Binding !IsPreparingLobbyTables}"
                       ToolTip.Tip="Reads every table now, in the background: follow it under Downloads. A big library on a hard drive can take an hour or more the first time; you can keep using the app meanwhile." />
             </WrapPanel>
+            <CheckBox IsChecked="{Binding LobbyShowTableDetails}"
+                      Content="Show table details and high scores below titles"
+                      ToolTip.Tip="Shows the table type, rankings and last-played information, plus any ROM warning and PinMAME high scores. Turn it off to show only each table's title." />
             <CheckBox IsChecked="{Binding LobbyPlayfieldVideos}"
                       Content="Play lobby videos on the cabinets' playfields"
                       ToolTip.Tip="Every cabinet you can see plays its table's lobby video on its playfield, so the ones you turn towards are already moving. How the picked one shows depth is the choice below. Turn it off on a slower PC or a hard drive: playfields stay still pictures, and the lobby doesn't read the videos at all." />

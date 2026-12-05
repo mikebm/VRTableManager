@@ -303,6 +303,9 @@ public sealed class AppSettings
     /// </summary>
     public bool LobbyGenericCabinets { get; set; }
 
+    /// <summary>Show table details and high scores below the selected table's title in the VR lobby.</summary>
+    public bool LobbyShowTableDetails { get; set; } = true;
+
     /// <summary>Tables (by path) shown on the generic cabinet in the VR lobby even when the rest use their own (My Tables).</summary>
     public List<string> LobbyGenericCabinetTables { get; set; } = [];
 

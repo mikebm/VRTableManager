@@ -1408,6 +1408,10 @@ public partial class Main : Node3D
 
     void UpdateSelection()
     {
+        var titleOnly = !Settings.LobbyShowTableDetails && Shown.Count > 0;
+        _header.FontSize = titleOnly ? 88 : 72;
+        _header.Position =
+            new Vector3(0, titleOnly ? 2.08f : 2.34f, -1.8f) + AboveCabinet;
         UpdateRail();
         StopAttract();
         HandSelectedVideoToSide(); // keeps playing as a side video: no drop back to the still picture
@@ -1432,6 +1436,14 @@ public partial class Main : Node3D
         }
         var t = Shown[Selected];
         _header.Text = (State.IsFavourite(t.Id) ? "★ " : "") + t.Title;
+        if (!Settings.LobbyShowTableDetails)
+        {
+            _status.Text = "";
+            _scores.Text = "";
+            _scoresPanel.Visible = false;
+            return;
+        }
+
         var where = $"{Selected + 1} / {Shown.Count}  ·  {State.Filter}";
         var g = LobbyNav.GroupAt(Groups, Selected);
         if (g != -1 && State.Filter is "Manufacturer" or "Decade")
@@ -1567,6 +1579,11 @@ public partial class Main : Node3D
     {
         _scores.Text = "";
         _scoresPanel.Visible = false;
+        if (!Settings.LobbyShowTableDetails)
+        {
+            return;
+        }
+
         if (t.Engine != VrTableManager.Models.TableManifest.Vpx)
         {
             return;
@@ -1602,6 +1619,13 @@ public partial class Main : Node3D
 
     void PlaceScores(IReadOnlyList<string> lines)
     {
+        if (!Settings.LobbyShowTableDetails)
+        {
+            _scores.Text = "";
+            _scoresPanel.Visible = false;
+            return;
+        }
+
         _scores.Text = string.Join("\n", lines);
         _scoresPanel.Visible = lines.Count > 0;
         if (lines.Count == 0)

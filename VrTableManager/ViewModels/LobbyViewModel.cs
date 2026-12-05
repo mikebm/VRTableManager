@@ -33,6 +33,10 @@ public sealed partial class LobbyViewModel(MainViewModel app) : ChildViewModel(a
     [ObservableProperty, NotifyPropertyChangedFor(nameof(LobbyOwnCabinets))]
     public partial bool LobbyGenericCabinets { get; set; }
 
+    /// <summary>The VR lobby shows table details and high scores below titles.</summary>
+    [ObservableProperty]
+    public partial bool LobbyShowTableDetails { get; set; }
+
     /// <summary>The other choice of the pair on Setup: a table's own VR cabinet when it has one.</summary>
     public bool LobbyOwnCabinets
     {
@@ -42,6 +46,9 @@ public sealed partial class LobbyViewModel(MainViewModel app) : ChildViewModel(a
 
     partial void OnLobbyGenericCabinetsChanged(bool value) =>
         SaveSetting(s => s.LobbyGenericCabinets = value);
+
+    partial void OnLobbyShowTableDetailsChanged(bool value) =>
+        SaveSetting(s => s.LobbyShowTableDetails = value);
 
     partial void OnLobbyRecordsRomAudioChanged(bool value) =>
         SaveSetting(s => s.LobbyRecordsRomAudio = value);
@@ -159,6 +166,7 @@ public sealed partial class LobbyViewModel(MainViewModel app) : ChildViewModel(a
         LobbyStaysOpen = s.LobbyStaysOpen;
         LobbyLoadingVideos = s.LobbyLoadingVideos;
         LobbyGenericCabinets = s.LobbyGenericCabinets;
+        LobbyShowTableDetails = s.LobbyShowTableDetails;
         LobbyCabinetCount = s.LobbyCabinetCount;
         LobbyCabinetScale = s.LobbyCabinetScalePercent;
     }
