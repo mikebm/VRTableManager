@@ -324,8 +324,45 @@ public static class PupPacks
             TableInstaller.Extract(archive, staging, password);
             var directories = Directory.EnumerateDirectories(staging).ToList();
             var files = Directory.EnumerateFiles(staging).ToList();
-            var (source, name) =
-                directories.Count == 1 && files.Count == 0
+            var expected = ExpectedNames(table);
+            string? namedRoot = null;
+            foreach (var expectedName in expected.All)
+            {
+                var matching = Directory
+                    .EnumerateDirectories(staging, "*", SearchOption.AllDirectories)
+                    .Where(d =>
+                        Path.GetFileName(d).Equals(expectedName, StringComparison.OrdinalIgnoreCase)
+                    )
+                    .ToList();
+                if (matching.Count == 0)
+                {
+                    continue;
+                }
+
+                var outermost = matching
+                    .Where(d =>
+                        !matching.Any(parent =>
+                            d.StartsWith(
+                                parent.TrimEnd('\\', '/') + Path.DirectorySeparatorChar,
+                                StringComparison.OrdinalIgnoreCase
+                            )
+                        )
+                    )
+                    .ToList();
+                if (outermost.Count != 1)
+                {
+                    throw new InvalidDataException(
+                        $"The media-only PuP archive has multiple folders named {expectedName}; cannot choose which one belongs to this table."
+                    );
+                }
+
+                namedRoot = outermost[0];
+                break;
+            }
+
+            var (source, name) = namedRoot != null
+                ? (namedRoot, Path.GetFileName(namedRoot))
+                : directories.Count == 1 && files.Count == 0
                     ? (directories[0], Path.GetFileName(directories[0]))
                     : (staging, Path.GetFileNameWithoutExtension(archive));
             var safeName = TableInstaller.SafeName(name);

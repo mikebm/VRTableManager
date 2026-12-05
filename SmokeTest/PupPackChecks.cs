@@ -375,7 +375,7 @@ public static class PupPackChecks
 
         var mediaOnlyTableFolder = Path.Combine(root, "pup-media-only");
         var mediaOnlyTable = new InstalledTable(
-            new TableManifest { GameName = "Media only" },
+            new TableManifest { GameName = "Media only", PupName = "STLE" },
             Path.Combine(mediaOnlyTableFolder, "media.vpx"),
             mediaOnlyTableFolder
         );
@@ -441,6 +441,31 @@ public static class PupPackChecks
                 )
             ) == "audio",
             "a manually accepted media-only archive extracts into its own pupvideos subfolder"
+        );
+        var wrappedMediaOnlyArchive = Zip(
+            root,
+            "wrapped-media-only.zip",
+            ("STLE147/STLE/audioattract/intro.mp3", "wrapped audio")
+        );
+        var wrappedMediaOnlyFolder = PupPacks.ExtractMediaOnly(
+            wrappedMediaOnlyArchive,
+            mediaOnlyTable
+        );
+        yield return (
+            wrappedMediaOnlyFolder == "STLE"
+            && File.ReadAllText(
+                Path.Combine(
+                    mediaOnlyTableFolder,
+                    "pupvideos",
+                    "STLE",
+                    "audioattract",
+                    "intro.mp3"
+                )
+            ) == "wrapped audio"
+            && !Directory.Exists(
+                Path.Combine(mediaOnlyTableFolder, "pupvideos", "STLE147")
+            ),
+            "a media-only archive's table-named folder is extracted through extra wrapper folders"
         );
         yield return (
             PupPacks.StateOf(mediaOnlyTable).Tracked?.MediaOnly == true
