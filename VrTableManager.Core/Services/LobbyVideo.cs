@@ -371,13 +371,17 @@ public static class LobbyVideo
         return ini;
     }
 
-    /// <summary>VPX writes its recording here: <c>&lt;table folder&gt;\Capture\Playfield_00001.qoi</c>, ….</summary>
+    /// <summary>VPX writes its recording here: <c>&lt;table folder&gt;\Capture\Playfield_00001.qoi</c> (older VPX),
+    /// or <c>&lt;table folder&gt;\Capture\VPX_Capture_Playfield_00001.qoi</c> (VPX 10.9 and later), ….</summary>
     public static string CaptureFolder(InstalledTable t) => Path.Combine(t.Folder, "Capture");
+
+    /// <summary>Matches the playfield frames under both VPX namings. Used by both reading and deleting.</summary>
+    public const string CaptureFramePattern = "*Playfield_*.qoi";
 
     public static List<string> CapturedFrames(InstalledTable t) =>
         Directory.Exists(CaptureFolder(t))
             ? Directory
-                .EnumerateFiles(CaptureFolder(t), "Playfield_*.qoi")
+                .EnumerateFiles(CaptureFolder(t), CaptureFramePattern)
                 .Order(StringComparer.OrdinalIgnoreCase)
                 .ToList()
             : [];
