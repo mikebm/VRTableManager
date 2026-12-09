@@ -107,7 +107,7 @@
                       <Border Background="{StaticResource CardFade}" />
                       <StackPanel Orientation="Horizontal" Spacing="5" Margin="10" VerticalAlignment="Top">
                         <Border Classes="chip lit" IsVisible="{Binding IsVr}"><TextBlock Text="VR" /></Border>
-                        <Border Classes="chip hot" IsVisible="{Binding HasFp}"><TextBlock Text="FP" /></Border>
+                        <Border Classes="chip hot" IsVisible="{Binding IsFpOnly}"><TextBlock Text="FP" /></Border>
                       </StackPanel>
                       <Border Classes="chip green" Margin="10" HorizontalAlignment="Right" VerticalAlignment="Top"
                               IsVisible="{Binding IsInstalled}">

@@ -18,7 +18,10 @@ public sealed class GameItem(VpsGame game, bool installed)
     public bool IsInstalled { get; } = installed;
     public int VrCount =>
         Game.TableFiles?.Count(t => VpsCatalog.IsVpx(t) && VpsCatalog.IsVrReady(t)) ?? 0;
-    public bool HasFp => Game.TableFiles?.Any(IsFp) == true;
+
+    // A VPX game with an FP release among its versions isn't a Future Pinball game; the version list names each one.
+    public bool IsFpOnly =>
+        Game.TableFiles?.Any(IsFp) == true && !Game.TableFiles.Any(VpsCatalog.IsVpx);
     public bool IsVr => VrCount > 0;
     public bool HasImage => !string.IsNullOrEmpty(ImgUrl);
 
@@ -67,7 +70,7 @@ public sealed class GameItem(VpsGame game, bool installed)
                 parts.Add(VrCount == 1 ? "1 VR table" : $"{VrCount} VR tables");
             }
 
-            if (HasFp)
+            if (IsFpOnly)
             {
                 parts.Add("Future Pinball");
             }

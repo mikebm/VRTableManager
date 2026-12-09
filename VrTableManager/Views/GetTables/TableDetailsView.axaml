@@ -32,7 +32,7 @@
             <TextBlock Classes="muted" FontSize="13.5" Text="{Binding SelectedGame.MakerYear}" />
             <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,4,0,0">
               <Border Classes="chip lit" IsVisible="{Binding SelectedGame.IsVr}"><TextBlock Text="VR READY" /></Border>
-              <Border Classes="chip hot" IsVisible="{Binding SelectedGame.HasFp}"><TextBlock Text="FUTURE PINBALL" /></Border>
+              <Border Classes="chip hot" IsVisible="{Binding SelectedGame.IsFpOnly}"><TextBlock Text="FUTURE PINBALL" /></Border>
               <Border Classes="chip green" IsVisible="{Binding SelectedGame.IsInstalled}"><TextBlock Text="INSTALLED" /></Border>
             </StackPanel>
           </StackPanel>
