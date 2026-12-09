@@ -46,6 +46,9 @@ public static partial class VpxCabinet
         @"(?:^|(?<=[^A-Za-z])|(?<=[a-z])(?=[A-Z]))(?i:playfield|pincab|cabinet|cab(?-i:(?![a-z]))|blade|siderail|side_?rail|lockdown|lockbar|backbox|backglass|room|floor|ceiling|glass|reflect|shadow|vr_)"
             + @"|(?i:flipper[lr]?\d*up)$|(?:_(?i:alt)|Alt)\d*$"
     );
+    // The lowest a second deck's own parts reach (VPX units, 7 cm): ordinary plastics and ramps sit well under it.
+    const float DeckBottom = 150;
+
 
     // VPW's flasher domes: stored white, and coloured by the script at start ("InitFlasher 1, "red"").
     static readonly Regex InitFlasher = new(
@@ -169,7 +172,7 @@ public static partial class VpxCabinet
                     // metal material, and are drawn in its colour.
                     && (
                         !string.IsNullOrWhiteSpace(p.Image)
-                        || p.Material != null && t.Materials.ContainsKey(p.Material)
+                        || !string.IsNullOrWhiteSpace(p.Material) && !IsPicturelessClear(p, t)
                     )
                     && (!NotGeometry.IsMatch(p.Name) || GiLightmap.IsMatch(p.Name))
                     && !NotToy.IsMatch(GiLightmap.Replace(VlmBake.Replace(p.Name, ""), ""))
@@ -203,6 +206,42 @@ public static partial class VpxCabinet
                     return !(b.X - a.X >= w * 0.8f && b.Y - a.Y >= h * 0.8f && b.Z < 1 * cm);
                 })
                 .ToList();
+            // A second playfield raised over the first (Banzai Run's, which the real machine stands in its backbox):
+            // what's on it floated high above the table.
+            var decks = t
+                .Prims.Concat(t.Walls)
+                .Where(p =>
+                    p.Visible
+                    && string.IsNullOrWhiteSpace(p.Image)
+                    && !NotGeometry.IsMatch(p.Name)
+                    && !LooksLikeCabinetPart(p.Name)
+                )
+                .Select(p => Bounds(p, t))
+                .Where(d =>
+                    d.Item1.Z >= DeckBottom
+                    && d.Item1.Z <= 400
+                    && d.Item2.X - d.Item1.X >= w * 0.7f
+                    && d.Item2.Y - d.Item1.Y >= h * 0.4f
+                    && d.Item2.Z - d.Item1.Z <= 120
+                    && d.Item1.X >= t.Left - w * 0.1f
+                    && d.Item2.X <= t.Right + w * 0.1f
+                )
+                .ToList();
+            bool OnDeck(Vector3 a, Vector3 b) =>
+                decks.Any(d =>
+                {
+                    var c = (a + b) / 2;
+                    return a.Z >= d.Item1.Z - 15
+                        && c.X >= d.Item1.X
+                        && c.X <= d.Item2.X
+                        && c.Y >= d.Item1.Y
+                        && c.Y <= d.Item2.Y;
+                });
+            toys.RemoveAll(p =>
+            {
+                var (a, b) = Bounds(p, t);
+                return OnDeck(a, b);
+            });
             toys = DropPoses(toys, t);
             // A lit copy beside the unlit one (24's "Safehouse_on" over "Safehouse"): the script shows one at a time.
             var names = toys.Select(p => p.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -322,10 +361,7 @@ public static partial class VpxCabinet
                             ? WithoutBackBoard(p.Indices!, world, t)
                             : (int[])p.Indices!.Clone(),
                         Image = p.Image,
-                        Material =
-                            p.Material != null && t.Materials.TryGetValue(p.Material, out var mat)
-                                ? mat
-                                : null,
+                        Material = MaterialOrDefault(p.Material, t),
                         SelfLit = Math.Clamp(p.SelfLit, 0f, 1f),
                     }
                 );
@@ -344,8 +380,12 @@ public static partial class VpxCabinet
                 {
                     continue;
                 }
-                var tris = RampTriangles(r, v => v, 1f);
-                if (tris.Count == 0 || vertices + tris.Count > maxVertices)
+                var tris = RampTriangles(r, v => v, 1f, solid: true);
+                if (
+                    tris.Count == 0
+                    || vertices + tris.Count > maxVertices
+                    || OnDeck(tris.Aggregate(Vector3.Min), tris.Aggregate(Vector3.Max))
+                )
                 {
                     continue;
                 }
@@ -392,6 +432,68 @@ public static partial class VpxCabinet
                     }
                 );
             }
+            // The tops of the table's walls: the plastics its lights, domes and posts stand on.
+            foreach (var wall in t.Tops)
+            {
+                if (
+                    NotToy.IsMatch(wall.Name)
+                    || SpaceOf(wall.Group, t) != 0
+                    || wall.Height < ToyMinTop
+                    || wall.Height > 15 * (1f / 100f / VpuToMetres)
+                    || wall.Image == null && wall.Material == null
+                )
+                {
+                    continue;
+                }
+                var a = new Vector3(wall.Outline.Aggregate(Vector2.Min), wall.Height);
+                var b = new Vector3(wall.Outline.Aggregate(Vector2.Max), wall.Height);
+                // Table-wide and picture-less is glass or a cover; past the table's edges, the room's.
+                if (
+                    OnDeck(a, b)
+                    || a.X < t.Left - w * 0.05f
+                    || b.X > t.Right + w * 0.05f
+                    || a.Y < t.Top - h * 0.08f
+                    || b.Y > t.Bottom + h * 0.05f
+                    || wall.Image == null && b.X - a.X >= w * 0.7f && b.Y - a.Y >= h * 0.7f
+                )
+                {
+                    continue;
+                }
+                var tris = Triangulate(wall.Outline);
+                var count = wall.Outline.Count;
+                if (tris.Count == 0 || vertices + count > maxVertices)
+                {
+                    continue;
+                }
+                var pos = new float[count * 3];
+                var nrm = new float[count * 3];
+                var uv = new float[count * 2];
+                for (var i = 0; i < count; i++)
+                {
+                    var v = wall.Outline[i];
+                    pos[i * 3] = (v.X - cx) * VpuToMetres;
+                    // A hair apart from each other: overlapping plastics at one height flickered.
+                    pos[i * 3 + 1] = (wall.Height + parts.Count % 8 * 0.2f) * VpuToMetres;
+                    pos[i * 3 + 2] = (v.Y - cy) * VpuToMetres;
+                    nrm[i * 3 + 1] = 1;
+                    // VPX lays a top's picture over the whole table.
+                    uv[i * 2] = (v.X - t.Left) / w;
+                    uv[i * 2 + 1] = (v.Y - t.Top) / h;
+                }
+                vertices += count;
+                parts.Add(
+                    new VpxCabinetPart
+                    {
+                        Name = wall.Name,
+                        Positions = pos,
+                        Normals = nrm,
+                        Uvs = uv,
+                        Indices = tris.ToArray(),
+                        Image = wall.Image,
+                        Material = MaterialOrDefault(wall.Material, t),
+                    }
+                );
+            }
             return new VpxToyModel
             {
                 Parts = parts,
@@ -405,6 +507,22 @@ public static partial class VpxCabinet
             return null;
         }
     }
+
+    /// <summary>
+    /// The part's material, or for a name the table has no material for (Dark Princess keeps 11 of them: its "Peg"
+    /// and "Metal" parts name others) a plain grey one, as VPX still draws those with its default.
+    /// </summary>
+    static VpxMaterial? MaterialOrDefault(string? name, TableData t) =>
+        string.IsNullOrWhiteSpace(name) ? null
+        : t.Materials.TryGetValue(name, out var m) ? m
+        : new VpxMaterial(
+            name,
+            0xB0B0B0,
+            name.Contains("metal", StringComparison.OrdinalIgnoreCase),
+            0.5f,
+            1f,
+            false
+        );
 
     /// <summary>Spans most of the playfield both ways: the playfield glass under another name, not a plastic or ramp that happens to be glass-coloured.</summary>
     static bool IsPlayfieldWide(Prim p, TableData t)

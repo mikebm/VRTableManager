@@ -518,6 +518,7 @@ public static partial class VpxCabinet
 
         /// <summary>The table's visible VPX ramps (see <see cref="ReadRamp"/>); only <see cref="HeightMap"/> looks at them.</summary>
         public List<Ramp> Ramps = [];
+        public List<WallTop> Tops = [];
         public Dictionary<string, (int Space, string? Parent)> Groups = new(
             StringComparer.OrdinalIgnoreCase
         );
@@ -1947,6 +1948,10 @@ public static partial class VpxCabinet
                         {
                             t.Walls.Add(wall);
                         }
+                        if (ReadWallTop(buf) is { } top)
+                        {
+                            t.Tops.Add(top);
+                        }
                     }
                     catch (Exception)
                     {
@@ -2447,7 +2452,12 @@ public static partial class VpxCabinet
     /// closely enough for a height map: the drag points joined by Catmull-Rom curves where smoothed, height and width
     /// running from bottom to top along the length, each point's z on top.
     /// </summary>
-    static List<Vector3> RampTriangles(Ramp r, Func<Vector2, Vector2> toPx, float pxPerUnit)
+    static List<Vector3> RampTriangles(
+        Ramp r,
+        Func<Vector2, Vector2> toPx,
+        float pxPerUnit,
+        bool solid = false // for the toys: round wires and standing side walls, not marks on a height map
+    )
     {
         var pts = r.Points;
         var n = pts.Count;
@@ -2535,8 +2545,53 @@ public static partial class VpxCabinet
             }
         }
 
+        // A wire as a six-sided tube, at least 5 mm across: a flat strip was hair thin from a low seat.
+        void Tube(Func<int, float> offset, float rise)
+        {
+            var radius = MathF.Max(r.WireDiameter * 0.5f, 5f);
+            for (var i = 0; i + 1 < c.Length; i++)
+            {
+                Vector3 At(int j, int k)
+                {
+                    var angle = k * MathF.PI / 3;
+                    var xy = toPx(c[j].P + c[j].Side * (offset(j) + radius * MathF.Cos(angle)));
+                    return new Vector3(xy.X, xy.Y, c[j].H + rise + radius * MathF.Sin(angle));
+                }
+                for (var k = 0; k < 6; k++)
+                {
+                    var (a0, a1, b0, b1) = (At(i, k), At(i, k + 1), At(i + 1, k), At(i + 1, k + 1));
+                    tris.AddRange([a0, a1, b1, a0, b1, b0]);
+                }
+            }
+        }
+        // A flat ramp's side wall, standing along one edge.
+        void Side(float edge, float height)
+        {
+            for (var i = 0; i + 1 < c.Length; i++)
+            {
+                Vector3 At(int j, float up)
+                {
+                    var xy = toPx(c[j].P + c[j].Side * (edge * c[j].W * 0.5f));
+                    return new Vector3(xy.X, xy.Y, c[j].H + up);
+                }
+                var (a0, a1, b0, b1) = (At(i, 0), At(i, height), At(i + 1, 0), At(i + 1, height));
+                tris.AddRange([a0, a1, b1, a0, b1, b0]);
+            }
+        }
+
         if (r.Type == 0)
         {
+            if (solid)
+            {
+                if (r.LeftWall > 0.5f)
+                {
+                    Side(-1, r.LeftWall);
+                }
+                if (r.RightWall > 0.5f)
+                {
+                    Side(1, r.RightWall);
+                }
+            }
             // The floor across the full width, then the tops of the walls along its edges.
             for (var i = 0; i + 1 < c.Length; i++)
             {
@@ -2561,22 +2616,33 @@ public static partial class VpxCabinet
         }
 
         var wire = r.WireDiameter * 0.5f;
+        void Wire(Func<int, float> offset, float rise)
+        {
+            if (solid)
+            {
+                Tube(offset, rise);
+            }
+            else
+            {
+                Strip(offset, wire, rise);
+            }
+        }
         if (r.Type == 5)
         {
-            Strip(_ => 0, wire, r.WireDiameter);
+            Wire(_ => 0, r.WireDiameter);
             return tris;
         }
         var dx = r.WireDistanceX * 0.5f;
-        Strip(_ => -dx, wire, r.WireDiameter);
-        Strip(_ => dx, wire, r.WireDiameter);
+        Wire(_ => -dx, r.WireDiameter);
+        Wire(_ => dx, r.WireDiameter);
         var up = r.WireDistanceY * 0.5f + r.WireDiameter;
         if (r.Type is 1 or 3)
         {
-            Strip(_ => -dx, wire, up);
+            Wire(_ => -dx, up);
         }
         if (r.Type is 1 or 4)
         {
-            Strip(_ => dx, wire, up);
+            Wire(_ => dx, up);
         }
         return tris;
     }

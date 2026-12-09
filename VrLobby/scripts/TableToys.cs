@@ -499,21 +499,50 @@ public partial class TableToysLoader : Node
                     }
                 }
             }
-            var arrays = new Godot.Collections.Array();
-            arrays.Resize((int)Godot.Mesh.ArrayType.Max);
-            arrays[(int)Godot.Mesh.ArrayType.Vertex] = s.Verts;
-            arrays[(int)Godot.Mesh.ArrayType.Normal] = s.Norms;
-            arrays[(int)Godot.Mesh.ArrayType.TexUV] = s.Uvs;
-            arrays[(int)Godot.Mesh.ArrayType.Index] = s.Indices;
-            b.Mesh.AddSurfaceFromArrays(Godot.Mesh.PrimitiveType.Triangles, arrays);
             var a =
                 s.Image != null && p.Alpha.TryGetValue(s.Image, out var am)
                     ? am
                     : Image.AlphaMode.None;
-            b.Mesh.SurfaceSetMaterial(
-                b.Mesh.GetSurfaceCount() - 1,
-                MaterialFor(s.Material, tex, a, s.Lit)
-            );
+            var mat = MaterialFor(s.Material, tex, a, s.Lit);
+            // See-through surfaces lie flat on what they dress (Cactus Canyon's decals on its ramps), where VPX uses a
+            // depth offset to keep them on top: lifted 0.4 mm, or the two fought and flickered as your head moved.
+            var verts = s.Verts;
+            if (mat.Transparency != BaseMaterial3D.TransparencyEnum.Disabled)
+            {
+                verts = [.. s.Verts];
+                for (var i = 0; i < verts.Length && i < s.Norms.Length; i++)
+                {
+                    verts[i] += s.Norms[i] * 0.0004f;
+                }
+            }
+            var arrays = new Godot.Collections.Array();
+            arrays.Resize((int)Godot.Mesh.ArrayType.Max);
+            arrays[(int)Godot.Mesh.ArrayType.Vertex] = verts;
+            arrays[(int)Godot.Mesh.ArrayType.Normal] = s.Norms;
+            arrays[(int)Godot.Mesh.ArrayType.TexUV] = s.Uvs;
+            arrays[(int)Godot.Mesh.ArrayType.Index] = s.Indices;
+            b.Mesh.AddSurfaceFromArrays(Godot.Mesh.PrimitiveType.Triangles, arrays);
+            // The surfaces of one mesh are all the same distance away to Godot, so the see-through ones came in an
+            // order that changed as your head moved, and popped. A fixed one instead: the lowest first.
+            var rank = p.Surfaces.Count(o => Height(o) < Height(s));
+            var see = mat.NextPass as StandardMaterial3D ?? mat;
+            if (see.Transparency == BaseMaterial3D.TransparencyEnum.Alpha && see.RenderPriority == 0)
+            {
+                see.RenderPriority = Math.Max(rank - 120, -120); // under the lobby's labels
+            }
+            b.Mesh.SurfaceSetMaterial(b.Mesh.GetSurfaceCount() - 1, mat);
+            // About 100 of its vertices say how high a surface sits: all of them, for every surface, was a hitch.
+            static float Height(SurfaceData d)
+            {
+                float sum = 0;
+                int n = 0,
+                    step = Math.Max(1, d.Verts.Length / 100);
+                for (var i = 0; i < d.Verts.Length; i += step, n++)
+                {
+                    sum += d.Verts[i].Y;
+                }
+                return n == 0 ? 0 : sum / n;
+            }
             b.Next++;
             if (sw.Elapsed.TotalMilliseconds >= BuildSliceMs)
             {
@@ -636,14 +665,14 @@ public partial class TableToysLoader : Node
 
         // Clear plastic: VPX also shows its edges more opaque (the material's edge opacity), which a flat alpha can't, so
         // a nearly clear ramp (VPW's ramps are 10%) is drawn at a third, or it all but vanished.
-        if (m is { OpacityActive: true, Opacity: < 0.99f })
+        if (m is { OpacityActive: true, Opacity: < 0.95f }) // VPW's textured ramps are 99%: solid, not glass
         {
             mat.Transparency = BaseMaterial3D.TransparencyEnum.Alpha;
             mat.AlbedoColor = new Color(mat.AlbedoColor, Mathf.Clamp(m.Opacity, 0.35f, 1f));
         }
         // Opacity taken from a picture that isn't here (Foo Fighters's rails: 68 ramps of "Plastic doll image", drawn
         // without their pictures): clear plastic, as they are in VPX.
-        if (tex == null && m is { OpacityActive: true, Opacity: >= 0.99f, IsMetal: false })
+        if (tex == null && m is { OpacityActive: true, Opacity: >= 0.95f, IsMetal: false })
         {
             mat.Transparency = BaseMaterial3D.TransparencyEnum.Alpha;
             mat.AlbedoColor = new Color(mat.AlbedoColor, 0.45f);
@@ -677,6 +706,16 @@ public partial class TableToysLoader : Node
             mat.AlbedoColor = new Color(0.3f, 0.3f, 0.3f); // a lightmap is full strength only at the lamp's own brightness: whole, it blew out white
             mat.RenderPriority = 1;
         }
+        // A soft-edged picture drawn all see-through has no fixed order against the other see-through pieces, and they
+        // popped in front of each other as your head moved. Its solid pixels are drawn solid, the soft ones after.
+        if (mat.Transparency == BaseMaterial3D.TransparencyEnum.AlphaDepthPrePass)
+        {
+            var soft = (StandardMaterial3D)mat.Duplicate();
+            soft.Transparency = BaseMaterial3D.TransparencyEnum.Alpha;
+            mat.Transparency = BaseMaterial3D.TransparencyEnum.AlphaScissor;
+            mat.AlphaScissorThreshold = 0.9f;
+            mat.NextPass = soft;
+        }
         return mat;
     }
 }
@@ -692,7 +731,7 @@ static class ToyCache
     /// Bump when what TableToysLoader.Parse makes changes. The manager only offers to prepare tables again for
     /// <see cref="VrTableManager.Lobby.CabinetFiles.Version"/>: bump that too when people should be told.
     /// </summary>
-    const int Version = 17; // 17: "BM_" bakes keep their own self-lighting again, chained InitFlasher calls read; 16: flasher domes in the colour the script sets (Avengers); 15: solid bakes opaque, strong material colours tint pictures; 14: "BM_" bakes lifted too (Terminator 3); 13: ramps over 15 cm left out (Rocky), metal VPX walls back as toys (Avengers rails), ramps with picture-driven opacity drawn as clear plastic, VPX walls no longer toys (glass rails on Rocky, doubled rails on Dark Princess), VLM bakes that lost their lightmap lifted; 12: VPX ramps drawn as toys (Avengers, Foo Fighters), glass-material plastics kept unless playfield-wide; 11: VLM general-illumination lightmaps kept with their dark bakes (Iron Man); 10: group-prefixed VLM lightmaps ("Parts_LM_GI") left out, glass by material left out; 9: lit "…gion" copies drawn in place of unlit "…gioff" ones, walls told by their vertices; 8: ramps and rails reaching the playfield's edge kept (only thin walls left to the cabinet), parts with a material but no picture kept; 7: big meshes in 60k-vertex pieces, pictures at 1024 past 8 of them; 6: toy names matched as words (not "Mushroom", "Hourglass"), the lowest-numbered pose kept; 5: lit "_on" copies dropped; 4: the back board the cabinet takes out of a baked mesh left out; 3: broken normals made finite; 2: animation frames, flipper-up poses and Alt options dropped
+    const int Version = 22; // 22: both faces drawn again; 20: overlapping wall tops a hair apart; 19: wall tops (plastics) drawn, wires as tubes, ramp side walls; 18: parts naming a material the table lacks kept (Dark Princess pegs), a raised second playfield left out (Banzai Run); 17: "BM_" bakes keep their own self-lighting again, chained InitFlasher calls read; 16: flasher domes in the colour the script sets (Avengers); 15: solid bakes opaque, strong material colours tint pictures; 14: "BM_" bakes lifted too (Terminator 3); 13: ramps over 15 cm left out (Rocky), metal VPX walls back as toys (Avengers rails), ramps with picture-driven opacity drawn as clear plastic, VPX walls no longer toys (glass rails on Rocky, doubled rails on Dark Princess), VLM bakes that lost their lightmap lifted; 12: VPX ramps drawn as toys (Avengers, Foo Fighters), glass-material plastics kept unless playfield-wide; 11: VLM general-illumination lightmaps kept with their dark bakes (Iron Man); 10: group-prefixed VLM lightmaps ("Parts_LM_GI") left out, glass by material left out; 9: lit "…gion" copies drawn in place of unlit "…gioff" ones, walls told by their vertices; 8: ramps and rails reaching the playfield's edge kept (only thin walls left to the cabinet), parts with a material but no picture kept; 7: big meshes in 60k-vertex pieces, pictures at 1024 past 8 of them; 6: toy names matched as words (not "Mushroom", "Hourglass"), the lowest-numbered pose kept; 5: lit "_on" copies dropped; 4: the back board the cabinet takes out of a baked mesh left out; 3: broken normals made finite; 2: animation frames, flipper-up poses and Alt options dropped
     static readonly byte[] Magic = "VTMTOY"u8.ToArray();
 
     public static string DefaultDir => VrTableManager.Lobby.ToyFiles.Dir;
