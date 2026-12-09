@@ -34,6 +34,14 @@ public static partial class VpxCabinet
     // Fish Tales's "BM_FlipperLUp", shown by the script in place of the resting one) and an option's other look
     // ("BM_RampCoversAlt"). Words, not letters inside one: each starts the name, follows "_" or a digit, or starts a
     // capitalised word ("BallShadow"), so "Mushroom", "Hourglass" and "Cobalt" stay toys.
+    // VLM names its baked meshes "Gate01_BM_Dark_Room": the table's dark-room bake of a part, not a part of the room.
+    static readonly Regex VlmBake = new(@"_BM_(?:Dark|Lit)_Room\d*$", RegexOptions.IgnoreCase);
+
+    // VLM bakes a part dark and lights it with additive lightmaps: "Gate01_BM_Dark_Room" alone is nearly black (Iron Man),
+    // so the general-illumination lightmap "Gate01_LM_GI" is kept with it, drawn adding its light (the lobby, by the
+    // lightmap material). The flasher, insert and room lightmaps are the table's lamps, left out.
+    static readonly Regex GiLightmap = new(@"_LM_GI$", RegexOptions.IgnoreCase);
+
     static readonly Regex NotToy = new(
         @"(?:^|(?<=[^A-Za-z])|(?<=[a-z])(?=[A-Z]))(?i:playfield|pincab|cabinet|cab(?-i:(?![a-z]))|blade|siderail|side_?rail|lockdown|lockbar|backbox|backglass|room|floor|ceiling|glass|reflect|shadow|vr_)"
             + @"|(?i:flipper[lr]?\d*up)$|(?:_(?i:alt)|Alt)\d*$"
@@ -92,8 +100,17 @@ public static partial class VpxCabinet
             // most tables' ramps and metal shown nowhere.
             var edge = EdgePrims(t, picked).ToHashSet();
             var skip = picked.ToHashSet();
+            // VPX walls count only as metal rails and picture-covered plastics: a clear or rubber wall (Rocky's tall
+            // "lrail") is a guard or a bumper the cabinet and the playfield already show.
+            bool ToyWall(Prim p) =>
+                p.Material != null
+                && t.Materials.TryGetValue(p.Material, out var wm)
+                && !p.Material.Contains("rubber", StringComparison.OrdinalIgnoreCase)
+                && (wm.IsMetal || !string.IsNullOrWhiteSpace(p.Image) && !wm.OpacityActive)
+                && Bounds(p, t).Item2.Z <= 150;
             var toys = t
-                .Prims.Where(p =>
+                .Prims.Concat(t.Walls.Where(ToyWall))
+                .Where(p =>
                     !unlitOf.ContainsKey(p) // a lit copy: comes in through its unlit one
                     && (p.Visible || litOf.ContainsKey(p))
                 )
@@ -114,8 +131,9 @@ public static partial class VpxCabinet
                         !string.IsNullOrWhiteSpace(p.Image)
                         || p.Material != null && t.Materials.ContainsKey(p.Material)
                     )
-                    && !NotGeometry.IsMatch(p.Name)
-                    && !NotToy.IsMatch(p.Name)
+                    && (!NotGeometry.IsMatch(p.Name) || GiLightmap.IsMatch(p.Name))
+                    && !NotToy.IsMatch(GiLightmap.Replace(VlmBake.Replace(p.Name, ""), ""))
+                    && !(IsGlassMaterial(p, t) && IsPlayfieldWide(p, t))
                     && SpaceOf(p.Group, t) == 0
                 )
                 .Where(p =>
@@ -161,6 +179,42 @@ public static partial class VpxCabinet
                     )
                 )
                 .ToList();
+
+            // Over budget: the lightmaps go first, biggest first, keeping every baked mesh (dark, but there).
+            var total = toys.Sum(p => p.NumVerts);
+            foreach (
+                var lm in toys.Where(p => GiLightmap.IsMatch(p.Name))
+                    .OrderByDescending(p => p.NumVerts)
+                    .ToList()
+            )
+            {
+                if (total <= maxVertices)
+                {
+                    break;
+                }
+                total -= lm.NumVerts;
+                toys.Remove(lm);
+            }
+            // A lightmap without the baked mesh it lights is a stray.
+            var bakes = toys.Where(p => VlmBake.IsMatch(p.Name))
+                .Select(p => VlmBake.Replace(p.Name, ""))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            toys.RemoveAll(p =>
+                GiLightmap.IsMatch(p.Name) && !bakes.Contains(GiLightmap.Replace(p.Name, ""))
+            );
+            // A bake whose lightmap was dropped for the budget (Iron Man's 729,000-vertex "Parts") would be near black:
+            // mark it, and the lobby lifts it.
+            var lightened = toys.Where(p => GiLightmap.IsMatch(p.Name))
+                .Select(p => GiLightmap.Replace(p.Name, ""))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            foreach (
+                var p in toys.Where(p =>
+                    VlmBake.IsMatch(p.Name) && !lightened.Contains(VlmBake.Replace(p.Name, ""))
+                )
+            )
+            {
+                p.SelfLit = 0.3f;
+            }
 
             var vertices = toys.Sum(p => p.NumVerts);
             var size = new Vector2(w * VpuToMetres, h * VpuToMetres);
@@ -235,6 +289,68 @@ public static partial class VpxCabinet
                     }
                 );
             }
+            // VPX's own ramps (Avengers's wire ramps, Foo Fighters's rails): drawn from their drag points as the height map
+            // does, in the material's colour, flat ribbons for wires. Their pictures' coordinates aren't kept, so no picture.
+            foreach (var r in t.Ramps)
+            {
+                if (
+                    HeightMapSkip.IsMatch(r.Name)
+                    || NotToy.IsMatch(r.Name)
+                    || SpaceOf(r.Group, t) != 0
+                    || r.Material == null
+                    || !t.Materials.TryGetValue(r.Material, out var rampMat)
+                )
+                {
+                    continue;
+                }
+                var tris = RampTriangles(r, v => v, 1f);
+                if (tris.Count == 0 || vertices + tris.Count > maxVertices)
+                {
+                    continue;
+                }
+                var pos = new float[tris.Count * 3];
+                var nrm = new float[tris.Count * 3];
+                var top = 0f;
+                for (var i = 0; i < tris.Count; i++)
+                {
+                    pos[i * 3] = (tris[i].X - cx) * VpuToMetres;
+                    pos[i * 3 + 1] = tris[i].Z * VpuToMetres;
+                    pos[i * 3 + 2] = (tris[i].Y - cy) * VpuToMetres;
+                    top = MathF.Max(top, tris[i].Z);
+                }
+                if (top < ToyMinTop || top > 15 * (1f / 100f / VpuToMetres)) // taller is a guard, not a ramp (Rocky's 21 cm "lrail")
+                {
+                    continue;
+                }
+                for (var i = 0; i + 2 < tris.Count; i += 3)
+                {
+                    var n = Vector3.Cross(tris[i + 1] - tris[i], tris[i + 2] - tris[i]);
+                    // Up, in lobby space (VPX z): ribbons are seen from above.
+                    n = n.LengthSquared() > 1e-12f ? Vector3.Normalize(n) : Vector3.UnitZ;
+                    if (n.Z < 0)
+                    {
+                        n = -n;
+                    }
+                    for (var k = 0; k < 3; k++)
+                    {
+                        nrm[(i + k) * 3] = n.X;
+                        nrm[(i + k) * 3 + 1] = n.Z;
+                        nrm[(i + k) * 3 + 2] = n.Y;
+                    }
+                }
+                vertices += tris.Count;
+                parts.Add(
+                    new VpxCabinetPart
+                    {
+                        Name = r.Name,
+                        Positions = pos,
+                        Normals = nrm,
+                        Uvs = new float[tris.Count * 2],
+                        Indices = Enumerable.Range(0, tris.Count).ToArray(),
+                        Material = rampMat,
+                    }
+                );
+            }
             return new VpxToyModel
             {
                 Parts = parts,
@@ -247,6 +363,13 @@ public static partial class VpxCabinet
         {
             return null;
         }
+    }
+
+    /// <summary>Spans most of the playfield both ways: the playfield glass under another name, not a plastic or ramp that happens to be glass-coloured.</summary>
+    static bool IsPlayfieldWide(Prim p, TableData t)
+    {
+        var (a, b) = Bounds(p, t);
+        return b.X - a.X >= (t.Right - t.Left) * 0.7f && b.Y - a.Y >= (t.Bottom - t.Top) * 0.7f;
     }
 
     /// <summary>

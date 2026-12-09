@@ -593,10 +593,41 @@ public partial class TableToysLoader : Node
             mat.Transparency = BaseMaterial3D.TransparencyEnum.Alpha;
             mat.AlbedoColor = new Color(mat.AlbedoColor, Mathf.Clamp(m.Opacity, 0.35f, 1f));
         }
+        // Opacity taken from a picture that isn't here (Foo Fighters's rails: 68 ramps of "Plastic doll image", drawn
+        // without their pictures): clear plastic, as they are in VPX.
+        if (tex == null && m is { OpacityActive: true, Opacity: >= 0.99f, IsMetal: false })
+        {
+            mat.Transparency = BaseMaterial3D.TransparencyEnum.Alpha;
+            mat.AlbedoColor = new Color(mat.AlbedoColor, 0.45f);
+            mat.Roughness = 0.1f;
+        }
+        // A VLM bake whose lightmap didn't fit the budget: near black alone, so its own picture is also its glow.
+        if (
+            selfLit is > 0.2f and < 0.5f
+            && tex != null
+            && m != null
+            && m.Name.StartsWith("VLM.Bake", StringComparison.OrdinalIgnoreCase)
+        )
+        {
+            mat.EmissionEnabled = true;
+            mat.EmissionTexture = tex;
+            mat.EmissionEnergyMultiplier = 1.5f;
+        }
         if (selfLit >= 0.5f)
         {
             mat.ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded;
             mat.Metallic = 0;
+        }
+        // VLM's lightmaps (the general-illumination layer over a dark bake) only add light to what's under them.
+        if (m != null && m.Name.Equals("VLM.Lightmap", StringComparison.OrdinalIgnoreCase))
+        {
+            mat.ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded;
+            mat.Metallic = 0;
+            mat.Transparency = BaseMaterial3D.TransparencyEnum.Alpha;
+            mat.BlendMode = BaseMaterial3D.BlendModeEnum.Add;
+            mat.DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled;
+            mat.AlbedoColor = new Color(0.3f, 0.3f, 0.3f); // a lightmap is full strength only at the lamp's own brightness: whole, it blew out white
+            mat.RenderPriority = 1;
         }
         return mat;
     }
@@ -610,7 +641,7 @@ public partial class TableToysLoader : Node
 static class ToyCache
 {
     /// <summary>Bump when what TableToysLoader.Parse makes changes.</summary>
-    const int Version = 9; // 9: lit "…gion" copies drawn in place of unlit "…gioff" ones, walls told by their vertices; 8: ramps and rails reaching the playfield's edge kept (only thin walls left to the cabinet), parts with a material but no picture kept; 7: big meshes in 60k-vertex pieces, pictures at 1024 past 8 of them; 6: toy names matched as words (not "Mushroom", "Hourglass"), the lowest-numbered pose kept; 5: lit "_on" copies dropped; 4: the back board the cabinet takes out of a baked mesh left out; 3: broken normals made finite; 2: animation frames, flipper-up poses and Alt options dropped
+    const int Version = 13; // 13: ramps over 15 cm left out (Rocky), metal VPX walls back as toys (Avengers rails), ramps with picture-driven opacity drawn as clear plastic, VPX walls no longer toys (glass rails on Rocky, doubled rails on Dark Princess), VLM bakes that lost their lightmap lifted; 12: VPX ramps drawn as toys (Avengers, Foo Fighters), glass-material plastics kept unless playfield-wide; 11: VLM general-illumination lightmaps kept with their dark bakes (Iron Man); 10: group-prefixed VLM lightmaps ("Parts_LM_GI") left out, glass by material left out; 9: lit "…gion" copies drawn in place of unlit "…gioff" ones, walls told by their vertices; 8: ramps and rails reaching the playfield's edge kept (only thin walls left to the cabinet), parts with a material but no picture kept; 7: big meshes in 60k-vertex pieces, pictures at 1024 past 8 of them; 6: toy names matched as words (not "Mushroom", "Hourglass"), the lowest-numbered pose kept; 5: lit "_on" copies dropped; 4: the back board the cabinet takes out of a baked mesh left out; 3: broken normals made finite; 2: animation frames, flipper-up poses and Alt options dropped
     static readonly byte[] Magic = "VTMTOY"u8.ToArray();
 
     public static string DefaultDir => VrTableManager.Lobby.ToyFiles.Dir;

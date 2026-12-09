@@ -156,7 +156,9 @@ public static partial class VpxCabinet
 
     // VLM lightmaps ("LM_GIBottom_RailsLockdown") are additive light layers over the baked meshes ("BM_…"),
     // not geometry to draw on their own; plain "Bolt12" parts are playfield post bolts.
-    static readonly Regex NotGeometry = new(@"^lm_|^bolt\d*$", RegexOptions.IgnoreCase);
+    // VLM tables prefix them with the group ("Parts_LM_GI", "IMBot_LM_flashers_l120": Iron Man's came to 1.9 million
+    // vertices, over the 3D toys budget, so it had no toys at all).
+    static readonly Regex NotGeometry = new(@"(?:^|_)lm_|^bolt\d*$", RegexOptions.IgnoreCase);
 
     /// <summary>
     /// The playfield glass ("PinCab_Glass"): the lobby shows the playfield itself, and a glass part often has no
@@ -165,6 +167,38 @@ public static partial class VpxCabinet
     static bool IsPlayfieldGlass(string name) =>
         name.Contains("glass", StringComparison.OrdinalIgnoreCase)
         && !name.Contains("backglass", StringComparison.OrdinalIgnoreCase);
+
+    // A hidden "DMD_Decal_Custom" is an option's own display picture, which the script shows in place of the speaker
+    // grilles (24, Transformers), and a hidden plain "DMD_Decal" is a grey sheet laid over the display for the DMD to
+    // show through. Kept, either stood as an opaque sheet over the whole speaker panel.
+    static readonly Regex DmdDecalOption = new(
+        @"decal_?custom|custom_?decal|dmd_?decal$",
+        RegexOptions.IgnoreCase
+    );
+
+    static bool IsHiddenDmdDecal(Prim p) =>
+        !p.Visible
+        && DmdDecalOption.IsMatch(p.Name)
+        && (string.IsNullOrWhiteSpace(p.Image) || p.Name.Contains("custom", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// A table-sized part with no picture, in a material that is unknown or takes its opacity from a picture (Dark Princess's "Primitive52"):
+    /// VPX shows it clear, and the lobby drew it as an opaque white panel beside the cabinet's own sides.
+    /// </summary>
+    static bool IsPicturelessClear(Prim p, TableData t) =>
+        string.IsNullOrWhiteSpace(p.Image)
+        && !(p.Material != null && t.Materials.TryGetValue(p.Material, out var m) && !m.OpacityActive)
+        && IsPlayfieldWide(p, t);
+
+    /// <summary>
+    /// An untextured part drawn in a material called "glass": the playfield glass under another name (The Walking
+    /// Dead's "Primitive001"). The lobby shows the playfield itself, and this drew as an opaque white sheet over it.
+    /// </summary>
+    static bool IsGlassMaterial(Prim p, TableData t) =>
+        string.IsNullOrWhiteSpace(p.Image)
+        && p.Material != null
+        && p.Material.Contains("glass", StringComparison.OrdinalIgnoreCase)
+        && t.Materials.ContainsKey(p.Material);
 
     public static bool LooksLikeCabinetPart(string name) =>
         (CabinetName.IsMatch(name) || CamelCab.IsMatch(name))
@@ -488,6 +522,9 @@ public static partial class VpxCabinet
 
         /// <summary>The table's collections (named groups of parts its script switches together), by name.</summary>
         public Dictionary<string, List<string>> Collections = new(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>Names of hidden parts the script shows and never hides, anywhere (see <see cref="ShowScriptShown"/>).</summary>
+        public HashSet<string> ScriptShown = new(StringComparer.OrdinalIgnoreCase);
     }
 
     /// <summary>
@@ -906,6 +943,7 @@ public static partial class VpxCabinet
                 && p.Indices != null
                 && p.NumVerts > 0
                 && LooksLikeCabinetPart(p.Name)
+                && !IsHiddenDmdDecal(p)
             )
             .ToList();
         // Many VR tables list their cabinet in a collection ("VRCab", "VR_Cabinet", "VRCabinet", "NewVRCab",
@@ -924,6 +962,10 @@ public static partial class VpxCabinet
                     p.Visible
                     || vrCab.Contains(p.Name)
                     || p.Name.Contains("blade", StringComparison.OrdinalIgnoreCase)
+                    // A VR backglass the script shows on its own, outside the collection (The Dukes of Hazzard's
+                    // "VRbackglass"): the table's screen over its backbox, missing without it.
+                    || p.Name.Contains("backglass", StringComparison.OrdinalIgnoreCase)
+                        && t.ScriptShown.Contains(p.Name)
                 )
                 .ToList();
             if (inVr.Any(p => CabinetBody.IsMatch(p.Name)))
@@ -991,6 +1033,7 @@ public static partial class VpxCabinet
         }
         var mounts = BackBoardMounts(t, picked, have);
         picked.AddRange(mounts);
+        picked.RemoveAll(p => IsPicturelessClear(p, t));
         return DropNearCopies(DropUnlitCopies(picked), t);
     }
 
@@ -1241,6 +1284,8 @@ public static partial class VpxCabinet
                 || OffVariant.IsMatch(p.Name)
                 || NotGeometry.IsMatch(p.Name)
                 || IsPlayfieldGlass(p.Name)
+                || IsGlassMaterial(p, t)
+                || IsPicturelessClear(p, t)
                 || NotCabinetByPlace.IsMatch(p.Name)
             )
             {
@@ -1720,6 +1765,7 @@ public static partial class VpxCabinet
                 .Select(m => m.Groups[1].Value)
                 .Where(n => !hides.Contains(n))
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            t.ScriptShown = shows;
             float w = t.Right - t.Left,
                 h = t.Bottom - t.Top;
             const float cm = 1f / 100f / VpuToMetres;
@@ -2291,6 +2337,7 @@ public static partial class VpxCabinet
 
         /// <summary>0 flat, 1 four wires, 2 two wires, 3 three wires (upper left), 4 three wires (upper right), 5 one wire.</summary>
         public int Type;
+        public string? Material;
         public List<(Vector3 P, bool Smooth)> Points = [];
     }
 
@@ -2365,6 +2412,9 @@ public static partial class VpxCabinet
                     break;
                 case "TYPE":
                     r.Type = I(d);
+                    break;
+                case "MATR":
+                    r.Material = string.IsNullOrWhiteSpace(Str(d)) ? null : Str(d);
                     break;
                 case "WVHL":
                     r.LeftWall = F(d);
