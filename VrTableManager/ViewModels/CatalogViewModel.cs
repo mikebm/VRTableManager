@@ -44,7 +44,30 @@ public sealed partial class CatalogViewModel(MainViewModel app) : ChildViewModel
         ApplyFilter();
     }
 
-    internal override void LoadSettings(AppSettings s) => HideAdult = s.HideAdult;
+    /// <summary>Setup → Downloads: the order Get Tables starts in. Choosing one also re-sorts it now.</summary>
+    [ObservableProperty]
+    public partial string DefaultSort { get; set; } = "";
+
+    partial void OnDefaultSortChanged(string value)
+    {
+        if (!CatalogSorts.Contains(value))
+        {
+            return;
+        }
+
+        Settings.CatalogDefaultSort = value;
+        Settings.Save();
+        CatalogSort = value;
+    }
+
+    internal override void LoadSettings(AppSettings s)
+    {
+        HideAdult = s.HideAdult;
+        // A name that isn't in the list (a hand-edited settings file) falls back to the usual default.
+        DefaultSort = CatalogSorts.Contains(s.CatalogDefaultSort)
+            ? s.CatalogDefaultSort
+            : "Recently updated";
+    }
 
     // ---- A–Z rail ----
 
@@ -226,6 +249,9 @@ public sealed partial class CatalogViewModel(MainViewModel app) : ChildViewModel
         // FP VR goes through BAM-OpenVR, which works with most FP tables, so the VR filter is VPX-only.
         && (!VrOnly || GameItem.IsFp(t) || VpsCatalog.IsVrReady(t));
 
+    /// <summary>When the newest of a machine's shown table files was released.</summary>
+    long LastUpdated(VpsGame g) => g.TableFiles!.Where(IsVisible).Max(t => t.ReleasedAt ?? 0);
+
     // The card grid isn't virtualized, so show results a page at a time (each card loads artwork).
     const int PageSize = 60;
     List<VpsGame> _filtered = [];
@@ -276,13 +302,14 @@ public sealed partial class CatalogViewModel(MainViewModel app) : ChildViewModel
         _filtered = (
             CatalogSort switch
             {
-                // Searching: best matches first (the other orders still apply as chosen).
+                // Searching: best matches first for A–Z and Recently updated (the year orders apply as chosen).
                 "A–Z" when search != null => scored
                     .OrderByDescending(x => x.Score)
                     .Select(x => x.Game),
-                "Recently updated" => matches.OrderByDescending(g =>
-                    g.TableFiles!.Where(IsVisible).Max(t => t.ReleasedAt ?? 0)
-                ),
+                "Recently updated" => scored
+                    .OrderByDescending(x => search != null ? x.Score : 0)
+                    .ThenByDescending(x => LastUpdated(x.Game))
+                    .Select(x => x.Game),
                 "Newest machines" => matches
                     .OrderByDescending(g => g.Year ?? 0)
                     .ThenBy(g => g.Name),
@@ -301,11 +328,11 @@ public sealed partial class CatalogViewModel(MainViewModel app) : ChildViewModel
         if (preserveSelection)
         {
             var selectedIndex =
-                selectedId == null ? -1
-                : _filtered.FindIndex(g => g.Id == selectedId);
-            _pageStart = selectedIndex >= 0
-                ? Math.Max(0, selectedIndex - Math.Max(0, selectedOffset))
-                : Math.Min(previousPageStart, Math.Max(0, _filtered.Count - 1));
+                selectedId == null ? -1 : _filtered.FindIndex(g => g.Id == selectedId);
+            _pageStart =
+                selectedIndex >= 0
+                    ? Math.Max(0, selectedIndex - Math.Max(0, selectedOffset))
+                    : Math.Min(previousPageStart, Math.Max(0, _filtered.Count - 1));
         }
         else
         {
@@ -313,7 +340,8 @@ public sealed partial class CatalogViewModel(MainViewModel app) : ChildViewModel
         }
         Games.Clear();
         AddPage();
-        SelectedGame = Games.FirstOrDefault(g => g.Game.Id == selectedId)
+        SelectedGame =
+            Games.FirstOrDefault(g => g.Game.Id == selectedId)
             ?? (preserveSelection ? selected : null);
         CatalogStatus = $"{_filtered.Count} of {_allGames.Count} machines";
         if (VpsCatalog.UsingSavedCopy && VpsCatalog.SavedAt is { } saved)
@@ -350,7 +378,7 @@ public sealed partial class CatalogViewModel(MainViewModel app) : ChildViewModel
     public partial string ThemeFilter { get; set; } = AnyTheme;
 
     [ObservableProperty]
-    public partial string CatalogSort { get; set; } = "A–Z";
+    public partial string CatalogSort { get; set; } = "Recently updated";
 
     [ObservableProperty]
     public partial bool HasCatalogFilters { get; set; }

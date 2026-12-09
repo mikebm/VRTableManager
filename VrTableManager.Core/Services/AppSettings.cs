@@ -100,6 +100,9 @@ public sealed class AppSettings
     public bool DeleteDownloadsAfterInstall { get; set; } = true;
     public bool HideAdult { get; set; } = true;
 
+    /// <summary>The order Get Tables starts in: one of the names in its sort list.</summary>
+    public string CatalogDefaultSort { get; set; } = "Recently updated";
+
     /// <summary>
     /// Also install and update to VPX's nightly BGFX builds (built from every change to its master branch) when
     /// they're newer than the newest release. Untested by the VPX team; on by default.

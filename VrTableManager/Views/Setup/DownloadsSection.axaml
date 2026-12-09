@@ -43,6 +43,11 @@
             <CheckBox Content="Delete downloaded files after installing (tables, ROMs, add-ons, media). Files from a failed install are kept."
                       IsChecked="{Binding DeleteDownloadsAfterInstall}" />
             <CheckBox Content="Hide adult-themed tables" IsChecked="{Binding App.Catalog.HideAdult}" />
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <TextBlock Text="Sort Get Tables by" VerticalAlignment="Center" FontWeight="SemiBold" />
+              <ComboBox ItemsSource="{Binding App.Catalog.CatalogSorts}" SelectedItem="{Binding App.Catalog.DefaultSort}" MinWidth="190" />
+              <TextBlock Classes="muted" VerticalAlignment="Center" Text="The order it opens in. You can still change it on the tab." />
+            </StackPanel>
           </StackPanel>
         </Border>
 
