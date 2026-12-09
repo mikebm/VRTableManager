@@ -366,8 +366,14 @@ public static class LobbyVideo
             ]
         );
         IniFile.Set(ini, "TableOverride", "ViewCabMode", "2"); // "Window", the cabinet projection autofit works in
+        // Display outputs off: "Embedded in playfield" would draw the DMD or backglass over the recorded playfield,
+        // and a floating or topper window would open during the recording. The plugins stay on (see below).
+        IniFile.Set(ini, "Backglass", "BackglassOutput", "0");
+        IniFile.Set(ini, "ScoreView", "ScoreViewOutput", "0");
+        IniFile.Set(ini, "Topper", "TopperOutput", "0");
         // The plugins stay as for VR play: a table script that creates the B2S or PuP object stops at a script
-        // error (a dialog nobody answers) when they're off. Only the playfield window is captured.
+        // error (a dialog nobody answers) when they're off. Only the playfield window is captured; the outputs
+        // above only turn off the display windows, not the plugins.
         return ini;
     }
 
