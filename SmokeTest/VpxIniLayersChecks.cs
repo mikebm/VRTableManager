@@ -316,8 +316,15 @@ static class VpxIniLayersChecks
                         && !tidyOverride.ContainsKey(("Player", "DisableHash"))
                         && tidyKept == 0
                         && !IniFile.Read(tidy.Path).ContainsKey(("Player", "BallControlAlwaysOn"))
+                        && !HasEmptySection(tidy.Path)
+                        && !HasEmptySection(VpxSetup.DesktopIniPath(s))
+                        && !HasEmptySection(VpxSetup.VrIniPath(s))
+                        && !HasBlankLine(tidy.Path)
+                        && !HasBlankLine(VpxSetup.DesktopIniPath(s))
+                        && !HasBlankLine(VpxSetup.VrIniPath(s))
+                        && IniFile.Read(tidy.Path).ContainsKey(("Plugin.PinMAME", "Enable"))
                         && IniFile.Read(own).GetValueOrDefault(("Player", "MSAASamples")) == "",
-                    "layers: the manager's override and play files leave out empty values, before and after play; the player's file keeps them"
+                    "layers: the manager's override and play files leave out empty values and sections with no keys, before and after play; the player's file keeps them"
                 )
             );
 
@@ -453,5 +460,44 @@ static class VpxIniLayersChecks
             Environment.SetEnvironmentVariable("VRTM_VPX_PREFS", oldPrefs);
         }
         return results;
+    }
+
+    // Blank lines are only the one separator before a section header: none first, none doubled, none at the end.
+    static bool HasBlankLine(string path)
+    {
+        var lines = File.ReadAllLines(path);
+        for (var i = 0; i < lines.Length; i++)
+        {
+            if (lines[i].Trim() != "")
+            {
+                continue;
+            }
+
+            var nextIsHeader =
+                i + 1 < lines.Length
+                && lines[i + 1].Trim().StartsWith('[')
+                && lines[i + 1].Trim().EndsWith(']');
+            var afterBlankOrStart = i == 0 || lines[i - 1].Trim() == "";
+            if (!nextIsHeader || afterBlankOrStart)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>Whether a section header in the file has no keys under it before the next header or the end.</summary>
+    static bool HasEmptySection(string path)
+    {
+        var lines = File.ReadAllLines(path).Select(l => l.Trim()).Where(l => l != "").ToList();
+        static bool Header(string l) => l.StartsWith('[') && l.EndsWith(']');
+        for (var i = 0; i < lines.Count; i++)
+        {
+            if (Header(lines[i]) && (i + 1 == lines.Count || Header(lines[i + 1])))
+            {
+                return true;
+            }
+        }
+        return false;
     }
 }

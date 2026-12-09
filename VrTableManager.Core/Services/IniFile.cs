@@ -139,22 +139,66 @@ public static class IniFile
 
     /// <summary>
     /// Takes out the keys with no value ("Key = "), which VPX writes for everything left at its default and reads
-    /// the same as a missing key. Sections and comments stay; the file is only rewritten when there's one to remove.
+    /// the same as a missing key, and every blank line. With <paramref name="sections"/>, a section header left with no
+    /// keys under it goes too (VPX writes those as well); a section that gets a key again is recreated by
+    /// <see cref="SetMany"/>. Comments stay; the file is only rewritten when there's something to remove.
     /// </summary>
-    public static void RemoveEmpty(string path)
+    public static void RemoveEmpty(string path, bool sections = false)
     {
         var lines = Load(path, out var text);
-        var removed = lines.RemoveAll(raw =>
+        var original = lines.ToList();
+        lines.RemoveAll(raw =>
         {
             var line = raw.Trim();
-            return line.IndexOf('=') > 0
-                && line.IndexOf('=') == line.Length - 1
-                && !line.StartsWith(';');
+            return line == ""
+                || line.IndexOf('=') > 0
+                    && line.IndexOf('=') == line.Length - 1
+                    && !line.StartsWith(';');
         });
-        if (removed > 0)
+        if (sections)
         {
-            Save(path, lines, text);
+            for (var i = lines.Count - 1; i >= 0; i--)
+            {
+                if (IsHeader(lines[i]) && !HasKeys(lines, i + 1))
+                {
+                    lines.RemoveAt(i);
+                }
+            }
         }
+        // One blank line before each section header, none before the first and none doubled.
+        var spaced = new List<string>();
+        foreach (var line in lines)
+        {
+            if (IsHeader(line) && spaced.Count > 0)
+            {
+                spaced.Add("");
+            }
+            spaced.Add(line);
+        }
+        if (!spaced.SequenceEqual(original))
+        {
+            Save(path, spaced, text);
+        }
+    }
+
+    static bool IsHeader(string raw)
+    {
+        var line = raw.Trim();
+        return line.StartsWith('[') && line.EndsWith(']');
+    }
+
+    /// <summary>Whether the section whose body starts at <paramref name="from"/> has a key before the next header.</summary>
+    static bool HasKeys(List<string> lines, int from)
+    {
+        for (var j = from; j < lines.Count && !IsHeader(lines[j]); j++)
+        {
+            var line = lines[j].Trim();
+            if (line.Length > 0 && !line.StartsWith(';') && line.Contains('='))
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     /// <summary>How a file was written, so a rewrite keeps it: encoding (and byte-order mark), line ending, final newline.</summary>

@@ -20,7 +20,7 @@ namespace VrTableManager.Services;
 /// VPX changed in it during play (the in-game menu, lining the table up in VR) is saved into that mode's overrides
 /// once the table closes, since the play file is rebuilt next time. The exception is VR play with the VR graphics
 /// switched off: its graphics changes go into the player's own <c>VPinballX.ini</c>, as they would outside the manager.
-/// The manager's files (overrides and play files) are kept without the empty values (<see cref="IniFile.RemoveEmpty"/>).
+/// The manager's files are kept without empty values, sections with no keys, or blank lines (<see cref="IniFile.RemoveEmpty"/>).
 /// </summary>
 public static class VpxIniLayers
 {
@@ -269,8 +269,8 @@ public static class VpxIniLayers
             .ToHashSet(IniFile.SectionKeyComparer.Instance);
 
         // A missing key is VPX's default just like an empty one, including those reset over the player's own value.
-        IniFile.RemoveEmpty(path);
-        IniFile.RemoveEmpty(OverridePath(s, vr));
+        IniFile.RemoveEmpty(path, sections: true);
+        IniFile.RemoveEmpty(OverridePath(s, vr), sections: true);
 
         return new Play(
             path,
@@ -463,8 +463,8 @@ public static class VpxIniLayers
                 // VPX filled the play file with empty values again, and settings reset above left some behind.
                 try
                 {
-                    IniFile.RemoveEmpty(Path);
-                    IniFile.RemoveEmpty(overridePath);
+                    IniFile.RemoveEmpty(Path, sections: true);
+                    IniFile.RemoveEmpty(overridePath, sections: true);
                 }
                 catch (Exception e)
                 {
