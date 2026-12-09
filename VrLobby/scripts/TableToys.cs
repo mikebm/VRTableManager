@@ -571,9 +571,57 @@ public partial class TableToysLoader : Node
 
         // VPX uses a picture's alpha only on a material with opacity on: VPW's solid bakes ("VLM.Bake.Solid") share
         // sheets whose alpha is junk where they're solid, and cut out they left holes in Fish Tales's apron cards.
-        if (m is { OpacityActive: false })
+        // A VLM solid bake is solid whatever its material says (Terminator 3's has opacity on): its sheet's alpha
+        // drew the whole mesh see-through, and thin rails came and went with distance and draw order.
+        if (
+            m != null
+            && (
+                !m.OpacityActive
+                || m.Name.Equals("VLM.Bake.Solid", StringComparison.OrdinalIgnoreCase)
+                // VPW's flasher domes: their picture's alpha alone left them all but clear.
+                || m.Name.Equals("domebasemat", StringComparison.OrdinalIgnoreCase)
+            )
+        )
         {
             alpha = Image.AlphaMode.None;
+        }
+
+        // VPX tints a picture by its material's colour: Avengers's red and green lights are pale pictures under a
+        // strongly coloured material. Only strong colours are applied (greys would just dim the part), at full value.
+        if (
+            tex != null
+            && m != null
+            && !m.Name.StartsWith("VLM.", StringComparison.OrdinalIgnoreCase)
+        )
+        {
+            var (tr, tg, tb) = m.Rgb;
+            float hi = Mathf.Max(tr, Mathf.Max(tg, tb)),
+                lo = Mathf.Min(tr, Mathf.Min(tg, tb));
+            if (hi > 0.03f && lo < hi * 0.35f)
+            {
+                mat.AlbedoColor = new Color(tr / hi, tg / hi, tb / hi);
+                mat.Metallic = 0;
+            }
+        }
+
+        // Coloured light covers with no picture (Avengers's "Red Lights" pegs: a quarter-bright red marked as metal)
+        // drew near black: VPX shows them lit, so full colour with a glow of their own.
+        if (
+            tex == null
+            && m != null
+            && m.Name.Contains("light", StringComparison.OrdinalIgnoreCase)
+        )
+        {
+            var (lr, lg, lb) = m.Rgb;
+            var hi = Mathf.Max(lr, Mathf.Max(lg, lb));
+            if (hi > 0.03f && Mathf.Min(lr, Mathf.Min(lg, lb)) < hi * 0.35f) // strong colours only: a grey or white "light" isn't a lamp
+            {
+                mat.AlbedoColor = new Color(lr / hi, lg / hi, lb / hi);
+                mat.Metallic = 0;
+                mat.EmissionEnabled = true;
+                mat.Emission = mat.AlbedoColor;
+                mat.EmissionEnergyMultiplier = 0.5f;
+            }
         }
 
         if (alpha == Image.AlphaMode.Bit)
@@ -640,8 +688,11 @@ public partial class TableToysLoader : Node
 /// </summary>
 static class ToyCache
 {
-    /// <summary>Bump when what TableToysLoader.Parse makes changes.</summary>
-    const int Version = 13; // 13: ramps over 15 cm left out (Rocky), metal VPX walls back as toys (Avengers rails), ramps with picture-driven opacity drawn as clear plastic, VPX walls no longer toys (glass rails on Rocky, doubled rails on Dark Princess), VLM bakes that lost their lightmap lifted; 12: VPX ramps drawn as toys (Avengers, Foo Fighters), glass-material plastics kept unless playfield-wide; 11: VLM general-illumination lightmaps kept with their dark bakes (Iron Man); 10: group-prefixed VLM lightmaps ("Parts_LM_GI") left out, glass by material left out; 9: lit "…gion" copies drawn in place of unlit "…gioff" ones, walls told by their vertices; 8: ramps and rails reaching the playfield's edge kept (only thin walls left to the cabinet), parts with a material but no picture kept; 7: big meshes in 60k-vertex pieces, pictures at 1024 past 8 of them; 6: toy names matched as words (not "Mushroom", "Hourglass"), the lowest-numbered pose kept; 5: lit "_on" copies dropped; 4: the back board the cabinet takes out of a baked mesh left out; 3: broken normals made finite; 2: animation frames, flipper-up poses and Alt options dropped
+    /// <summary>
+    /// Bump when what TableToysLoader.Parse makes changes. The manager only offers to prepare tables again for
+    /// <see cref="VrTableManager.Lobby.CabinetFiles.Version"/>: bump that too when people should be told.
+    /// </summary>
+    const int Version = 17; // 17: "BM_" bakes keep their own self-lighting again, chained InitFlasher calls read; 16: flasher domes in the colour the script sets (Avengers); 15: solid bakes opaque, strong material colours tint pictures; 14: "BM_" bakes lifted too (Terminator 3); 13: ramps over 15 cm left out (Rocky), metal VPX walls back as toys (Avengers rails), ramps with picture-driven opacity drawn as clear plastic, VPX walls no longer toys (glass rails on Rocky, doubled rails on Dark Princess), VLM bakes that lost their lightmap lifted; 12: VPX ramps drawn as toys (Avengers, Foo Fighters), glass-material plastics kept unless playfield-wide; 11: VLM general-illumination lightmaps kept with their dark bakes (Iron Man); 10: group-prefixed VLM lightmaps ("Parts_LM_GI") left out, glass by material left out; 9: lit "…gion" copies drawn in place of unlit "…gioff" ones, walls told by their vertices; 8: ramps and rails reaching the playfield's edge kept (only thin walls left to the cabinet), parts with a material but no picture kept; 7: big meshes in 60k-vertex pieces, pictures at 1024 past 8 of them; 6: toy names matched as words (not "Mushroom", "Hourglass"), the lowest-numbered pose kept; 5: lit "_on" copies dropped; 4: the back board the cabinet takes out of a baked mesh left out; 3: broken normals made finite; 2: animation frames, flipper-up poses and Alt options dropped
     static readonly byte[] Magic = "VTMTOY"u8.ToArray();
 
     public static string DefaultDir => VrTableManager.Lobby.ToyFiles.Dir;

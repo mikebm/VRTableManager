@@ -47,6 +47,46 @@ public static partial class VpxCabinet
             + @"|(?i:flipper[lr]?\d*up)$|(?:_(?i:alt)|Alt)\d*$"
     );
 
+    // VPW's flasher domes: stored white, and coloured by the script at start ("InitFlasher 1, "red"").
+    static readonly Regex InitFlasher = new(
+        @"(?:^|:)\s*InitFlasher\s+(\d+)\s*,\s*""([a-z]+)""",
+        RegexOptions.IgnoreCase | RegexOptions.Multiline
+    );
+
+    /// <summary>
+    /// Gives each dome base ("Flasherbase1", picture "dome2basewhite") the colour the script sets, and drops its lit
+    /// copy ("Flasherlit1"), which the table shows only while it flashes. The Avengers's two red domes drew grey.
+    /// </summary>
+    static void ColourFlashers(List<Prim> toys, string vpxPath)
+    {
+        string script;
+        try
+        {
+            script = WithoutComments(RomAudio.Script(vpxPath));
+        }
+        catch
+        {
+            return; // no script to read: the domes stay as the file has them
+        }
+        foreach (Match m in InitFlasher.Matches(script))
+        {
+            var n = m.Groups[1].Value;
+            var colour = m.Groups[2].Value.ToLowerInvariant();
+            foreach (var p in toys)
+            {
+                if (
+                    p.Name.Equals("Flasherbase" + n, StringComparison.OrdinalIgnoreCase)
+                    && p.Image != null
+                    && p.Image.EndsWith("basewhite", StringComparison.OrdinalIgnoreCase)
+                )
+                {
+                    p.Image = p.Image[..^"white".Length] + colour;
+                }
+            }
+            toys.RemoveAll(p => p.Name.Equals("Flasherlit" + n, StringComparison.OrdinalIgnoreCase));
+        }
+    }
+
     /// <summary>
     /// The table's toys: its visible 3D primitives with a picture or a material, standing on the playfield (up to 45 cm
     /// above it, within its outline), not cabinet parts (<see cref="Load"/>'s or <see cref="LooksLikeCabinetPart"/>-named
@@ -215,6 +255,7 @@ public static partial class VpxCabinet
             {
                 p.SelfLit = 0.3f;
             }
+            ColourFlashers(toys, vpxPath);
 
             var vertices = toys.Sum(p => p.NumVerts);
             var size = new Vector2(w * VpuToMetres, h * VpuToMetres);

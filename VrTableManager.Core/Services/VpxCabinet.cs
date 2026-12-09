@@ -188,6 +188,8 @@ public static partial class VpxCabinet
     static bool IsPicturelessClear(Prim p, TableData t) =>
         string.IsNullOrWhiteSpace(p.Image)
         && !(p.Material != null && t.Materials.TryGetValue(p.Material, out var m) && !m.OpacityActive)
+        && !LooksLikeCabinetPart(p.Name) // Pokemon's legs and coin door are one such mesh, "PinCab_Metal_L+R+H+C"
+        && Bounds(p, t).Item1.Z >= -10 // nothing reaching under the playfield: that is cabinet, not a cover on it
         && IsPlayfieldWide(p, t);
 
     /// <summary>

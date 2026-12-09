@@ -254,6 +254,12 @@ public sealed class AppSettings
     public bool AskToPrepareLobbyTables { get; set; } = true;
 
     /// <summary>
+    /// The <see cref="Lobby.CabinetFiles.Version"/> the offer to prepare tables was last made for. An update that
+    /// reads tables differently asks once more, even after "don't ask again".
+    /// </summary>
+    public int LobbyPrepareAskedVersion { get; set; }
+
+    /// <summary>
     /// After you pick a table, the VR lobby stays in the headset on a loading screen until the table takes the
     /// headset over (or fails, and says why). Off: the lobby closes at once, as before, and the headset shows
     /// an empty view while the table loads. For OpenXR runtimes that won't hand the headset from one app to another.

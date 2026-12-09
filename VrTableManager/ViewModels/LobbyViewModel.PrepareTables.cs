@@ -191,15 +191,25 @@ public sealed partial class LobbyViewModel
     /// </summary>
     async Task<(bool Shown, bool Launch)> LobbyPrepareTipAsync()
     {
-        if (!Settings.AskToPrepareLobbyTables)
+        // "Don't ask again" holds until an update reads tables differently: then it's asked once more.
+        var declined = !Settings.AskToPrepareLobbyTables;
+        if (declined && Settings.LobbyPrepareAskedVersion >= Lobby.CabinetFiles.Version)
         {
             return (false, true);
         }
 
         var tables = App.Library._allInstalled.Select(i => i.Table).ToList();
-        var unprepared = await Task.Run(() => Lobby.CabinetFiles.Unprepared(tables));
+        var (never, outdated) = await Task.Run(() => Lobby.CabinetFiles.Unprepared(tables));
+        var unprepared = never + outdated;
+        if (declined && outdated < AskToPrepareFrom)
+        {
+            return (false, true);
+        }
+
         var noMusic =
-            CantGenerateMusicWhy() == null ? (await AttractMusicTodoAsync(tables)).Count : 0;
+            declined || CantGenerateMusicWhy() != null
+                ? 0
+                : (await AttractMusicTodoAsync(tables)).Count;
         var prepare = unprepared >= AskToPrepareFrom;
         if (!prepare && noMusic < AskToPrepareFrom)
         {
@@ -221,21 +231,28 @@ public sealed partial class LobbyViewModel
         string[] buttons;
         if (prepare)
         {
-            title = "Prepare your tables for the VR lobby?";
+            title =
+                outdated > 0
+                    ? "Prepare your tables again?"
+                    : "Prepare your tables for the VR lobby?";
+            var why =
+                outdated > 0
+                    ? $"This update changed how the VR lobby reads tables, so {outdated} of yours need preparing again"
+                        + (never > 0 ? $" ({never} more were never prepared)" : "")
+                    : $"{unprepared} of your tables haven't been prepared for the VR lobby yet";
             text =
-                $"{unprepared} of your tables haven't been prepared for the VR lobby yet. The first time each one comes "
-                + "round the ring, the lobby reads its table file for its cabinet and playfield: a few seconds a table, "
-                + "longer on a hard drive, and it waits behind the tables before it.\n\n"
+                $"{why}. The first time each one comes round the ring, the lobby reads its table file for its "
+                + "cabinet and playfield: a few seconds a table, longer on a hard drive, and it waits behind the "
+                + "tables before it.\n\n"
                 + music
                 + "• PREPARE TABLES FIRST reads them all now, in the background: follow it under Downloads, then launch "
-                + "the lobby when it's done. A big library on a hard drive can take an hour or more, once.\n\n"
+                + "the lobby when it's done. A big library on a hard drive can take an hour or more.\n\n"
                 + (
                     noMusic > 0
                         ? "• PREPARE AND RECORD MUSIC records the missing music once the tables are read.\n\n"
                         : ""
                 )
-                + "• Later, Setup → VR lobby → PREPARE TABLES does the same, and only reads tables added or updated "
-                + "since.";
+                + "• Later, Setup → VR lobby → PREPARE TABLES does the same, and only reads tables that need it.";
             buttons =
                 noMusic > 0
                     ? [PrepareFirst, PrepareAndMusic, Launch, LaunchDontAsk]
@@ -249,6 +266,12 @@ public sealed partial class LobbyViewModel
                 + "• RECORD MUSIC FIRST records it now: follow it under Downloads, then launch the lobby when it's done.\n\n"
                 + "• Later, Setup → VR lobby → Music → GENERATE ATTRACT MUSIC does the same.";
             buttons = [MusicFirst, Launch, LaunchDontAsk];
+        }
+
+        if (prepare)
+        {
+            Settings.LobbyPrepareAskedVersion = Lobby.CabinetFiles.Version;
+            Settings.Save();
         }
 
         var pick = await Ui.ChoiceAsync(title, text, buttons);
@@ -274,10 +297,10 @@ public sealed partial class LobbyViewModel
     internal async Task<string> PrepareHintAsync()
     {
         var tables = App.Library._allInstalled.Select(i => i.Table).ToList();
-        var unprepared = await Task.Run(() => Lobby.CabinetFiles.Unprepared(tables));
-        return unprepared < AskToPrepareFrom
+        var (never, outdated) = await Task.Run(() => Lobby.CabinetFiles.Unprepared(tables));
+        return never + outdated < AskToPrepareFrom
             ? ""
-            : $" {unprepared} tables haven't been prepared for the VR lobby yet: Setup → VR lobby → PREPARE TABLES reads them now, so they all come round the ring at once.";
+            : $" {never + outdated} tables need preparing for the VR lobby: Setup → VR lobby → PREPARE TABLES reads them now, so they all come round the ring at once.";
     }
 
     /// <summary>
