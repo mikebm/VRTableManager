@@ -190,7 +190,9 @@ public static partial class PupPackOptions
 
     /// <summary>
     /// Every file of the layout is in the pack, unchanged. The files its .bat writes with echo don't count: a
-    /// layout folder may ship one (ScreenType.txt) that the echo then replaces.
+    /// layout folder may ship one (ScreenType.txt) that the echo then replaces. Nor does a screens.pup that
+    /// <see cref="DropCabinetFrames"/> trimmed, when the one it kept from before (<see cref="FrameMarker"/>) is the
+    /// layout's.
     /// </summary>
     static bool IsInPlace(Option layout, string pack) =>
         LayoutFiles(layout.Source!)
@@ -198,9 +200,18 @@ public static partial class PupPackOptions
                 !layout.Echoes.Any(e => e.File.Equals(rel, StringComparison.OrdinalIgnoreCase))
             )
             .All(rel =>
-                File.Exists(Path.Combine(pack, rel))
-                && SameContent(Path.Combine(pack, rel), Path.Combine(layout.Source!, rel))
-            );
+            {
+                var source = Path.Combine(layout.Source!, rel);
+                var own = Path.Combine(pack, rel);
+                var before = Path.Combine(pack, FrameMarker);
+                return File.Exists(own)
+                    && (
+                        SameContent(own, source)
+                        || rel.Equals("screens.pup", StringComparison.OrdinalIgnoreCase)
+                            && File.Exists(before)
+                            && SameContent(before, source)
+                    );
+            });
 
     static string? ToDesktop(string pack)
     {
@@ -733,6 +744,238 @@ public static partial class PupPackOptions
         }
         fields.Add(field.ToString());
         return fields;
+    }
+
+    /// <summary>
+    /// Left in a pack whose cabinet frame <see cref="DropCabinetFrames"/> took off, holding the pack's own
+    /// screens.pup from before: it's done once, so a frame put back by hand stays.
+    /// </summary>
+    public const string FrameMarker = ".vrtm-frame";
+
+    static readonly string[] PictureFiles = [".png", ".jpg", ".jpeg", ".bmp", ".gif"];
+
+    /// <summary>
+    /// For VR: takes off a speaker-panel frame drawn over the FullDMD. A pack laid out for a real cabinet's wide
+    /// speaker-panel monitor draws its speakers as a picture over all of screen 5
+    /// (<c>11,SpeakerPanel,PuPAlphas,Pincab_FullDMD.png,1,ForceOn,0,"5,0,0,100,100"</c>) and shrinks the video
+    /// into the gap between them (<c>5,FullDMD,…,"5,24.10,9.89,52.19,83.33"</c>), as Dark Princess ships. A VR
+    /// cabinet has speakers of its own and its DMD screen is only the gap, so the frame is turned off and the
+    /// video fills the screen again. Done once per pack (<see cref="FrameMarker"/>), never on a pack on its desktop
+    /// layout. Returns the names of the packs changed. Never throws.
+    /// <para>
+    /// The same pass turns off a FullDMD backdrop the pack's layout strands on the backglass
+    /// (<see cref="WithoutStrandedBackdrop"/>).
+    /// </para>
+    /// </summary>
+    public static List<string> DropCabinetFrames(string pupDir)
+    {
+        var done = new List<string>();
+        try
+        {
+            if (!Directory.Exists(pupDir))
+            {
+                return done;
+            }
+
+            foreach (var pack in PupPacks.PackRoots(pupDir))
+            {
+                var file = Path.Combine(pack, "screens.pup");
+                if (
+                    !File.Exists(file)
+                    || File.Exists(Path.Combine(pack, FrameMarker))
+                    || File.Exists(Path.Combine(pack, DesktopMarker))
+                )
+                {
+                    continue;
+                }
+
+                // Byte for byte (Latin-1 maps every byte to one char and back): the pack's text may be in any
+                // 8-bit code page, and the lines left alone keep their bytes.
+                var text = File.ReadAllText(file, System.Text.Encoding.Latin1);
+                var unframed = WithoutCabinetFrame(text);
+                if ((WithoutStrandedBackdrop(unframed ?? text) ?? unframed) is not { } plain)
+                {
+                    continue;
+                }
+
+                // The original first: if the write fails, the marker still says it was tried, and holds the original.
+                File.Copy(file, Path.Combine(pack, FrameMarker), overwrite: true);
+                File.WriteAllText(file, plain, System.Text.Encoding.Latin1);
+                done.Add(Path.GetFileName(pack));
+            }
+        }
+        catch (Exception) { } // a pack it can't change just plays as it is
+        return done;
+    }
+
+    /// <summary>
+    /// A screens.pup without its cabinet frame (see <see cref="DropCabinetFrames"/>), or null when it has none:
+    /// screen 5 placed in part of itself, and a picture on another screen that's always on and covers all of 5.
+    /// </summary>
+    public static string? WithoutCabinetFrame(string screens)
+    {
+        static bool Full(string[] pos) => FullSize(pos);
+
+        var lines = screens.Split('\n');
+        int? dmd = null;
+        var frames = new List<int>();
+        var others = false;
+        for (var i = 0; i < lines.Length; i++)
+        {
+            var cols = CsvFields(lines[i].TrimEnd('\r'));
+            if (cols.Count < 8)
+            {
+                continue;
+            }
+
+            var pos = cols[7].Split(',');
+            var onFive = pos.Length == 5 && pos[0].Trim() == "5";
+            var active = cols[5].Trim().ToLowerInvariant();
+            if (active is "" or "off" or "musiconly")
+            {
+                continue;
+            }
+            if (cols[0].Trim() == "5")
+            {
+                // Screen 5 playing a video of its own: Rocky's screen 5 is a small pop-up, not the FullDMD.
+                if (onFive && !Full(pos) && cols[2].Trim().Length > 0)
+                {
+                    dmd = i;
+                }
+            }
+            else if (
+                onFive
+                && Full(pos)
+                && active == "forceon"
+                && PictureFiles.Contains(Path.GetExtension(cols[3].Trim()).ToLowerInvariant())
+            )
+            {
+                frames.Add(i);
+            }
+            else if (onFive)
+            {
+                // Anything else drawn on screen 5 (Rocky's timers and videos inside its overlay): a real layout.
+                others = true;
+            }
+        }
+        if (dmd is not { } d || frames.Count == 0 || others)
+        {
+            return null;
+        }
+
+        lines[d] = SetField(lines[d], 7, "");
+        foreach (var f in frames)
+        {
+            lines[f] = SetField(lines[f], 5, "off");
+        }
+        return string.Join("\n", lines);
+    }
+
+    /// <summary>
+    /// A screens.pup line with one field replaced: only that field's text (quotes and all) changes, the rest of
+    /// the line is kept as it was, line ending included.
+    /// </summary>
+    static string SetField(string line, int col, string value)
+    {
+        // The field's span in the raw line, splitting on commas outside quotes as CsvFields does.
+        var start = 0;
+        var field = 0;
+        var quoted = false;
+        var end = line.Length;
+        for (var i = 0; i < line.Length; i++)
+        {
+            var c = line[i];
+            if (c == '"')
+            {
+                quoted = !quoted;
+            }
+            else if (c == ',' && !quoted || c is '\r' or '\n')
+            {
+                if (field == col)
+                {
+                    end = i;
+                    break;
+                }
+                if (c != ',')
+                {
+                    break;
+                }
+                field++;
+                start = i + 1;
+            }
+        }
+        if (field != col)
+        {
+            return line;
+        }
+        return line[..start] + (value.Contains(',') ? $"\"{value}\"" : value) + line[end..];
+    }
+
+    static bool FullSize(string[] pos) =>
+        pos.Length == 5
+        && pos.Skip(1)
+            .Select(p =>
+                double.TryParse(
+                    p.Trim(),
+                    System.Globalization.NumberStyles.Float,
+                    System.Globalization.CultureInfo.InvariantCulture,
+                    out var v
+                )
+                    ? v
+                    : double.NaN
+            )
+            .SequenceEqual([0d, 0d, 100d, 100d]);
+
+    /// <summary>
+    /// A screens.pup without the FullDMD backdrop it strands on the backglass, or null when it has none. Rocky
+    /// Legends' "BG and DMD Separate" layout puts a picture over all of screen 5 as the FullDMD's background
+    /// (<c>4,FULLDMD,PuPOverlays,DMD1.png,0,ForceBack,,"5,0,0,100,100"</c>) but also places screen 5 itself on the
+    /// backglass (<c>5,Action,,,0,ForcePop,0,"2,14.5,0,13.8,16"</c>). The PinUP Player plugin then never shows
+    /// screen 5 as a display of its own, and sizes a screen placed on it from the backglass, not from screen 5:
+    /// the picture covers the whole backglass. It's turned off.
+    /// </summary>
+    public static string? WithoutStrandedBackdrop(string screens)
+    {
+        var lines = screens.Split('\n');
+        var fiveElsewhere = false;
+        var backdrops = new List<int>();
+        for (var i = 0; i < lines.Length; i++)
+        {
+            var cols = CsvFields(lines[i].TrimEnd('\r'));
+            if (cols.Count < 8 || cols[5].Trim().ToLowerInvariant() is "" or "off" or "musiconly")
+            {
+                continue;
+            }
+
+            var pos = cols[7].Split(',');
+            if (pos.Length != 5)
+            {
+                continue;
+            }
+            var parent = pos[0].Trim();
+            if (cols[0].Trim() == "5")
+            {
+                fiveElsewhere = parent != "5";
+            }
+            else if (
+                parent == "5"
+                && FullSize(pos)
+                && PictureFiles.Contains(Path.GetExtension(cols[3].Trim()).ToLowerInvariant())
+            )
+            {
+                backdrops.Add(i);
+            }
+        }
+        if (!fiveElsewhere || backdrops.Count == 0)
+        {
+            return null;
+        }
+
+        foreach (var b in backdrops)
+        {
+            lines[b] = SetField(lines[b], 5, "off");
+        }
+        return string.Join("\n", lines);
     }
 
     static bool SameContent(string a, string b) =>

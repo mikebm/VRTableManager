@@ -715,7 +715,7 @@ public static partial class RomAudio
         for (var i = 0; i + 8 <= bytes.Length; )
         {
             var len = BitConverter.ToInt32(bytes, i);
-            if (len < 4 || i + 4 + len > bytes.Length)
+            if (len < 4 || len > bytes.Length - i - 4)
             {
                 break;
             }

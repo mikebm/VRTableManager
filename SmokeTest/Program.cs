@@ -1229,13 +1229,14 @@ void WithTable(string fragment, string what, Func<string, bool> ok)
 // VPU Remix check on real tables: every selected table must read as a VPX, or a remix made from it would be refused
 // as "wrong version" (decal fonts and drag points are written outside the usual records).
 {
-    var real = testTablesRoot != null
-        ? Directory
-            .GetFiles(testTablesRoot, "*.vpx", SearchOption.AllDirectories)
-            .OrderBy(f => new FileInfo(f).Length)
-            .Take(12)
-            .ToList()
-        : [];
+    var real =
+        testTablesRoot != null
+            ? Directory
+                .GetFiles(testTablesRoot, "*.vpx", SearchOption.AllDirectories)
+                .OrderBy(f => new FileInfo(f).Length)
+                .Take(12)
+                .ToList()
+            : [];
     if (real.Count == 0)
     {
         Console.WriteLine(
@@ -2002,6 +2003,17 @@ Check(
     File.ReadAllText(VpxSetup.VrIniPath(lobbySettings)).Contains("AskToTurnOn = 0"),
     "VR ini written for the lobby launch"
 );
+{
+    // VR: VPX's ScoreView plugin stays off (VPX 10.9 closed while loading it in VR).
+    var vrIni = IniFile.Read(VpxSetup.VrIniPath(lobbySettings));
+    VpxSetup.EnsureDesktopIni(lobbySettings);
+    var deskIni = IniFile.Read(VpxSetup.DesktopIniPath(lobbySettings));
+    Check(
+        vrIni.GetValueOrDefault(("Plugin.ScoreView", "Enable")) == "0"
+            && string.IsNullOrEmpty(deskIni.GetValueOrDefault(("Plugin.ScoreView", "Enable"))),
+        "VR ini keeps VPX's ScoreView plugin off (it closed VPX 10.9 in VR); the desktop ini leaves it alone"
+    );
+}
 
 // 9b. The lobby's loading screen: the launch reports through a status file, and a lobby that's still open
 //     (still on its loading screen when the table exits) isn't started a second time. This test process
@@ -2137,7 +2149,8 @@ Check(
     var old = await TableInstaller.InstallAsync(p10, ug, v10, us, _ => { }, CancellationToken.None);
     Check(old.Manifest.TrackUpdates, "table update tracking defaults on");
     Check(
-        System.Text.Json.JsonSerializer.Deserialize<TableManifest>("{\"GameId\":\"legacy\"}")!
+        System
+            .Text.Json.JsonSerializer.Deserialize<TableManifest>("{\"GameId\":\"legacy\"}")!
             .TrackUpdates,
         "older manifests without an update tracking preference default on"
     );
@@ -2192,10 +2205,7 @@ Check(
     notTracking.Manifest.TrackUpdates = true;
     TableInstaller.SaveManifest(notTracking);
     found = TableUpdates.Find(TableInstaller.Scan(us).Where(t => t.IsVpx), [ug]);
-    Check(
-        found.Count == 1,
-        "turning update tracking back on finds table updates again"
-    );
+    Check(found.Count == 1, "turning update tracking back on finds table updates again");
 
     // Starred, played and in a collection before the update (which brings a new file name).
     var updStats = PlayStats.PathBeside(us.SourcePath);
@@ -3556,7 +3566,9 @@ foreach (var (ok, name) in await DownloadGateChecks.RunAsync())
         "storage finds per-table texture caches"
     );
     Check(
-        !AppFolders.Survey(gs).Any(e => e.Name.Equals("Sign-in browser", StringComparison.OrdinalIgnoreCase)),
+        !AppFolders
+            .Survey(gs)
+            .Any(e => e.Name.Equals("Sign-in browser", StringComparison.OrdinalIgnoreCase)),
         "storage does not show the sign-in browser profile"
     );
     var freed = AppFolders.Clear(

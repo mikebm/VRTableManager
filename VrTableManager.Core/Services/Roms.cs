@@ -37,7 +37,8 @@ public static partial class RomDetector
         bool loadsPinMame = false,
             createsController = false,
             startsGame = false;
-        var pup = false;
+        bool pup = false,
+            pupBackglass = false;
         bool? pupSwitch = null;
         bool ownDmd = false,
             ownDmdOff = false;
@@ -64,6 +65,7 @@ public static partial class RomDetector
             controllerRom ??= ControllerRomFromScript(text);
             pup = pup || UsesPup(text);
             pupName ??= PupNameFromScript(text, gameName);
+            pupBackglass = pupBackglass || OpensPupBackglass(text);
             pupSwitch ??= PupSwitch(text);
             ownDmd = ownDmd || CreatesOwnDmd(text);
             ownDmdOff = ownDmdOff || OwnDmdSwitchedOff(text);
@@ -97,6 +99,7 @@ public static partial class RomDetector
             AliasTargets = aliasTargets,
             UsesPup = pup,
             PupName = pupName,
+            PupOpensBackglass = pupBackglass,
             PupOff = pupSwitch == false,
             UsesOwnDmd = ownDmd && !ownDmdOff,
         };
@@ -178,19 +181,23 @@ public static partial class RomDetector
     /// </summary>
     public static string? PupNameFromScript(string script, string? gameName = null)
     {
+        var players = PupPlayers(script);
         foreach (var line in CodeLinesWith(script, "Init"))
         {
-            if (PupInitRegex().Match(line) is not { Success: true } m)
+            if (
+                PupInitRegex().Match(line) is not { Success: true } m
+                || !players.Contains(m.Groups["player"].Value)
+            )
             {
                 continue;
             }
 
-            if (m.Groups[1].Success)
+            if (m.Groups["name"].Success)
             {
-                return m.Groups[1].Value;
+                return m.Groups["name"].Value;
             }
 
-            var variable = m.Groups[2].Value;
+            var variable = m.Groups["variable"].Value;
             if (variable.Equals("cGameName", StringComparison.OrdinalIgnoreCase))
             {
                 return gameName ?? FromScript(script);
@@ -212,6 +219,45 @@ public static partial class RomDetector
             }
         }
         return null;
+    }
+
+    /// <summary>
+    /// The script opens or plays on PuP's Backglass screen itself: <c>PuPlayer.Init pBackglass, "STLE"</c> or
+    /// SetScreen / SetScreenEx on it, as packs without a screens.pup of their own need; or a playlist, label or
+    /// background put on it.
+    /// </summary>
+    public static bool OpensPupBackglass(string script)
+    {
+        var players = PupPlayers(script);
+        string[] words = ["Screen", "Init", "playlist", "Label", "Background"];
+        foreach (var line in words.SelectMany(w => CodeLinesWith(script, w)).Distinct())
+        {
+            if (
+                PupBackglassRegex().Match(line) is { Success: true } m
+                && players.Contains(m.Groups["player"].Value)
+            )
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// The variables the script holds PinUP Player in: <c>PuPlayer</c> by convention, and any it sets from
+    /// <c>CreateObject("PinUpPlayer.PinDisplay")</c> (Dark Princess's DPPup).
+    /// </summary>
+    static HashSet<string> PupPlayers(string script)
+    {
+        var players = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "PuPlayer" };
+        foreach (var line in CodeLinesWith(script, "PinUpPlayer.PinDisplay"))
+        {
+            if (PupCreateRegex().Match(line) is { Success: true } m)
+            {
+                players.Add(m.Groups[1].Value);
+            }
+        }
+        return players;
     }
 
     /// <summary>
@@ -507,12 +553,29 @@ public static partial class RomDetector
     [GeneratedRegex("PinUpPlayer\\.PinDisplay", RegexOptions.IgnoreCase)]
     private static partial Regex PupRegex();
 
-    /// <summary><c>PuPlayer.Init pBackglass, "name"</c> or <c>PuPlayer.B2SInit "", variable</c>.</summary>
+    /// <summary>
+    /// <c>PuPlayer.Init pBackglass, "name"</c> or <c>DPPup.B2SInit "", variable</c>: the player variable, then the
+    /// pack's name or the variable holding it (see <see cref="PupPlayers"/> for which variables count).
+    /// </summary>
     [GeneratedRegex(
-        "\\bPuPlayer\\.(?:B2S)?Init[ \\t(]+(?:[A-Za-z0-9_]+|\"[^\"\\r\\n]*\")[ \\t]*,[ \\t]*(?:\"([^\"\\r\\n]{1,64})\"|([A-Za-z_][A-Za-z0-9_]*))",
+        "\\b(?<player>[A-Za-z_][A-Za-z0-9_]*)\\.(?:B2S)?Init[ \\t(]+(?:[A-Za-z0-9_]+|\"[^\"\\r\\n]*\")[ \\t]*,[ \\t]*(?:\"(?<name>[^\"\\r\\n]{1,64})\"|(?<variable>[A-Za-z_][A-Za-z0-9_]*))",
         RegexOptions.IgnoreCase
     )]
     private static partial Regex PupInitRegex();
+
+    /// <summary><c>Set DPPup = CreateObject("PinUpPlayer.PinDisplay")</c>: the variable.</summary>
+    [GeneratedRegex(
+        "\\bSet[ \\t]+([A-Za-z_][A-Za-z0-9_]*)[ \\t]*=[ \\t]*CreateObject[ \\t]*\\([ \\t]*\"PinUpPlayer\\.PinDisplay\"",
+        RegexOptions.IgnoreCase
+    )]
+    private static partial Regex PupCreateRegex();
+
+    /// <summary><c>PuPlayer.Init pBackglass, …</c>, <c>PuPlayer.SetScreenEx 2, …</c>: PuP's screen 2 opened by the script.</summary>
+    [GeneratedRegex(
+        "\\b(?<player>[A-Za-z_][A-Za-z0-9_]*)\\.(?:Init|SetScreen|SetScreenEx|playlistplay|playlistplayex|playlistseq|LabelNew|LabelSet|LabelSetEx|SetBackground)[ \\t(]+(?:2|pBackglass)[ \\t]*(?:,|\\)|$)",
+        RegexOptions.IgnoreCase
+    )]
+    private static partial Regex PupBackglassRegex();
 
     [GeneratedRegex("\\busePUP[ \\t]*=[ \\t]*(True|False|1|0)\\b", RegexOptions.IgnoreCase)]
     private static partial Regex UsePupSwitchRegex();
@@ -554,6 +617,9 @@ public sealed record VpxRomInfo(string? GameName, bool UsesPinMame)
 
     /// <summary>The pack folder it opens (pupvideos\&lt;name&gt;), when the script names it.</summary>
     public string? PupName { get; init; }
+
+    /// <summary>The script opens PuP's Backglass screen (2) itself (see <see cref="RomDetector.OpensPupBackglass"/>).</summary>
+    public bool PupOpensBackglass { get; init; }
 
     /// <summary>The script has PuP turned off (<c>usePUP = False</c>): a pack won't show until it's set to True.</summary>
     public bool PupOff { get; init; }

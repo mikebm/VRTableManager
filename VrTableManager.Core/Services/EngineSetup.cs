@@ -131,10 +131,7 @@ public static class VpxSetup
         {
             var name = rel.TryGetProperty("name", out var n) ? n.GetString() ?? "" : "";
             var doNotUse = name.StartsWith("DO NOT USE", StringComparison.OrdinalIgnoreCase);
-            if (
-                rel.GetProperty("draft").GetBoolean()
-                || BgfxAsset(rel) is not { } asset
-            )
+            if (rel.GetProperty("draft").GetBoolean() || BgfxAsset(rel) is not { } asset)
             {
                 continue;
             }
@@ -242,8 +239,11 @@ public static class VpxSetup
 
             var olderThanRequestedRuns =
                 artifacts.GetArrayLength() > 0
-                && artifacts.EnumerateArray()
-                    .All(artifact => TryDateOf(artifact, "created_at", out var date) && date < oldestRun);
+                && artifacts
+                    .EnumerateArray()
+                    .All(artifact =>
+                        TryDateOf(artifact, "created_at", out var date) && date < oldestRun
+                    );
             return (artifacts.GetArrayLength() > 0 && olderThanRequestedRuns)
                 || runIds.All(runId => tags.ContainsKey(runId));
         }
@@ -258,9 +258,7 @@ public static class VpxSetup
                 var pages = await Task.WhenAll(
                     Enumerable
                         .Range(first, count)
-                        .Select(page =>
-                            GitHubApi.GetStringAsync(RepositoryArtifactsApi + page, ct)
-                        )
+                        .Select(page => GitHubApi.GetStringAsync(RepositoryArtifactsApi + page, ct))
                 );
                 var shouldStop = false;
                 foreach (var page in pages)
@@ -303,8 +301,7 @@ public static class VpxSetup
     }
 
     static string? NightlyTagFromArtifactName(string name) =>
-        name.StartsWith("VPinballX_BGFX-")
-        && name.EndsWith(AssetSuffix)
+        name.StartsWith("VPinballX_BGFX-") && name.EndsWith(AssetSuffix)
             ? "v" + name["VPinballX_BGFX-".Length..^AssetSuffix.Length]
             : null;
 
@@ -353,10 +350,7 @@ public static class VpxSetup
         {
             var name = a.GetProperty("name").GetString() ?? "";
             var tag = NightlyTagFromArtifactName(name);
-            if (
-                a.GetProperty("expired").GetBoolean()
-                || tag == null
-            )
+            if (a.GetProperty("expired").GetBoolean() || tag == null)
             {
                 continue;
             }
@@ -427,8 +421,9 @@ public static class VpxSetup
         if (r.Latest == null)
         {
             return (
-                installed != null ? $"Keeping your installed {installed}."
-                : "No VPX release found for this OS.",
+                installed != null
+                    ? $"Keeping your installed {installed}."
+                    : "No VPX release found for this OS.",
                 false
             );
         }
@@ -641,7 +636,7 @@ public static class VpxSetup
             _ => 0,
         };
         SetOverride(ini, "PlayerVR", "DisplayRefreshRate", rate.ToString());
-        SetPlugins(s, ini);
+        SetPlugins(s, ini, vr: true);
         // VPX's default backglass ([PlayerVR] AddBackglass) isn't set here: it's picked per table at launch
         // (VrBackglassFor), or left to VPX's own setting when that's turned off.
         // Controls aren't copied in: VR play inherits the ones in the player's own VPinballX.ini (and keeps
@@ -673,10 +668,10 @@ public static class VpxSetup
     {
         var ini = DesktopIniPath(s);
         SetOverride(ini, "PlayerVR", "AskToTurnOn", "2");
-        SetPlugins(s, ini);
+        SetPlugins(s, ini, vr: false);
     }
 
-    static void SetPlugins(AppSettings s, string ini)
+    static void SetPlugins(AppSettings s, string ini, bool vr)
     {
         // VPX's built-in PinMAME reads each table's own pinmame\roms, nvram and alias.txt (where this app
         // puts them); without it VPX falls back to a separately installed VPinMAME and its global roms
@@ -695,7 +690,17 @@ public static class VpxSetup
         {
             SetOverride(ini, "Plugin." + plugin, "Enable", display);
         }
+        if (vr)
+        {
+            // VPX's ScoreView plugin stays off in VR: turned on, VPX 10.9 (rev 7267) closed while loading it, before
+            // the table started (Rocky Legends). Written rather than left out, so a VR ini an earlier build turned it
+            // on in is put right.
+            SetOverride(ini, "Plugin." + ScoreViewPlugin, "Enable", "0");
+        }
     }
+
+    /// <summary>Id of VPX's Score View plugin (plugins\scoreview\plugin.cfg).</summary>
+    public const string ScoreViewPlugin = "ScoreView";
 
     /// <summary>One setting in an override file, taking away any note that VPX's default wins for it there.</summary>
     static void SetOverride(string ini, string section, string key, string value) =>
@@ -799,10 +804,8 @@ public static class FpSetup
         {
             (true, true) =>
                 "Future Pinball + BAM desktop and BAM-OpenVR ready. Start SteamVR before VR play.",
-            (true, false) =>
-                "Future Pinball + BAM desktop ready. Install BAM-OpenVR for VR play.",
-            (false, true) =>
-                "Future Pinball + BAM-OpenVR ready for VR. Desktop BAM is missing.",
+            (true, false) => "Future Pinball + BAM desktop ready. Install BAM-OpenVR for VR play.",
+            (false, true) => "Future Pinball + BAM-OpenVR ready for VR. Desktop BAM is missing.",
             _ => "Future Pinball found, but both BAM desktop and BAM-OpenVR are missing.",
         };
     }
@@ -921,13 +924,34 @@ public static class Launcher
         }
         // Only in this launch's play file, not the overrides: the next table gets its own pick.
         var extra = new List<(string, string, string)>();
-        // A VR cabinet with a blank backglass whose PuP pack draws one: VPX's backglass, moved onto the cabinet by
+        // A VR cabinet's backglass panel whose PuP pack draws a backglass: VPX's backglass, moved onto the cabinet by
         // the script copy (VrBackglass). Without it on, the PuP plugin's backglass shows nowhere in VR.
-        var cabinetBackglass =
-            vr && s.UsePupPlugin && s.VrAutoBackglass ? VrBackglass.Find(tablePath) : null;
+        // One read of the table for both: whether to move VPX's backglass, and whether the table shows VPX's
+        // Backglass window itself.
+        var (cabinetBackglass, ownDisplay) = vr
+            ? VrBackglass.ForLaunch(tablePath, place: s.UsePupPlugin && s.VrAutoBackglass)
+            : (null, false);
         if (cabinetBackglass != null)
         {
             extra.Add(("PlayerVR", "AddBackglass", "1"));
+            // VPX's backglass is bigger than the panel and can't be resized: PuP's picture is fitted to the panel.
+            var padX = cabinetBackglass.PadX.ToString(
+                System.Globalization.CultureInfo.InvariantCulture
+            );
+            var padY = cabinetBackglass.PadY.ToString(
+                System.Globalization.CultureInfo.InvariantCulture
+            );
+            extra.Add(("Plugin." + VpxSetup.PupPlugin, "BGPadLeft", padX));
+            extra.Add(("Plugin." + VpxSetup.PupPlugin, "BGPadRight", padX));
+            extra.Add(("Plugin." + VpxSetup.PupPlugin, "BGPadTop", padY));
+            extra.Add(("Plugin." + VpxSetup.PupPlugin, "BGPadBottom", padY));
+        }
+        else if (ownDisplay && (s.VrAutoBackglass || VrDmdFix.HasBackup(tablePath)))
+        {
+            // The table shows VPX's Backglass window itself (a cabinet screen fixed with VrDmdFix): VPX would add its
+            // own backglass as well, low over the playfield, and it stays in the way. A table this app fixed gets
+            // this whatever the automatic backglass setting says: the fix is what put the display there.
+            extra.Add(("PlayerVR", "AddBackglass", "0"));
         }
         else if (vr && VpxSetup.VrBackglassFor(s, table) is { } backglass)
         {
@@ -1033,6 +1057,31 @@ public static class Launcher
             {
                 PlaySession.Log($"{Path.GetFileName(tablePath)}: {changed}");
             }
+            // A VR room picked from VPX's table options (Stranger Things), left at Off: no VR cabinet at all.
+            if (
+                vr
+                && s.AutoVrRoom
+                && tablePath.EndsWith(".vpx", StringComparison.OrdinalIgnoreCase)
+            )
+            {
+                try
+                {
+                    if (
+                        RomAudio.Script(tablePath) is { } script
+                        && VrRoomOption.ForVr(tablePath, script) is { } room
+                    )
+                    {
+                        PlaySession.Log($"{Path.GetFileName(tablePath)}: {room}");
+                    }
+                }
+                catch (Exception e)
+                {
+                    // Only a convenience: a table whose script can't be read plays as it is.
+                    PlaySession.Log(
+                        $"{Path.GetFileName(tablePath)}: VR room option skipped: {e.Message}"
+                    );
+                }
+            }
             // Without VPX's texture list (written when a table closes) a table's first launch plays very dark.
             if (VpxTextureCache.Prepare(tablePath) is { } textures)
             {
@@ -1055,6 +1104,13 @@ public static class Launcher
                     {
                         PlaySession.Log(
                             $"{Path.GetFileName(tablePath)}: PuP pack switched to its VR layout ({pack})"
+                        );
+                    }
+                    // After the layout: the VR cabinet has speakers of its own.
+                    foreach (var pack in PupPackOptions.DropCabinetFrames(pupDir))
+                    {
+                        PlaySession.Log(
+                            $"{Path.GetFileName(tablePath)}: PuP pack's speaker-panel frame or stranded FullDMD backdrop turned off ({pack}; its own screens.pup is in {PupPackOptions.FrameMarker})"
                         );
                     }
                 }

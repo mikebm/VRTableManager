@@ -2,8 +2,8 @@ using System.Text;
 using VrTableManager.Services;
 
 /// <summary>
-/// VPX's VR backglass moved onto a VR cabinet's blank backglass panel: which tables get it (a blank upright panel
-/// and a PuP pack that shows a backglass), where it goes, and the block the script copy carries in VR only.
+/// VPX's VR backglass moved onto a VR cabinet's backglass panel: which tables get it (an upright panel and a PuP
+/// pack that shows a backglass), where it goes, and the block the script copy carries in VR only.
 /// </summary>
 static class VrBackglassChecks
 {
@@ -17,7 +17,7 @@ static class VrBackglassChecks
     static byte[] WideName(string s) => [.. I32(s.Length * 2), .. Encoding.Unicode.GetBytes(s)];
 
     // An upright quad 1000 wide and 600 tall at y = -200, its bottom at z = 1000; no scale or rotation.
-    static byte[] Panel(string name, string image) =>
+    static byte[] Panel(string name, string image, params byte[][] extra) =>
         [
             .. I32(19),
             .. Rec("VPOS", F32(0, 0, 0, 0)),
@@ -63,8 +63,71 @@ static class VrBackglassChecks
                     1
                 )
             ),
+            .. extra.SelectMany(e => e),
             .. Rec("ENDB", []),
         ];
+
+    static byte[] Str(string s) => [.. I32(s.Length), .. Encoding.Latin1.GetBytes(s)];
+
+    // A flasher as VPX 10.8 saves one (IDMD, two drag points), or 10.8.1 (RDMD/RSTL): a PuP DMD when named so.
+    static byte[] Flasher(string name, int idmd = 0, bool modern = false) =>
+        [
+            .. I32(20),
+            .. Rec("FHEI", F32(50)),
+            .. Rec("FROX", F32(0)),
+            .. Rec("COLR", I32(0)),
+            .. Rec("NAME", WideName(name)),
+            .. Rec("IMAG", Str("bulb")),
+            .. Rec("FALP", I32(0)),
+            .. Rec("FVIS", I32(1)),
+            .. (modern ? [.. Rec("RDMD", I32(4)), .. Rec("RSTL", I32(2))] : Rec("IDMD", I32(idmd))),
+            .. Rec("FLDB", F32(0)),
+            .. Rec("LMAP", Str("light")),
+            .. Rec("LOCK", I32(1)),
+            .. Rec("LAYR", I32(0)),
+            .. Rec("LVIS", I32(1)),
+            .. Rec("DPNT", []),
+            .. Rec("VCEN", F32(1, 2)),
+            .. Rec("POSZ", F32(0)),
+            .. Rec("ENDB", []),
+            .. Rec("DPNT", []),
+            .. Rec("VCEN", F32(3, 4)),
+            .. Rec("POSZ", F32(0)),
+            .. Rec("ENDB", []),
+            .. Rec("ENDB", []),
+        ];
+
+    /// <summary>A GameItem's type, its own records (to the first drag point) and its drag points' centres.</summary>
+    static (int Type, Dictionary<string, byte[]> Fields, List<(float X, float Y)> Points) ReadItem(
+        string vpx,
+        int item
+    )
+    {
+        using var cfb = OpenMcdf.RootStorage.OpenRead(vpx);
+        using var s = cfb.OpenStorage("GameStg").OpenStream("GameItem" + item);
+        var d = new byte[s.Length];
+        s.ReadExactly(d);
+        var fields = new Dictionary<string, byte[]>();
+        var points = new List<(float, float)>();
+        var inPoints = false;
+        for (var p = 4; p + 8 <= d.Length; )
+        {
+            var len = BitConverter.ToInt32(d, p);
+            var tag = Encoding.ASCII.GetString(d, p + 4, 4);
+            var data = d[(p + 8)..(p + 4 + len)];
+            inPoints |= tag == "DPNT";
+            if (inPoints && tag == "VCEN")
+            {
+                points.Add((BitConverter.ToSingle(data, 0), BitConverter.ToSingle(data, 4)));
+            }
+            else if (!inPoints)
+            {
+                fields.TryAdd(tag, data);
+            }
+            p += 4 + len;
+        }
+        return (BitConverter.ToInt32(d, 0), fields, points);
+    }
 
     // A 1000×600 picture: a 20 KB flat colour, or 2 MB of artwork.
     static byte[] Image(string name, int bytes) =>
@@ -81,18 +144,27 @@ static class VrBackglassChecks
         string name,
         byte[][] items,
         byte[][] images,
-        bool pupBackglass
+        bool? pupBackglass,
+        string script = "Option Explicit\r\n"
     )
     {
         var dir = Path.Combine(root, "vr backglass", name);
         var pack = Path.Combine(dir, "pupvideos", "pack");
         Directory.CreateDirectory(pack);
-        File.WriteAllText(
-            Path.Combine(pack, "screens.pup"),
-            "ScreenNum,ScreenDes,PlayList,PlayFile,Loopit,Active,Priority,CustomPos\r\n2,Backglass,,,0,"
-                + (pupBackglass ? "ForcePopBack" : "off")
-                + ",,\r\n"
-        );
+        if (pupBackglass is { } shows)
+        {
+            File.WriteAllText(
+                Path.Combine(pack, "screens.pup"),
+                "ScreenNum,ScreenDes,PlayList,PlayFile,Loopit,Active,Priority,CustomPos\r\n2,Backglass,,,0,off,1,\r\n"
+                    + (shows ? "12,BackglassVideos,,,0,ForceBack,0,\"2,14,15,72,63\"\r\n" : "")
+            );
+        }
+        else
+        {
+            // A media-only pack (Stranger Things): playlists, no screens.pup.
+            Directory.CreateDirectory(Path.Combine(pack, "videoattract"));
+            File.WriteAllBytes(Path.Combine(pack, "videoattract", "attract.mp4"), [0]);
+        }
         var path = Path.Combine(dir, name + ".vpx");
         using var cfb = OpenMcdf.RootStorage.Create(path);
         var gs = cfb.CreateStorage("GameStg");
@@ -101,7 +173,7 @@ static class VrBackglassChecks
             using var s = gs.CreateStream(n);
             s.Write(bytes, 0, bytes.Length);
         }
-        var code = Encoding.Latin1.GetBytes("Option Explicit\r\n");
+        var code = Encoding.Latin1.GetBytes(script);
         Put("GameData", [.. I32(4), .. "CODE"u8, .. I32(code.Length), .. code, .. Rec("ENDB", [])]);
         for (var i = 0; i < items.Length; i++)
         {
@@ -144,10 +216,343 @@ static class VrBackglassChecks
             pupBackglass: true
         );
         var noPup = Table(root, "no pup", [Panel("PinCab_Backglass", "")], [], pupBackglass: false);
+        // Rocky Legends: art on a panel named Primary_backglass01, and a pack with a video backglass.
+        var numbered = Table(
+            root,
+            "numbered",
+            [Panel("Primary_backglass01", "backglass")],
+            [Image("backglass", 2_000_000)],
+            pupBackglass: true
+        );
         results.Add(
             (
-                VrBackglass.Find(art) == null && VrBackglass.Find(noPup) == null,
-                "VR backglass: not over real backglass art, nor without a PuP pack that shows a backglass"
+                VrBackglass.Find(art) is { Panel: "PinCab_Backglass" }
+                    && VrBackglass.Find(numbered) is { Panel: "Primary_backglass01" }
+                    && VrBackglass.Find(noPup) == null,
+                "VR backglass: also over a panel with art (Rocky Legends' Primary_backglass01); not without a PuP pack that shows a backglass"
+            )
+        );
+
+        // Rocky Legends: its VPX 10.8 backglass screen shows "backglassimage" (a mesh, which VPX 10.9 doesn't convert)
+        // in front of art on Primary_backglass01. The screen wins; two such screens leave it alone.
+        var captured = Table(
+            root,
+            "captured",
+            [Panel("Primary_backglass01", "backglass"), Panel("PinCab_DMDglass", "BackglassImage")],
+            [Image("backglass", 2_000_000), Image("BackglassImage", 20_000)],
+            pupBackglass: true
+        );
+        var twoScreens = Table(
+            root,
+            "two screens",
+            [Panel("Screen1", "backglassimage"), Panel("Screen2", "backglassimage")],
+            [Image("backglassimage", 20_000)],
+            pupBackglass: true
+        );
+        results.Add(
+            (
+                VrBackglass.Find(captured) is { Panel: "PinCab_DMDglass" }
+                    && VrBackglass.Find(twoScreens) == null,
+                "VR backglass: the cabinet's backglassimage screen wins over a panel named as one (Rocky Legends' PinCab_DMDglass)"
+            )
+        );
+
+        // The table fix for such a screen (a mesh, so VPX 10.9 leaves it dark): replaced with a backglass display of its
+        // size, copied from one of the table's flashers, with the screen's name, visibility and layer, drawn first.
+        byte[] Screen(string image = "backglassimage", int mesh = 1) =>
+            Panel(
+                "PinCab_DMDglass",
+                image,
+                Rec("TVIS", I32(0)),
+                Rec("U3DM", I32(mesh)),
+                Rec("PIDB", F32(2)),
+                Rec("LAYR", I32(7))
+            );
+        var screenVpx = Table(
+            root,
+            "screen",
+            [Flasher("Bulb"), Screen()],
+            [Image("backglassimage", 20_000)],
+            pupBackglass: true
+        );
+        var noTemplate = Table(root, "screen no flasher", [Screen()], [], pupBackglass: true);
+        var notMesh = Table(
+            root,
+            "screen not mesh",
+            [Flasher("Bulb"), Screen(mesh: 0)],
+            [],
+            pupBackglass: true
+        );
+        var screenNoPup = Table(
+            root,
+            "screen no pup",
+            [Flasher("Bulb"), Screen()],
+            [],
+            pupBackglass: false
+        );
+        results.Add(
+            (
+                VrBackglass.FindScreen(screenVpx) is { Item: 1, Name: "PinCab_DMDglass" }
+                    && VrDmdFix.Find(screenVpx) is [{ Item: 1, Backglass: true }]
+                    && VrBackglass.FindScreen(noTemplate) == null
+                    && VrBackglass.FindScreen(notMesh) == null
+                    && VrBackglass.FindScreen(screenNoPup) == null
+                    && !VrBackglass.HasOwnDisplay(screenVpx),
+                "VR backglass fix: found for a mesh backglassimage screen with a PuP backglass; not without a flasher to copy, for a non-mesh one (VPX converts it), or without a backglass to show"
+            )
+        );
+        var screenBefore = File.ReadAllBytes(screenVpx);
+        var applied = VrDmdFix.Apply(screenVpx);
+        var (type, f, points) = ReadItem(screenVpx, 1);
+        float F(string tag) => BitConverter.ToSingle(f[tag], 0);
+        int I(string tag) => BitConverter.ToInt32(f[tag], 0);
+        results.Add(
+            (
+                applied is [{ Backglass: true }]
+                    && type == 20
+                    && Encoding.Unicode.GetString(f["NAME"], 4, BitConverter.ToInt32(f["NAME"], 0))
+                        == "PinCab_DMDglass"
+                    && I("RDMD") == 4
+                    && I("RSTL") == 1
+                    && !f.ContainsKey("IDMD")
+                    && I("FVIS") == 0
+                    && I("COLR") == 0xFFFFFF
+                    && I("FALP") == 100
+                    && I("IMAG") == 0
+                    && I("LMAP") == 0
+                    && Math.Abs(F("FLDB") - 10000) < 0.001
+                    && I("LAYR") == 7
+                    && Math.Abs(F("FHEI") - 1300) < 0.01
+                    && Math.Abs(F("FROX") + 90) < 0.01
+                    && points.Count == 4
+                    && Math.Abs(points[0].X) < 0.01
+                    && Math.Abs(points[2].X - 1000) < 0.01
+                    && Math.Abs(points[0].Y - (-500)) < 0.01
+                    && Math.Abs(points[2].Y - 100) < 0.01
+                    && VrBackglass.HasOwnDisplay(screenVpx)
+                    && VrDmdFix.Find(screenVpx).Count == 0
+                    && VrBackglass.Find(screenVpx) == null
+                    && File.ReadAllBytes(VrDmdFix.BackupPath(screenVpx))
+                        .SequenceEqual(screenBefore),
+                "VR backglass fix: the screen becomes a 1000×600 display on its face (no closer) showing VPX's Backglass window, hidden like the screen, drawn first (depth bias 10000), with its layer; the original is backed up"
+            )
+        );
+        VrDmdFix.Undo(screenVpx);
+        results.Add(
+            (
+                File.ReadAllBytes(screenVpx).SequenceEqual(screenBefore)
+                    && !VrDmdFix.HasBackup(screenVpx),
+                "VR backglass fix: undo puts the original back"
+            )
+        );
+
+        // A table whose PuP DMD was fixed before this app fixed backglass screens: the backup is still its original.
+        var dmdOriginal = Table(
+            root,
+            "dmd fixed before",
+            [Flasher("PUPDMD", idmd: 1), Screen()],
+            [],
+            pupBackglass: true
+        );
+        var dmdFixed = Table(
+            root,
+            "dmd fixed before now",
+            [Flasher("PUPDMD", modern: true), Screen()],
+            [],
+            pupBackglass: true
+        );
+        var originalBytes = File.ReadAllBytes(dmdOriginal);
+        File.Copy(dmdOriginal, VrDmdFix.BackupPath(dmdOriginal));
+        File.Copy(dmdFixed, dmdOriginal, overwrite: true);
+        var needed = VrDmdFix.Find(dmdOriginal);
+        var keeps = VrDmdFix.BackupIsOriginal(dmdOriginal, needed);
+        VrDmdFix.Apply(dmdOriginal);
+        results.Add(
+            (
+                needed is [{ Backglass: true }]
+                    && keeps
+                    && File.ReadAllBytes(VrDmdFix.BackupPath(dmdOriginal))
+                        .SequenceEqual(originalBytes)
+                    && VrBackglass.HasOwnDisplay(dmdOriginal)
+                    && !VrDmdFix.BackupIsOriginal(screenVpx, VrDmdFix.Find(screenVpx)),
+                "VR backglass fix: on a table whose DMD was fixed earlier, the backup (its original) is kept"
+            )
+        );
+
+        // ...but not when the table was updated since (another script): the backup is an older version.
+        var updated = Table(
+            root,
+            "dmd fixed before, updated",
+            [Flasher("PUPDMD", idmd: 1), Screen()],
+            [],
+            pupBackglass: true
+        );
+        File.Copy(updated, VrDmdFix.BackupPath(updated));
+        File.Copy(
+            Table(
+                root,
+                "dmd fixed before, updated now",
+                [Flasher("PUPDMD", modern: true), Screen()],
+                [],
+                pupBackglass: true,
+                script: "Option Explicit\r\n' v2\r\n"
+            ),
+            updated,
+            overwrite: true
+        );
+        var updatedNow = File.ReadAllBytes(updated);
+        VrDmdFix.Apply(updated);
+        results.Add(
+            (
+                !VrDmdFix.BackupIsOriginal(
+                    updated,
+                    [new VrDmdFix.Flasher(1, "PinCab_DMDglass", Backglass: true)]
+                ) && File.ReadAllBytes(VrDmdFix.BackupPath(updated)).SequenceEqual(updatedNow),
+                "VR backglass fix: a table updated since its DMD fix gets its new version backed up, not the old one kept"
+            )
+        );
+
+        // A script that uses the screen as a primitive would stop with an error once it's a flasher: no fix offered.
+        var primitiveUse = Table(
+            root,
+            "screen used as primitive",
+            [Flasher("Bulb"), Screen()],
+            [],
+            pupBackglass: true,
+            script: "Sub Init\r\n\tPinCab_DMDglass.BlendDisableLighting = 1\r\nEnd Sub\r\n"
+        );
+        var flasherUse = Table(
+            root,
+            "screen used as flasher",
+            [Flasher("Bulb"), Screen()],
+            [],
+            pupBackglass: true,
+            script: "Sub Init\r\n\tPinCab_DMDglass.Visible = 1 ' PinCab_DMDglass.Image = \"x\"\r\nRem PinCab_DMDglass.Z = 1\r\nEnd Sub\r\n"
+        );
+        results.Add(
+            (
+                VrBackglass.FindScreen(primitiveUse) == null
+                    && VrBackglass.FindScreen(flasherUse) != null
+                    && !VrBackglass.ScriptKeepsWorking(
+                        "For Each obj In VRCabinet\r\n\tobj.Image = \"dark\"\r\nNext\r\n",
+                        "PinCab_DMDglass",
+                        ["VRCabinet"]
+                    )
+                    && VrBackglass.ScriptKeepsWorking(
+                        "For Each obj In VRCabinet : obj.Visible = 0 : Next\r\nOther.Image = \"x\"\r\n",
+                        "PinCab_DMDglass",
+                        ["VRCabinet"]
+                    )
+                    && !VrBackglass.ScriptKeepsWorking(
+                        "VRCabinet(3).Size_X = 2\r\n",
+                        "PinCab_DMDglass",
+                        ["VRCabinet"]
+                    )
+                    && !VrBackglass.ScriptKeepsWorking(
+                        "With PinCab_DMDglass\r\n\t.Image = \"x\"\r\nEnd With\r\n",
+                        "PinCab_DMDglass",
+                        []
+                    ),
+                "VR backglass fix: not offered when the script uses the screen (by name, or through a collection) in a way a display doesn't support; comments don't count"
+            )
+        );
+
+        // A template flasher saved without some of the settings the display needs still gets them.
+        var bareTemplate = Table(
+            root,
+            "screen bare template",
+            [
+                [
+                    .. I32(20),
+                    .. Rec("NAME", WideName("Old")),
+                    .. Rec("DPNT", []),
+                    .. Rec("VCEN", F32(1, 2)),
+                    .. Rec("ENDB", []),
+                    .. Rec("ENDB", []),
+                ],
+                Screen(),
+            ],
+            [],
+            pupBackglass: true
+        );
+        VrDmdFix.Apply(bareTemplate);
+        var (_, bf, _) = ReadItem(bareTemplate, 1);
+        results.Add(
+            (
+                bf.ContainsKey("FHEI")
+                    && BitConverter.ToInt32(bf["COLR"], 0) == 0xFFFFFF
+                    && BitConverter.ToInt32(bf["FALP"], 0) == 100
+                    && Math.Abs(BitConverter.ToSingle(bf["FLDB"], 0) - 10000) < 0.001
+                    && BitConverter.ToInt32(bf["RDMD"], 0) == 4
+                    && BitConverter.ToInt32(bf["LAYR"], 0) == 7
+                    && VrBackglass.HasOwnDisplay(bareTemplate),
+                "VR backglass fix: settings the copied flasher lacks (an older VPX's) are added"
+            )
+        );
+
+        // Rocky Legends on its "PuP on FullDMD" layout: screen 2 on, but only playing one video once; the show is
+        // on screen 5. The table's own backglass art stays. A trigger on screen 2, or a looping start video, counts.
+        var fullDmd = Table(
+            root,
+            "pup on fulldmd",
+            [Panel("Primary_backglass01", "backglass")],
+            [Image("backglass", 2_000_000)],
+            pupBackglass: true
+        );
+        var fullDmdPack = Path.Combine(Path.GetDirectoryName(fullDmd)!, "pupvideos", "pack");
+        string Screens(string loop) =>
+            "ScreenNum,ScreenDes,PlayList,PlayFile,Loopit,Active,Priority,CustomPos\r\n"
+            + $"2,Backglass,Topper,Backglass.mp4,{loop},show,,\r\n"
+            + "12,BackglassVideos,,,0,ForceBack,0,\"5,14,15,72,63\"\r\n";
+        File.WriteAllText(Path.Combine(fullDmdPack, "screens.pup"), Screens("0"));
+        const string triggerHead =
+            "ID,Active,Descript,Trigger,ScreenNum,PlayList,PlayFile,Volume,Priority,Length,Counter,RestSeconds,Loop,Defaults\r\n";
+        File.WriteAllText(
+            Path.Combine(fullDmdPack, "triggers.pup"),
+            triggerHead + "83,1,MOVIE,E800,12,Backglass,fond.mp4,1,3,,,,Loop,0\r\n"
+        );
+        var onlyOnce = VrBackglass.Find(fullDmd);
+        File.WriteAllText(
+            Path.Combine(fullDmdPack, "triggers.pup"),
+            triggerHead + "84,1,BG,E801,2,Backglass,fond.mp4,1,3,,,,Loop,0\r\n"
+        );
+        var triggered = VrBackglass.Find(fullDmd);
+        File.Delete(Path.Combine(fullDmdPack, "triggers.pup"));
+        File.WriteAllText(Path.Combine(fullDmdPack, "screens.pup"), Screens("1"));
+        var looping = VrBackglass.Find(fullDmd);
+        results.Add(
+            (
+                onlyOnce == null && triggered != null && looping != null,
+                "VR backglass: not for a pack whose screen 2 only plays one video once (Rocky's PuP on FullDMD); a trigger or loop on it counts"
+            )
+        );
+
+        // Stranger Things: a media-only pack (no screens.pup) whose script opens screen 2 itself.
+        const string opensBackglass =
+            "Const pBackglass=2\r\nSet PuPlayer = CreateObject(\"PinUpPlayer.PinDisplay\")\r\nPuPlayer.Init pBackglass,\"STLE\"\r\n"
+            + "PuPlayer.SetScreenex pBackglass,0,0,0,0,0\r\n";
+        var scripted = Table(
+            root,
+            "scripted",
+            [Panel("Primary_Backglass", "BackglassImage")],
+            [Image("BackglassImage", 20_000)],
+            pupBackglass: null,
+            script: opensBackglass
+        );
+        var scriptedDmdOnly = Table(
+            root,
+            "scripted dmd only",
+            [Panel("Primary_Backglass", "BackglassImage")],
+            [Image("BackglassImage", 20_000)],
+            pupBackglass: null,
+            script: "Set PuPlayer = CreateObject(\"PinUpPlayer.PinDisplay\")\r\nPuPlayer.Init pDMD,\"x\"\r\n"
+        );
+        results.Add(
+            (
+                VrBackglass.Find(scripted) is { Panel: "Primary_Backglass" }
+                    && VrBackglass.Find(scriptedDmdOnly) == null
+                    && !RomDetector.OpensPupBackglass("Controller.Init 2, \"x\"\r\n"),
+                "VR backglass: a pack without screens.pup gets it when the script opens PuP's screen 2 (Stranger Things), not otherwise"
             )
         );
 
@@ -183,12 +588,98 @@ static class VrBackglassChecks
             )
         );
 
+        // The call runs first (after Option Explicit), so an error in the table's own top-level code can't skip it.
+        const string tableCode = "' table\r\nDim x\r\nx = 1 / 0\r\n";
+        var called = VrBackglass.WithScript("Option Explicit\r\n" + tableCode, p, @"C:\t\r.txt");
+        var bare = VrBackglass.WithScript(tableCode, p);
+        results.Add(
+            (
+                called.StartsWith("Option Explicit\r\nVrtmPlaceVrBackglass ")
+                    && called.IndexOf("Sub VrtmPlaceVrBackglass", StringComparison.Ordinal)
+                        > called.IndexOf("x = 1 / 0", StringComparison.Ordinal)
+                    && called.Contains("CreateTextFile(\"C:\\t\\r.txt\", True)")
+                    && !called.Contains("IIf(")
+                    && bare.StartsWith("VrtmPlaceVrBackglass ")
+                    && VrBackglass.WithScript(called, null) == "Option Explicit\r\n" + tableCode
+                    && VrBackglass.WithScript(bare, null) == tableCode,
+                "VR backglass: the call goes at the top (after Option Explicit), reports to a file, and comes out cleanly"
+            )
+        );
+
+        // Stranger Things: its VR room is a table option; at Off the script draws no VR cabinet.
+        const string roomScript =
+            "Sub Table1_OptionEvent(ByVal eventId)\r\n"
+            + "\t'VRRoomChoice = Table1.Option(\"VR Room Old\", 0, 2, 1, 0, 0)\r\n"
+            + "\tVRRoomChoice = Table1.Option(\"VR Room\", 0, 4, 1, 4, 0, Array(\"Off\", \"Minimal Room\", \"Hallway\", \"Mall\", \"VR_ByersHouse\"))\r\n"
+            + "End Sub\r\n";
+        var roomDir = Path.Combine(root, "vr room option");
+        Directory.CreateDirectory(roomDir);
+        var roomVpx = Path.Combine(roomDir, "st.vpx");
+        var roomIni = Path.Combine(roomDir, "st.ini");
+        File.WriteAllText(
+            roomIni,
+            "[TableOption]\r\nRails Visible = 0.000000\r\nVR Room = 0.000000\r\n"
+        );
+        var roomLog = VrRoomOption.ForVr(roomVpx, roomScript);
+        var roomSet = IniFile.Read(roomIni)[("TableOption", "VR Room")];
+        var roomAgain = VrRoomOption.ForVr(roomVpx, roomScript);
+        File.WriteAllText(roomIni, "[TableOption]\r\nVR Room = 2.000000\r\n");
+        var roomChosen = VrRoomOption.ForVr(roomVpx, roomScript);
+        // Default Off, nothing saved: the first room.
+        File.Delete(roomIni);
+        var firstLog = VrRoomOption.ForVr(
+            roomVpx,
+            "x = Table1.Option(\"VRRoom\", 0, 2, 1, 0, 0)\r\n"
+        );
+        var first = IniFile.Read(roomIni)[("TableOption", "VRRoom")];
+        results.Add(
+            (
+                roomLog
+                    == "table option \"VR Room\" was Off (no VR cabinet), set to VR_ByersHouse for VR"
+                    && roomSet == "4.000000"
+                    && roomAgain == null
+                    && roomChosen == null
+                    && IniFile.Read(roomIni)[("TableOption", "VRRoom")] == "1.000000"
+                    && firstLog != null
+                    && first == "1.000000"
+                    && VrRoomOption.Find(
+                        "x = Table1.Option(\"VR Room\", 1, 3, 1, 1, 0, Array(\"Min\", \"Hall\", \"Mall\"))\r\n"
+                    ) == null,
+                "VR room option: Off goes to the table's default room (or the first) for VR; a room picked stays"
+            )
+        );
+
+        // Only an option named just "VR Room" (not "VR Room Size"); a Rem comment doesn't count; a label may hold
+        // a parenthesis; a key the .ini has with underscores is the one changed.
+        File.WriteAllText(roomIni, "[TableOption]\r\nVR_Room = 0.000000\r\n");
+        var underscoreLog = VrRoomOption.ForVr(
+            roomVpx,
+            "Rem x = Table1.Option(\"VR Room\", 0, 1, 1, 0, 0)\r\n"
+                + "y = Table1.Option(\"VR Room Size\", 0, 2, 1, 0, 0)\r\n"
+                + "z = Table1.Option(\"VR Room\", 0, 2, 1, 0, 0, Array(\"Off\", \"Bar (small)\", \"Hall\"))\r\n"
+        );
+        var roomValues = IniFile.Read(roomIni);
+        results.Add(
+            (
+                underscoreLog
+                    == "table option \"VR Room\" was Off (no VR cabinet), set to Bar (small) for VR"
+                    && roomValues[("TableOption", "VR_Room")] == "1.000000"
+                    && !roomValues.ContainsKey(("TableOption", "VR Room"))
+                    && VrRoomOption.Find("y = Table1.Option(\"VR Room Size\", 0, 2, 1, 0, 0)\r\n")
+                        == null,
+                "VR room option: only \"VR Room\" itself, not in a Rem comment; labels with parentheses; the .ini's own spelling of the key kept"
+            )
+        );
+
         VrRoomSwitch.Prepare(blank, vr: true, enabled: true, backglass: p);
         var vrScript = File.ReadAllText(VrRoomSwitch.ScriptPath(blank));
+        var placeholder = VrBackglass.TakeReport(blank);
         VrRoomSwitch.Prepare(blank, vr: false, enabled: true, backglass: p);
         results.Add(
             (
                 vrScript.Contains("VrtmPlaceVrBackglass")
+                    && placeholder?.StartsWith("the script never ran the block") == true
+                    && VrBackglass.TakeReport(blank) == null
                     && !File.Exists(VrRoomSwitch.ScriptPath(blank))
                     && !File.Exists(VrRoomSwitch.NotePath(blank)),
                 "VR backglass: a VR launch plays a script copy with the block; the desktop plays the table's own script"

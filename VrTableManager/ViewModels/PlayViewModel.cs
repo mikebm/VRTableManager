@@ -44,19 +44,25 @@ public sealed partial class PlayViewModel(MainViewModel app) : ChildViewModel(ap
     [ObservableProperty]
     public partial bool AutoVrRoom { get; set; }
 
-    partial void OnReturnAfterPlayChanged(bool value) => SaveSetting(s => s.ReturnAfterPlay = value);
+    partial void OnReturnAfterPlayChanged(bool value) =>
+        SaveSetting(s => s.ReturnAfterPlay = value);
 
-    partial void OnApplyVpxSettingsChanged(bool value) => SaveSetting(s => s.ApplyVpxSettings = value);
+    partial void OnApplyVpxSettingsChanged(bool value) =>
+        SaveSetting(s => s.ApplyVpxSettings = value);
 
-    partial void OnUseBuiltInPinmameChanged(bool value) => SaveSetting(s => s.UseBuiltInPinmame = value);
+    partial void OnUseBuiltInPinmameChanged(bool value) =>
+        SaveSetting(s => s.UseBuiltInPinmame = value);
 
     partial void OnUsePupPluginChanged(bool value) => SaveSetting(s => s.UsePupPlugin = value);
 
-    partial void OnUseDisplayPluginsChanged(bool value) => SaveSetting(s => s.UseDisplayPlugins = value);
+    partial void OnUseDisplayPluginsChanged(bool value) =>
+        SaveSetting(s => s.UseDisplayPlugins = value);
 
-    partial void OnVrAutoBackglassChanged(bool value) => SaveSetting(s => s.VrAutoBackglass = value);
+    partial void OnVrAutoBackglassChanged(bool value) =>
+        SaveSetting(s => s.VrAutoBackglass = value);
 
-    partial void OnDesktopBloomOffChanged(bool value) => SaveSetting(s => s.DesktopBloomOff = value);
+    partial void OnDesktopBloomOffChanged(bool value) =>
+        SaveSetting(s => s.DesktopBloomOff = value);
 
     partial void OnAutoVrRoomChanged(bool value) => SaveSetting(s => s.AutoVrRoom = value);
 
@@ -385,6 +391,13 @@ public sealed partial class PlayViewModel(MainViewModel app) : ChildViewModel(ap
                 default:
                     return false;
             }
+        }
+
+        if (await Task.Run(() => PupPacks.MatchScriptName(item.Table)) is { } pupMoved)
+        {
+            // Back on the UI thread: the table's record is bound to the view.
+            PupPacks.RecordScriptName(item.Table, pupMoved);
+            App.Library.PlayStatus = $"{item.Title}: {pupMoved.Done}.";
         }
 
         if (!await OfferDmdFixAsync(item))

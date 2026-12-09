@@ -41,15 +41,37 @@ public sealed partial class PlayViewModel
             return true;
         }
 
+        var dmds = flashers.Where(f => !f.Backglass).ToList();
+        var screen = flashers.FirstOrDefault(f => f.Backglass);
+        var what =
+            dmds.Count > 0 && screen != null ? "DMD and backglass"
+            : screen != null ? "backglass"
+            : "DMD";
+        var why = new List<string>();
+        if (dmds.Count > 0)
+        {
+            why.Add(
+                $"{item.Title}'s VR cabinet shows its PuP pack's DMD the way VPX 10.8.0 did it, which VPX 10.8.1 no longer "
+                    + "supports, so the DMD stays dark. The fix changes one setting in the table file: the display "
+                    + string.Join(", ", dmds.Select(f => $"\"{f.Name}\""))
+                    + " shows VPX's Score View, where the PuP pack draws its DMD."
+            );
+        }
+        if (screen != null)
+        {
+            why.Add(
+                $"{item.Title}'s VR cabinet has a backglass screen made for VPX 10.8, which newer VPX leaves dark. The fix "
+                    + $"turns the screen \"{screen.Name}\" into a display of the same size showing VPX's Backglass, where "
+                    + "the PuP pack (or the table's backglass file) draws its backglass."
+            );
+        }
+
         // Short labels: four buttons fit on one row.
         List<string> buttons = ["FIX AND PLAY", "PLAY AS IS", "DON'T ASK AGAIN", "CANCEL"];
         var pick = await Ui.ChoiceAsync(
-            "This table's PuP DMD won't show in VR",
-            $"{item.Title}'s VR cabinet shows its PuP pack's DMD the way VPX 10.8.0 did it, which VPX 10.8.1 no longer "
-                + "supports, so the DMD stays dark.\n\n"
-                + "The fix changes one setting in the table file: the display "
-                + string.Join(", ", flashers.Select(f => $"\"{f.Name}\""))
-                + " shows VPX's Score View, where the PuP pack draws its DMD.\n\n"
+            $"This table's PuP {what} won't show in VR",
+            string.Join("\n\n", why)
+                + "\n\n"
                 + "The original file is kept next to the table, and the table's MORE menu can put it back.\n\n"
                 + "Don't ask again: only for this table.",
             [.. buttons]
@@ -57,7 +79,7 @@ public sealed partial class PlayViewModel
         switch (pick < 0 ? "CANCEL" : buttons[pick])
         {
             case "FIX AND PLAY":
-                App.Library.PlayStatus = $"Fixing {item.Title}'s DMD…";
+                App.Library.PlayStatus = $"Fixing {item.Title}'s {what}…";
                 try
                 {
                     await Task.Run(() => VrDmdFix.Apply(path));
@@ -91,12 +113,19 @@ public sealed partial class PlayViewModel
         var path = item.Table.TablePath;
         try
         {
-            // A table update since the fix brought a new, unfixed file: the backup is an older version, not its original.
-            if (await Task.Run(() => VrDmdFix.Find(path)).ConfigureAwait(true) is { Count: > 0 })
+            // A table update since the fix brought a new, unfixed file: the backup is an older version, not its original
+            // (unless only the backglass screen is left of a table whose DMD was fixed before: VrDmdFix.BackupIsOriginal).
+            if (
+                await Task.Run(() =>
+                        VrDmdFix.Find(path) is { Count: > 0 } needed
+                        && !VrDmdFix.BackupIsOriginal(path, needed)
+                    )
+                    .ConfigureAwait(true)
+            )
             {
                 File.Delete(VrDmdFix.BackupPath(path));
                 App.Library.PlayStatus =
-                    $"{item.Title} has been updated since the DMD fix; removed the old backup.";
+                    $"{item.Title} has been updated since the display fix; removed the old backup.";
             }
             else
             {
@@ -107,12 +136,12 @@ public sealed partial class PlayViewModel
                     Settings.Save();
                 }
                 App.Library.PlayStatus =
-                    $"Put {item.Title}'s original table file back. MORE → \"Fix the PuP DMD for VR\" applies the fix again.";
+                    $"Put {item.Title}'s original table file back. MORE → \"Fix the PuP displays for VR\" applies the fix again.";
             }
         }
         catch (Exception e)
         {
-            App.Library.PlayStatus = "Couldn't undo the DMD fix: " + e.Message;
+            App.Library.PlayStatus = "Couldn't undo the display fix: " + e.Message;
             return;
         }
         item.HasDmdFix = false;
@@ -138,16 +167,17 @@ public sealed partial class PlayViewModel
             if (fixedOnes.Count == 0)
             {
                 App.Library.PlayStatus =
-                    $"{item.Title} doesn't need the PuP DMD fix (no PuP display set up the VPX 10.8.0 way).";
+                    $"{item.Title} doesn't need the PuP display fix (no PuP DMD or backglass screen set up the VPX 10.8 way).";
                 return;
             }
             item.HasDmdFix = true;
             App.Library.PlayStatus =
-                $"Fixed {item.Title}'s PuP DMD for VR; the original is kept and MORE can put it back.";
+                $"Fixed {item.Title}'s PuP displays for VR; the original is kept and MORE can put it back.";
         }
         catch (Exception e)
         {
-            App.Library.PlayStatus = "The DMD fix didn't work; the table wasn't changed: " + e.Message;
+            App.Library.PlayStatus =
+                "The display fix didn't work; the table wasn't changed: " + e.Message;
         }
     }
 }

@@ -247,11 +247,11 @@
                     <MenuItem Header="Open folder" IsVisible="{Binding Backglass.IsInstalled}" Command="{Binding Owner.Addons.OpenAddonFolderCommand}" CommandParameter="{Binding Backglass}" />
                     <MenuItem Header="Remove" IsVisible="{Binding Backglass.IsInstalled}" Command="{Binding Owner.Addons.RemoveAddonCommand}" CommandParameter="{Binding Backglass}" />
                   </MenuItem>
-                  <MenuItem Header="Fix the PuP DMD for VR" IsVisible="{Binding CanApplyDmdFix}"
-                            ToolTip.Tip="Shows the PuP pack's DMD on the VR cabinet in VPX 10.8.1 (switches the table's PuP display to VPX's Score View; the original file is kept)"
+                  <MenuItem Header="Fix the PuP displays for VR" IsVisible="{Binding CanApplyDmdFix}"
+                            ToolTip.Tip="Shows the PuP pack&apos;s DMD and backglass on the VR cabinet in VPX 10.8.1 and later (the table&apos;s PuP DMD shows VPX&apos;s Score View, its backglass screen VPX&apos;s Backglass; the original file is kept)"
                             Command="{Binding Owner.Play.ApplyDmdFixCommand}" CommandParameter="{Binding}" />
-                  <MenuItem Header="Undo the PuP DMD fix (put the original table back)" IsVisible="{Binding HasDmdFix}"
-                            ToolTip.Tip="Restores the table file saved before its VR DMD was switched to VPX's Score View"
+                  <MenuItem Header="Undo the PuP display fix (put the original table back)" IsVisible="{Binding HasDmdFix}"
+                            ToolTip.Tip="Restores the table file saved before its VR displays were fixed"
                             Command="{Binding Owner.Play.UndoDmdFixCommand}" CommandParameter="{Binding}" />
                 </MenuItem>
                 <MenuItem Header="VPU Remixes" IsVisible="{Binding IsVpx}" IsEnabled="{Binding !IsBusy}"

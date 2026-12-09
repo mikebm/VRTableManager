@@ -1,7 +1,7 @@
 using System.Text;
 using VrTableManager.Services;
 
-/// <summary>The PuP DMD fix for VPX 10.8.1: which flashers it touches, the patch itself, backup and undo.</summary>
+/// <summary>PuP DMD flasher detection, including tables with a separate VR DMD object.</summary>
 static class VrDmdFixChecks
 {
     static byte[] Rec(string tag, byte[] data) =>
@@ -134,7 +134,7 @@ static class VrDmdFixChecks
         // off, PuP is all that could draw on it; with FlexDMD on (or PinMAME), it's the table's own DMD.
         const string pupOnly =
             "Const UseUltraDMD = 0\r\nSet UltraDMD = CreateObject(\"UltraDMD.DMDObject\")\r\nSet PuPlayer = CreateObject(\"PinUpPlayer.PinDisplay\")\r\n";
-        string ScriptTable(string name, string script)
+        string ScriptTable(string name, string script, byte[][]? dmds = null)
         {
             var path = Path.Combine(root, "dmd fix", name + ".vpx");
             using var cfb = OpenMcdf.RootStorage.Create(path);
@@ -145,7 +145,10 @@ static class VrDmdFixChecks
                 s.Write(bytes, 0, bytes.Length);
             }
             Put("GameData", Rec("CODE", Encoding.Latin1.GetBytes(script)));
-            Put("GameItem0", pinmameDmd);
+            foreach (var (dmd, index) in (dmds ?? [pinmameDmd]).Select((dmd, index) => (dmd, index)))
+            {
+                Put("GameItem" + index, dmd);
+            }
             return path;
         }
         var tna = ScriptTable("tna", pupOnly);
@@ -171,6 +174,34 @@ static class VrDmdFixChecks
             (
                 VrDmdFix.Find(gotgPup) is [{ Item: 0 }] && VrDmdFix.Find(gotgUltra).Count == 0,
                 "PuP DMD fix: DMDMode = 2 with \"2=PUP\" in its comment counts as UltraDMD off (Guardians of the Galaxy); another mode doesn't"
+            )
+        );
+        var ownPupDmd =
+            "Set PuPlayer = CreateObject(\"PinUpPlayer.PinDisplay\")\r\nSet UltraDMD = CreateObject(\"UltraDMD.DMDObject\")\r\n";
+        var vrScreen = ScriptTable(
+            "vr screen",
+            ownPupDmd,
+            [Flasher("VRI_DMD", Rec("IDMD", I32(1)))]
+        );
+        var ambiguousScreen = ScriptTable(
+            "ambiguous screen",
+            ownPupDmd,
+            [Flasher("VR_DMD", Rec("IDMD", I32(1)))]
+        );
+        var mixedScreens = ScriptTable(
+            "mixed screens",
+            ownPupDmd,
+            [
+                Flasher("VRI_DMD", Rec("IDMD", I32(1))),
+                Flasher("VR_DMD", Rec("IDMD", I32(1))),
+            ]
+        );
+        results.Add(
+            (
+                VrDmdFix.Find(vrScreen) is [{ Name: "VRI_DMD" }]
+                    && VrDmdFix.Find(ambiguousScreen).Count == 0
+                    && VrDmdFix.Find(mixedScreens) is [{ Name: "VRI_DMD" }],
+                "PuP DMD fix: only the explicit VRI_DMD object is eligible when an active table DMD also exists"
             )
         );
         VrDmdFix.Apply(tna);

@@ -237,6 +237,12 @@ public static partial class VrRoomSwitch
 
         void LogRestore(string tablePath)
         {
+            if (VrBackglass.TakeReport(tablePath) is { } report)
+            {
+                log(
+                    $"{Path.GetFileName(tablePath)}: VPX's VR backglass, as the script left it: {report}"
+                );
+            }
             if (Restore(launch, fixPupRoot) is { } changed)
             {
                 log($"{Path.GetFileName(tablePath)}: {changed}");
@@ -330,9 +336,18 @@ public static partial class VrRoomSwitch
         // Logged once: when the script VPX played last time still lacked it.
         var rootFixed = withRoot != wanted && PupRootPaths.Fix(current) != current;
         // VR only: the block that moves VPX's backglass onto the cabinet (taken out again for the desktop).
-        var withBackglass = VrBackglass.WithScript(withRoot, vr ? backglass : null);
+        var withBackglass = VrBackglass.WithScript(
+            withRoot,
+            vr ? backglass : null,
+            VrBackglass.ReportPath(vpx)
+        );
         var backglassMoved = backglass != null && vr && withBackglass != current;
         wanted = withBackglass;
+        if (vr && backglass != null)
+        {
+            // Overwritten by the block when it runs; logged after the table closes.
+            VrBackglass.StartReport(vpx);
+        }
 
         var lines = new List<string>();
         if (sw != null && want != own)
@@ -349,7 +364,9 @@ public static partial class VrRoomSwitch
         }
         if (backglassMoved)
         {
-            lines.Add($"VPX's VR backglass moved onto the cabinet's \"{backglass!.Panel}\"");
+            lines.Add(
+                $"VPX's VR backglass moved onto the cabinet's \"{backglass!.Panel}\", PuP picture padded {backglass.PadX} left and right, {backglass.PadY} top and bottom"
+            );
         }
 
         if (created && wanted == builtIn)

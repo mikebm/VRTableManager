@@ -41,6 +41,17 @@ public static class PupPackChecks
                 && RomDetector.PupSwitch("Const cGameName = \"x\"") == null,
             "JP template: PuPlayer.B2SInit with the pack in a variable; usePUP = False is spotted (later fallbacks ignored)"
         );
+        // Dark Princess: its own variable for the player, and a pack name that isn't the table's.
+        yield return (
+            RomDetector.PupNameFromScript(
+                "Const DPPupPack = \"darkprincess_e312\"\r\nSet DPPup = CreateObject(\"PinUpPlayer.PinDisplay\")\r\n"
+                    + "DPPup.B2SInit \"\", DPPupPack\r\n"
+            ) == "darkprincess_e312"
+                && RomDetector.PupNameFromScript(
+                    "Set PuPlayer = CreateObject(\"PinUpPlayer.PinDisplay\")\r\nMyClass.Init pBackglass, \"other\"\r\n"
+                ) == null,
+            "PuP name from B2SInit on the script's own player variable (Dark Princess's DPPup); other objects' Init ignored"
+        );
         yield return (
             RomDetector.UsesPup("CreateObject(\"PinUpPlayer.PinDisplay\")")
                 && !RomDetector.UsesPup("Const cGameName = \"mm_109c\""),
@@ -158,6 +169,78 @@ public static class PupPackChecks
             Path.Combine(folder, "Jaws.vpx"),
             "Set PuPlayer = CreateObject(\"PinUpPlayer.PinDisplay\")\r\nPuPlayer.Init pBackglass, \"jaws50\"\r\n"
         );
+        // Dark Princess installed before its script's pack name could be read: the folder moves to that name, and a
+        // folder already renamed by hand only gets the record caught up.
+        foreach (var byHand in new[] { false, true })
+        {
+            var dp = Path.Combine(root, "pup-rename", byHand ? "by hand" : "moved");
+            Directory.CreateDirectory(
+                Path.Combine(dp, "pupvideos", byHand ? "darkprincess_e312" : "DarkPrincess")
+            );
+            File.WriteAllText(
+                Path.Combine(dp, "dp.vpx"),
+                "Const DPPupPack = \"darkprincess_e312\"\r\nSet DPPup = CreateObject(\"PinUpPlayer.PinDisplay\")\r\nDPPup.B2SInit \"\", DPPupPack\r\n"
+            );
+            var dpTable = new InstalledTable(
+                new TableManifest
+                {
+                    GameId = "dp",
+                    GameName = "Dark Princess",
+                    VpxFile = "dp.vpx",
+                    PupName = "DarkPrincess",
+                    PupPack = new InstalledAddon { FileId = "f", Folder = "DarkPrincess" },
+                },
+                Path.Combine(dp, "dp.vpx"),
+                dp
+            );
+            var did = PupPacks.MatchScriptName(dpTable);
+            var untouched = dpTable.Manifest.PupPack!.Folder == "DarkPrincess";
+            if (did != null)
+            {
+                PupPacks.RecordScriptName(dpTable, did);
+            }
+            yield return (
+                untouched
+                    && did != null
+                    && Directory.Exists(Path.Combine(dp, "pupvideos", "darkprincess_e312"))
+                    && !Directory.Exists(Path.Combine(dp, "pupvideos", "DarkPrincess"))
+                    && dpTable.Manifest.PupPack.Folder == "darkprincess_e312"
+                    && File.ReadAllText(Path.Combine(dp, "vrtm.json")).Contains("darkprincess_e312")
+                    && PupPacks.MatchScriptName(dpTable) == null,
+                byHand
+                    ? "PuP pack renamed by hand to the script's name: the manifest catches up"
+                    : "PuP pack installed under another name than the script opens: moved to the script's name before play"
+            );
+        }
+
+        // Both folders there: neither moves, and the record keeps the one this app installed.
+        var both = Path.Combine(root, "pup-rename", "both");
+        Directory.CreateDirectory(Path.Combine(both, "pupvideos", "darkprincess_e312"));
+        Directory.CreateDirectory(Path.Combine(both, "pupvideos", "DarkPrincess"));
+        File.WriteAllText(
+            Path.Combine(both, "dp.vpx"),
+            "Set DPPup = CreateObject(\"PinUpPlayer.PinDisplay\")\r\nDPPup.B2SInit \"\", \"darkprincess_e312\"\r\n"
+        );
+        var bothTable = new InstalledTable(
+            new TableManifest
+            {
+                GameId = "dp",
+                GameName = "Dark Princess",
+                VpxFile = "dp.vpx",
+                PupName = "DarkPrincess",
+                PupPack = new InstalledAddon { FileId = "f", Folder = "DarkPrincess" },
+            },
+            Path.Combine(both, "dp.vpx"),
+            both
+        );
+        yield return (
+            PupPacks.MatchScriptName(bothTable) == null
+                && bothTable.Manifest.PupPack!.Folder == "DarkPrincess"
+                && Directory.Exists(Path.Combine(both, "pupvideos", "DarkPrincess"))
+                && Directory.Exists(Path.Combine(both, "pupvideos", "darkprincess_e312")),
+            "PuP pack under another name with a folder of the script's name beside it: both left alone"
+        );
+
         var settings = new AppSettings { TablesDir = Path.Combine(root, "pup-tables") };
         var table = new InstalledTable(
             new TableManifest
@@ -229,11 +312,7 @@ public static class PupPackChecks
             "Future Pinball PuP installs into shared PUPVideos and tracks only that table's pack"
         );
         var otherFpTable = new InstalledTable(
-            new TableManifest
-            {
-                Engine = TableManifest.FuturePinball,
-                PupName = fpRecord.Folder,
-            },
+            new TableManifest { Engine = TableManifest.FuturePinball, PupName = fpRecord.Folder },
             Path.Combine(root, "fp-pup-other", "other.fpt"),
             Path.Combine(root, "fp-pup-other")
         );
@@ -384,11 +463,7 @@ public static class PupPackChecks
             "media-only.zip",
             ("STLE/audioattract/intro.mp3", "audio")
         );
-        var legacyMediaFolder = Path.Combine(
-            mediaOnlyTableFolder,
-            "pupvideos",
-            "STLE"
-        );
+        var legacyMediaFolder = Path.Combine(mediaOnlyTableFolder, "pupvideos", "STLE");
         Directory.CreateDirectory(legacyMediaFolder);
         File.WriteAllText(Path.Combine(legacyMediaFolder, "legacy.mp4"), "legacy");
         var mediaOnlyFolder = PupPacks.ExtractMediaOnly(mediaOnlyArchive, mediaOnlyTable);
@@ -398,11 +473,7 @@ public static class PupPackChecks
                 && !Directory.Exists(Path.Combine(mediaOnlyTableFolder, "pupvideos", "STLE (2)")),
             "a media-only install replaces its same-named legacy folder instead of creating a suffixed duplicate"
         );
-        var oldMediaOnlyFolder = Path.Combine(
-            mediaOnlyTableFolder,
-            "pupvideos",
-            "old-media-only"
-        );
+        var oldMediaOnlyFolder = Path.Combine(mediaOnlyTableFolder, "pupvideos", "old-media-only");
         Directory.CreateDirectory(oldMediaOnlyFolder);
         File.WriteAllText(Path.Combine(oldMediaOnlyFolder, "old.mp4"), "old");
         var oldMediaOnlyRecord = new InstalledAddon
@@ -420,7 +491,9 @@ public static class PupPackChecks
         );
         yield return (
             !Directory.Exists(oldMediaOnlyFolder)
-                && Directory.Exists(Path.Combine(mediaOnlyTableFolder, "pupvideos", mediaOnlyFolder)),
+                && Directory.Exists(
+                    Path.Combine(mediaOnlyTableFolder, "pupvideos", mediaOnlyFolder)
+                ),
             "replacing a media-only install removes its old dedicated folder"
         );
         var mediaOnlyRecord = Addons.NewRecord(
@@ -453,18 +526,16 @@ public static class PupPackChecks
         );
         yield return (
             wrappedMediaOnlyFolder == "STLE"
-            && File.ReadAllText(
-                Path.Combine(
-                    mediaOnlyTableFolder,
-                    "pupvideos",
-                    "STLE",
-                    "audioattract",
-                    "intro.mp3"
-                )
-            ) == "wrapped audio"
-            && !Directory.Exists(
-                Path.Combine(mediaOnlyTableFolder, "pupvideos", "STLE147")
-            ),
+                && File.ReadAllText(
+                    Path.Combine(
+                        mediaOnlyTableFolder,
+                        "pupvideos",
+                        "STLE",
+                        "audioattract",
+                        "intro.mp3"
+                    )
+                ) == "wrapped audio"
+                && !Directory.Exists(Path.Combine(mediaOnlyTableFolder, "pupvideos", "STLE147")),
             "a media-only archive's table-named folder is extracted through extra wrapper folders"
         );
         yield return (
@@ -891,6 +962,91 @@ public static class PupPackChecks
                 && PupPackOptions.SwitchFor(Path.Combine(root, "no-such-pup"), vr: false).Count
                     == 0,
             "a pack left on desktop by the first version goes back to VR (nothing outside the pack deleted)"
+        );
+
+        // Dark Princess: a speaker-panel picture over all of screen 5, the video shrunk into the gap.
+        const string framed =
+            "ScreenNum,ScreenDes,PlayList,PlayFile,Loopit,Active,Priority,CustomPos\r\n"
+            + "4,Music,,,0,off,,\r\n"
+            + "5,FullDMD,worlds,idle.mp4,0,ForceBack,0,\"5,24.10,9.89,52.19,83.33\"\r\n"
+            + "11,SpeakerPanel,PuPAlphas,Pincab_FullDMD.png,1,ForceOn,0,\"5,0,0,100,100\"\r\n";
+        const string unframed =
+            "ScreenNum,ScreenDes,PlayList,PlayFile,Loopit,Active,Priority,CustomPos\r\n"
+            + "4,Music,,,0,off,,\r\n"
+            + "5,FullDMD,worlds,idle.mp4,0,ForceBack,0,\r\n"
+            + "11,SpeakerPanel,PuPAlphas,Pincab_FullDMD.png,1,off,0,\"5,0,0,100,100\"\r\n";
+        var framePup = Path.Combine(root, "frame-pup");
+        var princess = Dir(framePup, "darkprincess_e312", ("screens.pup", framed));
+        var desk = Dir(
+            framePup,
+            "desk",
+            ("screens.pup", framed),
+            (PupPackOptions.DesktopMarker, "layout: x")
+        );
+        // Not a frame: a video (not a picture) over screen 5, or a FullDMD drawn onto the backglass.
+        const string notFramed =
+            "5,FullDMD,worlds,idle.mp4,0,ForceBack,0,\"5,24,9,52,83\"\r\n"
+            + "11,Overlay,clips,over.mp4,1,ForceOn,0,\"5,0,0,100,100\"\r\n"
+            + "12,Logo,pics,logo.png,1,ForceOn,0,\"2,0,0,100,100\"\r\n";
+        // Rocky's "PuP on FullDMD": its overlay frames videos and timers placed inside it, and screen 5 is a pop-up.
+        const string rockyFullDmd =
+            "5,Action,,,0,ForcePop,0,\"5,14.5,0,13.8,16\"\r\n"
+            + "12,BackglassVideos,,,0,ForceBack,0,\"5,14,15,72,63\"\r\n"
+            + "13,PuPOverlay,PuPOverlays,overlay.png,0,ForceOn,,\"5,0,0,100,100\"\r\n";
+        var dropped = PupPackOptions.DropCabinetFrames(framePup);
+        File.WriteAllText(Path.Combine(princess, "screens.pup"), framed); // put back by hand
+        yield return (
+            dropped.SequenceEqual(["darkprincess_e312"])
+                && File.ReadAllText(Path.Combine(princess, PupPackOptions.FrameMarker)) == framed
+                && File.ReadAllText(Path.Combine(desk, "screens.pup")) == framed
+                && PupPackOptions.DropCabinetFrames(framePup).Count == 0
+                && File.ReadAllText(Path.Combine(princess, "screens.pup")) == framed
+                && PupPackOptions.WithoutCabinetFrame(framed) == unframed
+                && PupPackOptions.WithoutCabinetFrame(notFramed) == null
+                && PupPackOptions.WithoutCabinetFrame(unframed) == null
+                && PupPackOptions.WithoutCabinetFrame(rockyFullDmd) == null,
+            "VR: a speaker-panel frame over the FullDMD is turned off once (original kept), not on desktop or by hand"
+        );
+
+        // Only the changed fields change: quotes elsewhere and 8-bit text (an é in Latin-1) keep their bytes.
+        var quotedPup = Path.Combine(root, "frame-pup-bytes");
+        var quotedPack = Dir(quotedPup, "pack", ("screens.pup", ""));
+        var quotedText =
+            "ScreenNum,ScreenDes,PlayList,PlayFile,Loopit,Active,Priority,CustomPos\r\n"
+            + "5,\"FullDMD\",\"vidéos\",idle.mp4,0,ForceBack,0,\"5,24.10,9.89,52.19,83.33\"\r\n"
+            + "11,\"Speaker, Panel\",PuPAlphas,Pincab_FullDMD.png,1,ForceOn,0,\"5,0,0,100,100\"\r\n";
+        File.WriteAllBytes(
+            Path.Combine(quotedPack, "screens.pup"),
+            System.Text.Encoding.Latin1.GetBytes(quotedText)
+        );
+        PupPackOptions.DropCabinetFrames(quotedPup);
+        yield return (
+            File.ReadAllBytes(Path.Combine(quotedPack, "screens.pup"))
+                .SequenceEqual(
+                    System.Text.Encoding.Latin1.GetBytes(
+                        quotedText
+                            .Replace(",0,\"5,24.10,9.89,52.19,83.33\"", ",0,")
+                            .Replace("1,ForceOn,0,", "1,off,0,")
+                    )
+                )
+                && File.ReadAllBytes(Path.Combine(quotedPack, PupPackOptions.FrameMarker))
+                    .SequenceEqual(System.Text.Encoding.Latin1.GetBytes(quotedText)),
+            "VR: turning a frame off changes only its fields; quotes and 8-bit text elsewhere keep their bytes"
+        );
+
+        // Rocky's "BG and DMD Separate": a FullDMD backdrop on screen 5, but screen 5 itself placed on the backglass,
+        // so the plugin draws the backdrop over the whole backglass. It goes; on "PuP on FullDMD" nothing does.
+        const string rockySeparate =
+            "2,Backglass,,,0,off,1,\r\n"
+            + "4,FULLDMD,PuPOverlays,DMD1.png,0,ForceBack,,\"5,0,0,100,100\"\r\n"
+            + "5,Action,,,0,ForcePop,0,\"2,14.5,0,13.8,16\"\r\n"
+            + "13,PuPOverlay,PuPOverlays,overlay2.png,0,ForceOn,,\"2,0,0,100,100\"\r\n";
+        yield return (
+            PupPackOptions.WithoutStrandedBackdrop(rockySeparate)
+                == rockySeparate.Replace("DMD1.png,0,ForceBack,", "DMD1.png,0,off,")
+                && PupPackOptions.WithoutStrandedBackdrop(rockyFullDmd) == null
+                && PupPackOptions.WithoutStrandedBackdrop(framed) == null,
+            "VR: a FullDMD backdrop stranded on the backglass (screen 5 placed on it) is turned off; not when screen 5 is its own"
         );
 
         // Futurama's shape with no layout named VR: no screens.pup of its own, so it gets the one layout with its

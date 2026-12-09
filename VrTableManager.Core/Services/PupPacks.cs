@@ -205,6 +205,79 @@ public static class PupPacks
         };
     }
 
+    /// <summary>A pack folder <see cref="MatchScriptName"/> renamed: its new name, and what it did for the log.</summary>
+    public sealed record PackRename(string Name, string Done);
+
+    /// <summary>
+    /// A VPX table's pack installed under another name than the one its script opens (installed before the name
+    /// could be read, as Dark Princess's <c>DPPup.B2SInit "", "darkprincess_e312"</c> was, or renamed by hand):
+    /// the folder takes the script's name. The table's record isn't touched: <see cref="RecordScriptName"/> does
+    /// that, on the thread that owns it. When a folder of the script's name is there already beside the pack's
+    /// own, both stay as they are (which one the user wants isn't known, and the record keeps tracking the one
+    /// this app installed). Returns what it did, or null when nothing needed doing. Never throws.
+    /// </summary>
+    public static PackRename? MatchScriptName(InstalledTable t)
+    {
+        try
+        {
+            if (!t.IsVpx || t.Manifest.PupPack is not { } pack || VideosDirFor(t) is not { } root)
+            {
+                return null;
+            }
+            var script = File.Exists(t.TablePath) ? RomDetector.Inspect(t.TablePath) : null;
+            if (
+                script is not { UsesPup: true, PupName: { } name }
+                || string.IsNullOrWhiteSpace(name)
+                || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0
+                || name.Equals(pack.Folder, StringComparison.OrdinalIgnoreCase)
+            )
+            {
+                return null;
+            }
+
+            var current = Path.Combine(root, pack.Folder);
+            var wanted = Path.Combine(root, name);
+            var hasCurrent = Directory.Exists(current);
+            if (Directory.Exists(wanted))
+            {
+                // Renamed by hand already: only the record is behind. With the pack's own folder still there too,
+                // re-pointing the record would leave that folder untracked, so nothing changes.
+                return hasCurrent
+                    ? null
+                    : new(name, $"its PuP pack is the \"{name}\" folder the script opens");
+            }
+            if (!hasCurrent)
+            {
+                return null;
+            }
+
+            Directory.Move(current, wanted);
+            return new(
+                name,
+                $"moved its PuP pack from \"{pack.Folder}\" to \"{name}\", the folder the script opens"
+            );
+        }
+        catch (Exception)
+        {
+            return null; // a launch goes ahead with the pack where it is
+        }
+    }
+
+    /// <summary>The table's record follows a folder <see cref="MatchScriptName"/> renamed. Never throws.</summary>
+    public static void RecordScriptName(InstalledTable t, PackRename rename)
+    {
+        try
+        {
+            if (t.Manifest.PupPack is { } pack)
+            {
+                pack.Folder = rename.Name;
+            }
+            t.Manifest.PupName = rename.Name;
+            TableInstaller.SaveManifest(t);
+        }
+        catch (Exception) { } // the folder is right; the record catches up on the next launch
+    }
+
     /// <summary>
     /// Puts a downloaded pack into <c>&lt;table&gt;\pupvideos\&lt;name&gt;</c>, replacing the pack this app
     /// installed before (an update) and any folder already under that name, and switches it to its VR layout
@@ -360,11 +433,11 @@ public static class PupPacks
                 break;
             }
 
-            var (source, name) = namedRoot != null
-                ? (namedRoot, Path.GetFileName(namedRoot))
+            var (source, name) =
+                namedRoot != null ? (namedRoot, Path.GetFileName(namedRoot))
                 : directories.Count == 1 && files.Count == 0
                     ? (directories[0], Path.GetFileName(directories[0]))
-                    : (staging, Path.GetFileNameWithoutExtension(archive));
+                : (staging, Path.GetFileNameWithoutExtension(archive));
             var safeName = TableInstaller.SafeName(name);
             var dest = Path.Combine(pupDir, safeName);
             if (File.Exists(dest))
@@ -444,11 +517,7 @@ public static class PupPacks
                     folder,
                     StringComparison.OrdinalIgnoreCase
                 )
-                || string.Equals(
-                    other.Manifest.PupName,
-                    folder,
-                    StringComparison.OrdinalIgnoreCase
-                )
+                || string.Equals(other.Manifest.PupName, folder, StringComparison.OrdinalIgnoreCase)
             )
         );
 

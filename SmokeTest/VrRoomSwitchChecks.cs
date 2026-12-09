@@ -46,14 +46,17 @@ static class VrRoomSwitchChecks
         const string btlc =
             "If RenderingMode = 2 Then\r\n\tVRRoom = 1\r\nElse\r\n\tVRRoom = 0\r\nEnd If\r\n";
         const string noComment = "VRRoom = 0\r\n";
+        const string tron =
+            "Const VRRoom = 0 '0 - VR Room Off, 1 - VR Room On\r\n";
 
         results.Add(
             (
                 VrRoomSwitch.Find(getaway) is { Name: "VRRoom", Value: 0 } g
                     && getaway.Substring(g.ValueIndex - 9, 10) == "VRRoom = 0"
                     && VrRoomSwitch.Find(batman) is { Value: 0 }
-                    && VrRoomSwitch.Find(bk2000) is { Name: "VR_Room", Value: 1 },
-                "VR room switch: found in The Getaway, Batman 66 (Const, tabs) and Black Knight 2000 (VR_Room = 1); an indented one inside If isn't the switch"
+                    && VrRoomSwitch.Find(bk2000) is { Name: "VR_Room", Value: 1 }
+                    && VrRoomSwitch.Find(tron) is { Name: "VRRoom", Value: 0 },
+                "VR room switch: finds Tron, The Getaway, Batman 66 and Black Knight 2000; an indented assignment inside If isn't the switch"
             )
         );
         results.Add(
@@ -62,6 +65,19 @@ static class VrRoomSwitchChecks
                     && VrRoomSwitch.Find(btlc) == null
                     && VrRoomSwitch.Find(noComment) == null,
                 "VR room switch: left alone when the script checks RenderingMode itself, or the comment doesn't say 0 is off"
+            )
+        );
+
+        var tronVpx = Table(root, "tron", tron);
+        var tronLaunch = VrRoomSwitch.PrepareForLaunch(tronVpx, vr: true, enabled: true);
+        var tronScript = Sidecar(tronVpx);
+        VrRoomSwitch.Restore(tronLaunch);
+        results.Add(
+            (
+                tronScript == tron.Replace("VRRoom = 0 '", "VRRoom = 1 '")
+                    && Sidecar(tronVpx) == null
+                    && !File.Exists(VrRoomSwitch.NotePath(tronVpx)),
+                "VR room switch: Tron-style Const/comment is set to 1 for VR and restored on exit"
             )
         );
 

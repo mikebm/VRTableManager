@@ -11,6 +11,13 @@ namespace VrTableManager.Services;
 /// Some VR tables made for VPX 10.8.0 (Darkest Dungeon) have a blank backglass panel in their cabinet and leave the
 /// picture to their PuP pack. Under VPX 10.8.1 the PinUP Player plugin's backglass only appears on the backglass VPX
 /// adds to the VR scene itself (AddBackglass), which VPX puts low over the playfield, sized from the table's width.
+/// VPX 10.9 only converts such a panel to a backglass display itself when it isn't a 3D mesh (PinTable load), and
+/// cabinet panels are, so those tables need this too. So do VR tables with art on their panel (Rocky Legends) whose
+/// PuP pack has a video backglass of its own.
+/// <para>
+/// Adding a display to the table file instead doesn't work: VPX loads only as many items as GameData says, and
+/// GameData is covered by the table's hash.
+/// </para>
 /// <para>
 /// For such a table, a VR launch turns VPX's backglass on and moves it onto the cabinet's panel from the table's
 /// script, through the script copy <see cref="VrRoomSwitch"/> plays beside the table: VPX creates it before the
@@ -21,7 +28,10 @@ namespace VrTableManager.Services;
 /// </para>
 /// <para>
 /// VPX's backglass keeps its own size (4:3, 1.2 × the table's width), so on a 16:9 panel its black edges stand a
-/// little above and below the panel; the 16:9 picture inside fits the panel's width closely.
+/// little above and below the panel; the 16:9 picture inside fits the panel's width closely. On a screen much
+/// smaller than it (Rocky Legends) they cover the cabinet, so a screen made for VPX 10.8's backglass is better
+/// fixed in the table file instead, with a display of its own size (<see cref="FindScreen"/>); this is for a
+/// table whose fix was declined, and for panels found only by their name.
 /// </para>
 /// </summary>
 public static partial class VrBackglass
@@ -37,49 +47,88 @@ public static partial class VrBackglass
     /// </summary>
     const float InFront = 15f;
 
-    /// <summary>
-    /// Bytes per pixel below which the panel's picture is a flat colour: a solid black 1000×714 JPEG is 0.03,
-    /// real backglass art several times more than 0.1 (Guardians of the Galaxy's is 2.6).
-    /// </summary>
-    const double BlankBytesPerPixel = 0.1;
-
     const string BlockStart = "' VR Table Manager: VPX's VR backglass onto the cabinet (begin)";
     const string BlockEnd = "' VR Table Manager: VPX's VR backglass onto the cabinet (end)";
+    const string CallMarker = "' VR Table Manager: VPX's VR backglass onto the cabinet (call)";
 
     /// <summary>Where VPX's backglass goes: its centre in table space and its tilt (rotation about X, degrees).</summary>
     /// <param name="Panel">The cabinet's backglass panel it goes over.</param>
-    public sealed record Placement(string Panel, float X, float Y, float Height, float RotX);
+    public sealed record Placement(string Panel, float X, float Y, float Height, float RotX)
+    {
+        /// <summary>PuP's backglass padding left and right ([Plugin.PUP] BGPadLeft/Right), fitting it to the panel.</summary>
+        public int PadX { get; init; }
+
+        /// <summary>PuP's backglass padding top and bottom ([Plugin.PUP] BGPadTop/Bottom).</summary>
+        public int PadY { get; init; }
+    }
 
     /// <summary>
     /// Where to put VPX's backglass for this table, or null when the table doesn't need it: no PuP pack showing a
-    /// backglass, a display of its own already showing VPX's Backglass window, or no one blank, upright backglass
-    /// panel in its cabinet. Never throws.
+    /// backglass, a display of its own already showing VPX's Backglass window, or no one upright backglass panel
+    /// in its cabinet. Never throws.
     /// </summary>
-    public static Placement? Find(string vpx)
+    public static Placement? Find(string vpx) => ForLaunch(vpx, place: true).Placement;
+
+    /// <summary>
+    /// What a VR launch needs to know of the table's backglass, from one read of it: where to put VPX's backglass
+    /// (<see cref="Find"/>; only with <paramref name="place"/>), and whether the table has a display of its own
+    /// showing VPX's Backglass window (<see cref="HasOwnDisplay"/>). Never throws.
+    /// </summary>
+    public static (Placement? Placement, bool OwnDisplay) ForLaunch(string vpx, bool place)
     {
         try
         {
-            if (!ShowsPupBackglass(Path.GetDirectoryName(vpx)!))
-            {
-                return null;
-            }
-
             using var root = RootStorage.OpenRead(vpx);
-            return Read(root);
+            var game = root.OpenStorage("GameStg");
+            var parts = ScanParts(game);
+            if (parts.OwnDisplay)
+            {
+                return (null, true);
+            }
+            return (place && ShowsBackglass(vpx) ? Read(game, parts) : null, false);
         }
         catch (Exception)
         {
-            return null; // only advice for the launch: a table it can't read just plays as it is
+            return (null, false); // only advice for the launch: a table it can't read just plays as it is
         }
+    }
+
+    /// <summary>
+    /// Whether the table's PuP pack draws a backglass: the pack's own files, or the script. A pack without
+    /// screens.pup (Stranger Things' media-only one) gets its screens from the script, and a script can play on
+    /// screen 2 whatever screens.pup says.
+    /// </summary>
+    static bool ShowsBackglass(string vpx)
+    {
+        var dir = Path.GetDirectoryName(vpx)!;
+        return Directory.Exists(Path.Combine(dir, PupPacks.FolderName))
+            && (
+                ShowsPupBackglass(dir) == true
+                || RomDetector.Inspect(vpx)
+                    is { UsesPup: true, PupOff: false, PupOpensBackglass: true }
+            );
     }
 
     /// <summary>
     /// The script with this app's block that moves VPX's backglass (none when <paramref name="placement"/> is
     /// null). A block from an earlier launch is taken out first, so a .vbs of the user's own doesn't collect them.
     /// The block does nothing on the desktop, where VPX adds no backglass.
+    /// <para>
+    /// The Sub goes at the end and its call at the top (after Option Explicit, which has to come first): a run-time
+    /// error in the table's own top-level code stops the rest of it, which would skip a call at the end. VPX
+    /// creates its backglass before the script starts, so it's there for the call. With
+    /// <paramref name="reportPath"/>, the block writes what it found there (<see cref="TakeReport"/>).
+    /// </para>
     /// </summary>
-    public static string WithScript(string script, Placement? placement)
+    public static string WithScript(string script, Placement? placement, string? reportPath = null)
     {
+        var call = script.IndexOf(CallMarker, StringComparison.Ordinal);
+        if (call >= 0)
+        {
+            var lineStart = script.LastIndexOf('\n', call) + 1;
+            var lineEnd = script.IndexOf('\n', call);
+            script = script[..lineStart] + (lineEnd < 0 ? "" : script[(lineEnd + 1)..]);
+        }
         var start = script.IndexOf(BlockStart, StringComparison.Ordinal);
         var end = start < 0 ? -1 : script.IndexOf(BlockEnd, start, StringComparison.Ordinal);
         if (start >= 0 && end >= 0)
@@ -100,30 +149,106 @@ public static partial class VrBackglass
         }
 
         static string N(float v) => v.ToString("0.###", CultureInfo.InvariantCulture);
-        var sub = "VrtmPlaceVrBackglass";
-        return script
+        const string Sub = "VrtmPlaceVrBackglass";
+        var report =
+            reportPath == null
+                ? ""
+                : "\tErr.Clear\r\n"
+                    + "\tSet vrtmFile = CreateObject(\"Scripting.FileSystemObject\").CreateTextFile(\""
+                    + reportPath.Replace("\"", "\"\"")
+                    + "\", True)\r\n"
+                    + "\tvrtmFile.Write vrtmReport\r\n"
+                    + "\tvrtmFile.Close\r\n";
+        var optionExplicit = OptionExplicitRegex().Match(script);
+        var at = optionExplicit.Success ? optionExplicit.Index + optionExplicit.Length : 0;
+        var head = script[..at];
+        if (head.Length > 0 && !head.EndsWith('\n'))
+        {
+            head += "\r\n";
+        }
+        return head
+            + $"{Sub} {CallMarker}\r\n"
+            + script[at..]
             + "\r\n"
             + BlockStart
             + "\r\n"
-            + $"Sub {sub}\r\n"
-            + "\tDim vrtmItem, vrtmName\r\n"
+            + $"Sub {Sub}\r\n"
+            + "\tDim vrtmItem, vrtmName, vrtmReport, vrtmCount, vrtmFile, vrtmFound\r\n"
+            + "\tvrtmReport = \"\" : vrtmCount = 0 : vrtmFound = False\r\n"
             + "\tOn Error Resume Next\r\n"
             + "\tFor Each vrtmItem In GetElements()\r\n"
+            + "\t\tvrtmCount = vrtmCount + 1\r\n"
             // Only VPX's own: "vr_backglass", or "vr_backglass" and three digits (the table has none, see Read).
             + "\t\tvrtmName = LCase(vrtmItem.Name)\r\n"
             + "\t\tIf vrtmName = \"vr_backglass\" Or (Len(vrtmName) = 15 And Left(vrtmName, 12) = \"vr_backglass\" And IsNumeric(Mid(vrtmName, 13))) Then\r\n"
+            + "\t\t\tErr.Clear : vrtmFound = True\r\n"
             + $"\t\t\tvrtmItem.X = {N(placement.X)} : vrtmItem.Y = {N(placement.Y)} : vrtmItem.Height = {N(placement.Height)} : vrtmItem.RotX = {N(placement.RotX)}\r\n"
+            + "\t\t\tvrtmReport = vrtmReport & vrtmItem.Name & \" at X \" & vrtmItem.X & \", Y \" & vrtmItem.Y & \", height \" & vrtmItem.Height & \", RotX \" & vrtmItem.RotX & \", visible \" & vrtmItem.Visible\r\n"
+            + "\t\t\tIf Err.Number <> 0 Then vrtmReport = vrtmReport & \" (error \" & Err.Number & \": \" & Err.Description & \")\"\r\n"
+            + "\t\t\tvrtmReport = vrtmReport & \"; \"\r\n"
             + "\t\tEnd If\r\n"
             + "\tNext\r\n"
+            + "\tIf Not vrtmFound Then\r\n"
+            + "\t\tvrtmReport = \"not found among \" & vrtmCount & \" elements; \" & vrtmReport\r\n"
+            + "\t\tIf Err.Number <> 0 Then vrtmReport = vrtmReport & \" (error \" & Err.Number & \": \" & Err.Description & \")\"\r\n"
+            + "\tEnd If\r\n"
+            + report
             + "\tOn Error Goto 0\r\n"
             + "End Sub\r\n"
-            + $"{sub}\r\n"
             + BlockEnd
             + "\r\n";
     }
 
-    /// <summary>A PuP pack in the table's pupvideos\ whose screens.pup shows the Backglass screen (2).</summary>
-    public static bool ShowsPupBackglass(string tableDir)
+    /// <summary>Where a launch's block reports what it did (see <see cref="WithScript"/>).</summary>
+    public static string ReportPath(string vpx) =>
+        Path.Combine(
+            Path.GetTempPath(),
+            "vrtm-vr-backglass-" + Path.GetFileNameWithoutExtension(vpx) + ".txt"
+        );
+
+    /// <summary>
+    /// Before a VR launch with the block: a report that says the block never ran, for it to overwrite. Never throws.
+    /// </summary>
+    public static void StartReport(string vpx)
+    {
+        try
+        {
+            File.WriteAllText(
+                ReportPath(vpx),
+                "the script never ran the block (VPX didn't play the script copy, or the script stopped before it)"
+            );
+        }
+        catch (Exception) { }
+    }
+
+    /// <summary>The block's report from the last launch, removed once read; null when there's none. Never throws.</summary>
+    public static string? TakeReport(string vpx)
+    {
+        try
+        {
+            var path = ReportPath(vpx);
+            if (!File.Exists(path))
+            {
+                return null;
+            }
+            var text = File.ReadAllText(path).Trim().TrimEnd(';');
+            File.Delete(path);
+            return text.Length == 0 ? null : text;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Whether a PuP pack in the table's pupvideos\ draws on the Backglass screen (2), as its own files say: a
+    /// screen placed onto it (<c>12,BackglassVideos,…,"2,14,15,72,63"</c>, even with screen 2 itself off), a
+    /// trigger that plays on it, or screen 2 on with a picture or a looping video to start with. Screen 2 merely
+    /// on, playing one video once (Rocky's "PuP on FullDMD" layout), is no backglass: the table's own art shows
+    /// there. Null when there's no screens.pup at all: the script sets up the screens itself.
+    /// </summary>
+    public static bool? ShowsPupBackglass(string tableDir)
     {
         var pupDir = Path.Combine(tableDir, PupPacks.FolderName);
         if (!Directory.Exists(pupDir))
@@ -131,6 +256,14 @@ public static partial class VrBackglass
             return false;
         }
 
+        static bool Shown(string active) =>
+            active.Trim().ToLowerInvariant() is not ("" or "off" or "musiconly");
+        static IEnumerable<List<string>> Rows(string file) =>
+            File.Exists(file)
+                ? File.ReadLines(file).Skip(1).Take(2000).Select(PupPackOptions.CsvFields)
+                : [];
+
+        var anyScreens = false;
         foreach (var pack in PupPacks.PackRoots(pupDir))
         {
             var screens = Path.Combine(pack, "screens.pup");
@@ -139,30 +272,71 @@ public static partial class VrBackglass
                 continue;
             }
 
-            foreach (var line in File.ReadLines(screens).Take(200))
+            anyScreens = true;
+            // ScreenNum,ScreenDes,PlayList,PlayFile,Loopit,Active,Priority,CustomPos
+            var two = false;
+            foreach (var cols in Rows(screens).Where(c => c.Count >= 6 && Shown(c[5])))
             {
-                var cols = PupPackOptions.CsvFields(line);
-                if (cols.Count >= 6 && cols[0].Trim() == "2")
+                if (cols.Count >= 8 && cols[7].Split(',')[0].Trim() == "2" && cols[0].Trim() != "2")
                 {
-                    if (cols[5].Trim().ToLowerInvariant() is not ("off" or "musiconly"))
+                    return true;
+                }
+                if (cols[0].Trim() == "2")
+                {
+                    two = true;
+                    var file = cols[3].Trim();
+                    var picture =
+                        Path.GetExtension(file).ToLowerInvariant()
+                        is ".png"
+                            or ".jpg"
+                            or ".jpeg"
+                            or ".bmp"
+                            or ".gif";
+                    if (file.Length > 0 && (picture || cols[4].Trim() == "1"))
                     {
                         return true;
                     }
-                    break;
                 }
             }
+            // ID,Active,Descript,Trigger,ScreenNum,…
+            if (
+                two
+                && Rows(Path.Combine(pack, "triggers.pup"))
+                    .Any(c => c.Count >= 5 && c[4].Trim() == "2" && c[1].Trim() == "1")
+            )
+            {
+                return true;
+            }
         }
-        return false;
+        return anyScreens ? false : null;
     }
 
-    static Placement? Read(RootStorage root)
+    /// <summary>A primitive or flasher of the table, by its GameItem stream number.</summary>
+    sealed record Part(int Item, string Name, Dictionary<string, byte[]> Fields);
+
+    /// <summary>What <see cref="ScanParts"/> found among the table's parts.</summary>
+    sealed class Parts
     {
-        var game = root.OpenStorage("GameStg");
-        var panels = new List<(string Name, Dictionary<string, byte[]> Fields)>();
+        /// <summary>A display of the table's own showing VPX's Backglass window.</summary>
+        public bool OwnDisplay;
+
+        /// <summary>An item of the table's own named like the one VPX adds.</summary>
+        public bool AddedName;
+        public readonly List<Part> Panels = [];
+        public readonly List<Part> Screens = [];
+
+        /// <summary>A flasher to copy the screen's display from (<see cref="ScreenFlasher"/>).</summary>
+        public int? Template;
+    }
+
+    static Parts ScanParts(Storage game)
+    {
+        var found = new Parts();
+        int? anyFlasher = null;
         for (var i = 0; game.TryOpenStream("GameItem" + i, out var s) && s != null; i++)
         {
             var d = ReadAll(s);
-            var type = BitConverter.ToInt32(d, 0);
+            var type = d.Length >= 4 ? BitConverter.ToInt32(d, 0) : -1;
             if (type != PrimitiveType && type != FlasherType)
             {
                 continue;
@@ -170,90 +344,443 @@ public static partial class VrBackglass
 
             var fields = TopFields(d);
             var name = Name(fields);
-            if (
-                type == FlasherType
-                && fields.TryGetValue("RDMD", out var rdmd)
-                && Int(rdmd) == ExtRender
-                && fields.TryGetValue("RSTL", out var rstl)
-                && Int(rstl) <= BackglassWindow
-            )
+            if (type == FlasherType)
             {
-                return null; // the table shows VPX's Backglass window on a display of its own
+                anyFlasher ??= i;
+                if (fields.ContainsKey("RDMD"))
+                {
+                    found.Template ??= i; // saved by a VPX that writes the render mode: closest to what's needed
+                }
+                if (
+                    fields.TryGetValue("RDMD", out var rdmd)
+                    && Int(rdmd) == ExtRender
+                    && fields.TryGetValue("RSTL", out var rstl)
+                    && Int(rstl) <= BackglassWindow
+                )
+                {
+                    found.OwnDisplay = true;
+                }
             }
             if (AddedName().IsMatch(name))
             {
-                // An item of the table's own named like the one VPX adds: the script couldn't tell them apart.
-                return null;
+                found.AddedName = true;
             }
             if (type == PrimitiveType && PanelName().IsMatch(name))
             {
-                panels.Add((name, fields));
+                found.Panels.Add(new(i, name, fields));
+            }
+            if (
+                type == PrimitiveType
+                && Text(fields, "IMAG").Equals(CaptureImage, StringComparison.OrdinalIgnoreCase)
+            )
+            {
+                found.Screens.Add(new(i, name, fields));
             }
         }
-        if (panels.Count != 1)
+        found.Template ??= anyFlasher;
+        return found;
+    }
+
+    static Placement? Read(Storage game, Parts parts)
+    {
+        // A display of the table's own already shows VPX's Backglass window; an item named like the one VPX adds
+        // couldn't be told apart from it by the script.
+        if (parts.OwnDisplay || parts.AddedName)
+        {
+            return null;
+        }
+        // The screen the table made for VPX 10.8's backglass wins over a panel found by its name (Rocky Legends:
+        // its PinCab_DMDglass screen sits in front of the art on Primary_backglass01).
+        var candidates = parts.Screens.Count > 0 ? parts.Screens : parts.Panels;
+        if (candidates.Count != 1)
         {
             return null;
         }
 
-        var panel = panels[0];
-        if (!IsBlank(game, panel.Fields) || PanelCorners(panel.Fields) is not { } c)
+        // The panel may have art of its own: the pack shows a backglass, which goes in front of it.
+        var panel = candidates[0];
+        if (PanelCorners(panel.Fields, out _) is not { } c)
         {
             return null;
         }
 
-        // c: top-left, top-right, bottom-right, bottom-left. The centre, moved in front along the panel's normal,
-        // and the X rotation that tilts an upright flasher (-90) back like the panel.
+        var (x, y, z, rotX, panelW, panelH) = Frame(c, InFront);
+        // VPX's backglass can't be resized from the script (4:3, 1.2 × the table's width), so the PuP picture is
+        // padded in to the panel's size instead ([Plugin.PUP] BGPad*, in table units). Bigger than the panel all
+        // round (Rocky Legends' screen) its black edges stand out around it: such a screen gets its own display
+        // instead (FindScreen).
+        var (padX, padY) = (0, 0);
+        if (TableWidth(game) is { } width)
+        {
+            var w = AddedScale * width;
+            var h = w * 3 / 4;
+            padX = (int)Math.Clamp(MathF.Floor((w - panelW) / 2), 0, 4096);
+            padY = (int)Math.Clamp(MathF.Floor((h - panelH) / 2), 0, 4096);
+        }
+        return new Placement(panel.Name, x, y, z, rotX) { PadX = padX, PadY = padY };
+    }
+
+    /// <summary>
+    /// The centre of a panel (corners as <see cref="PanelCorners"/> gives them) moved <paramref name="offset"/>
+    /// toward the player along its normal, the X rotation that tilts an upright flasher (-90) back like the panel,
+    /// and the panel's width and (slanted) height.
+    /// </summary>
+    static (float X, float Y, float Z, float RotX, float Width, float Height) Frame(
+        Vector3[] c,
+        float offset
+    )
+    {
         var topY = (c[0].Y + c[1].Y) / 2;
         var botY = (c[2].Y + c[3].Y) / 2;
         var topZ = (c[0].Z + c[1].Z) / 2;
         var botZ = (c[2].Z + c[3].Z) / 2;
         var lean = MathF.Atan2(botY - topY, topZ - botZ);
-        return new Placement(
-            panel.Name,
+        return (
             (c[0].X + c[1].X) / 2,
-            (topY + botY) / 2 + InFront * MathF.Cos(lean),
-            (topZ + botZ) / 2 + InFront * MathF.Sin(lean),
-            -(90f - lean * 180f / MathF.PI)
+            (topY + botY) / 2 + offset * MathF.Cos(lean),
+            (topZ + botZ) / 2 + offset * MathF.Sin(lean),
+            -(90f - lean * 180f / MathF.PI),
+            c[1].X - c[0].X,
+            MathF.Sqrt((botY - topY) * (botY - topY) + (topZ - botZ) * (topZ - botZ))
         );
     }
 
-    /// <summary>The panel shows no picture: none set, or one that compresses to almost nothing (a flat colour).</summary>
-    static bool IsBlank(Storage game, Dictionary<string, byte[]> panel)
+    /// <summary>The cabinet screen <see cref="FindScreen"/> turns into a backglass display.</summary>
+    public sealed record Screen(int Item, string Name);
+
+    /// <summary>
+    /// A VR table's cabinet screen made for VPX 10.8's backglass (a part showing the "backglassimage" picture, which
+    /// VPX 10.8 swapped for the backglass) that VPX 10.9 leaves dark: it converts such a part to a backglass display
+    /// itself only when it isn't a 3D mesh, and cabinet screens are (Rocky Legends, Stranger Things). Null when the
+    /// table has none, has more than one, already has a display showing VPX's Backglass window, or has nothing to
+    /// show there (no PuP pack drawing a backglass), or when the script uses the screen in a way a flasher doesn't
+    /// support (<see cref="ScriptKeepsWorking"/>). Never throws.
+    /// <para>
+    /// The fix (<see cref="ScreenFlasher"/>, applied with <see cref="VrDmdFix"/>) is what VPX 10.9 does for parts that
+    /// aren't meshes: a display of the screen's size in its place, showing VPX's Backglass window. Unlike VPX's own
+    /// backglass (<see cref="Find"/>), it fits the screen.
+    /// </para>
+    /// </summary>
+    public static Screen? FindScreen(string vpx)
     {
-        var image = panel.TryGetValue("IMAG", out var imag) ? Str(imag) : "";
-        if (image.Length == 0)
+        try
         {
+            // Only a PuP pack's backglass: the fix is offered only for tables with one (PlayViewModel.OfferDmdFixAsync).
+            if (!ShowsBackglass(vpx))
+            {
+                return null;
+            }
+
+            using var root = RootStorage.OpenRead(vpx);
+            var game = root.OpenStorage("GameStg");
+            var parts = ScanParts(game);
+            return
+                parts is { OwnDisplay: false, Template: not null, Screens: [var screen] }
+                && screen.Fields.TryGetValue("U3DM", out var mesh)
+                && Int(mesh) != 0
+                && PanelCorners(screen.Fields, out _) != null
+                && ScriptKeepsWorking(
+                    RomAudio.Script(vpx),
+                    screen.Name,
+                    Collections(game, screen.Name)
+                )
+                ? new Screen(screen.Item, screen.Name)
+                : null;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Whether the table has a display of its own showing VPX's Backglass window (a screen fixed with
+    /// <see cref="FindScreen"/>, or one made that way): VPX's own backglass would only get in its way. Never throws.
+    /// </summary>
+    public static bool HasOwnDisplay(string vpx)
+    {
+        try
+        {
+            using var root = RootStorage.OpenRead(vpx);
+            return ScanParts(root.OpenStorage("GameStg")).OwnDisplay;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// The GameItem stream that replaces the screen <paramref name="item"/>: a flasher of the screen's size in its
+    /// place, rendered by the External Renderer showing VPX's Backglass window, with the screen's name, visibility
+    /// and editor layer, drawn first (depth bias 10000, as VPX's own backglass). It's a copy of one of the table's own flashers (<see cref="Parts.Template"/>),
+    /// so every setting VPX reads is there, in the form this table's VPX wrote it. Null when the screen or a
+    /// flasher to copy isn't there.
+    /// </summary>
+    internal static byte[]? ScreenFlasher(Storage game, int item)
+    {
+        var parts = ScanParts(game);
+        var screen = parts.Screens.FirstOrDefault(p => p.Item == item);
+        if (
+            screen == null
+            || parts.Template is not { } template
+            || PanelCorners(screen.Fields, out var front) is not { } c
+            || !game.TryOpenStream("GameItem" + template, out var ts)
+            || ts == null
+        )
+        {
+            return null;
+        }
+
+        var t = ReadAll(ts);
+        // On the screen's face, where VPX 10.9 puts its own conversions: parts the table puts just in front of the
+        // screen (Rocky Legends' DMD, under 2 in front) have to stay in front, and in a headset a display even 1 closer
+        // covers them.
+        var (x, y, z, rotX, w, h) = Frame(c, front);
+
+        // The template's own records, then its first drag point (DPNT and its records, to their ENDB), then its end.
+        var top = new List<(string Tag, int Offset, int Size)>();
+        var p = 4;
+        while (p + 8 <= t.Length)
+        {
+            var len = BitConverter.ToInt32(t, p);
+            if (len < 4 || len > t.Length - p - 4)
+            {
+                return null;
+            }
+            var tag = Encoding.ASCII.GetString(t, p + 4, 4);
+            if (tag is "DPNT" or "ENDB")
+            {
+                break;
+            }
+            top.Add((tag, p, 4 + len));
+            p += 4 + len;
+        }
+        if (p + 8 > t.Length || Encoding.ASCII.GetString(t, p + 4, 4) != "DPNT")
+        {
+            return null;
+        }
+        var pointStart = p;
+        int? vcen = null;
+        var pointLen = BitConverter.ToInt32(t, p);
+        if (pointLen < 4 || pointLen > t.Length - p - 4)
+        {
+            return null;
+        }
+        p += 4 + pointLen;
+        while (true)
+        {
+            if (p + 8 > t.Length)
+            {
+                return null;
+            }
+            var len = BitConverter.ToInt32(t, p);
+            if (len < 4 || len > t.Length - p - 4)
+            {
+                return null;
+            }
+            var tag = Encoding.ASCII.GetString(t, p + 4, 4);
+            if (tag == "VCEN" && len >= 12)
+            {
+                vcen ??= p + 8;
+            }
+            p += 4 + len;
+            if (tag == "ENDB")
+            {
+                break;
+            }
+        }
+        if (vcen is not { } vcenAt)
+        {
+            return null;
+        }
+        var point = t[pointStart..p];
+        vcenAt -= pointStart;
+
+        using var ms = new MemoryStream();
+        var bw = new BinaryWriter(ms);
+        void Raw(string tag, ReadOnlySpan<byte> data)
+        {
+            bw.Write(4 + data.Length);
+            bw.Write(Encoding.ASCII.GetBytes(tag));
+            bw.Write(data);
+        }
+        void Float(string tag, float v) => Raw(tag, BitConverter.GetBytes(v));
+        void Integer(string tag, int v) => Raw(tag, BitConverter.GetBytes(v));
+
+        var renderModeWritten = false;
+        void RenderMode()
+        {
+            if (!renderModeWritten)
+            {
+                Integer("RDMD", ExtRender);
+                Integer("RSTL", BackglassWindow);
+                renderModeWritten = true;
+            }
+        }
+        var visible = !screen.Fields.TryGetValue("TVIS", out var tvis) || Int(tvis) != 0;
+        // Drawn before the table's other parts, as VPX draws its own backglass: in VR an External Renderer display
+        // writes no depth, so drawn after the DMD in front of it (Rocky Legends' DMD002) it would cover it. The
+        // screen it replaces was drawn with the solid parts, before them.
+        const float depthBias = 10000f;
+
+        // The settings the display needs, whatever the template had: each in the template's place, and those the
+        // template doesn't have (saved by an older VPX) after its own records.
+        var written = new HashSet<string>();
+        bool Override(string tag, ReadOnlySpan<byte> data)
+        {
+            switch (tag)
+            {
+                case "FHEI":
+                    Float(tag, z);
+                    break;
+                case "FLAX":
+                    Float(tag, x);
+                    break;
+                case "FLAY":
+                    Float(tag, y);
+                    break;
+                case "FROX":
+                    Float(tag, rotX);
+                    break;
+                case "FROY" or "FROZ":
+                    Float(tag, 0f);
+                    break;
+                // VPX skips a flasher whose colour, opacity or intensity is 0, whatever it renders.
+                case "COLR":
+                    Integer(tag, 0xFFFFFF);
+                    break;
+                case "FALP":
+                    Integer(tag, 100);
+                    break;
+                case "TMON" or "ADDB" or "BGLS":
+                    Integer(tag, 0);
+                    break;
+                // No pictures, light map or links: a light map or link would set its opacity.
+                case "IMAG" or "IMAB" or "LMAP" or "LINK" or "SLNK":
+                    Integer(tag, 0);
+                    break;
+                case "FVIS":
+                    Integer(tag, visible ? 1 : 0);
+                    break;
+                case "IDMD" or "RDMD":
+                    RenderMode();
+                    break;
+                case "RSTL":
+                    break; // written with the render mode
+                case "FLDB":
+                    Float(tag, depthBias);
+                    break;
+                case "NAME" or "LOCK" or "LAYR" or "LANR" or "LVIS":
+                    if (screen.Fields.TryGetValue(tag, out var own))
+                    {
+                        Raw(tag, own);
+                    }
+                    else if (!data.IsEmpty)
+                    {
+                        Raw(tag, data);
+                    }
+                    break;
+                default:
+                    return false;
+            }
+            written.Add(tag);
             return true;
         }
 
-        for (var i = 0; game.TryOpenStream("Image" + i, out var s) && s != null; i++)
+        bw.Write(FlasherType);
+        foreach (var (tag, offset, size) in top)
         {
-            using (s)
+            var data = t.AsSpan(offset + 8, size - 8);
+            if (!Override(tag, data))
             {
-                var head = new byte[Math.Min(4096, (int)s.Length)];
-                s.ReadExactly(head);
-                var fields = TopFields([0, 0, 0, 0, .. head], stopAtData: true);
-                if (!Name(fields).Equals(image, StringComparison.OrdinalIgnoreCase))
-                {
-                    continue;
-                }
-
-                var w = fields.TryGetValue("WDTH", out var wb) ? Int(wb) : 0;
-                var h = fields.TryGetValue("HGHT", out var hb) ? Int(hb) : 0;
-                return w > 0 && h > 0 && s.Length / ((double)w * h) < BlankBytesPerPixel;
+                Raw(tag, data);
             }
         }
-        return false; // a picture this can't find: leave it alone
+        foreach (
+            var tag in new[]
+            {
+                "FHEI", "FLAX", "FLAY", "FROX", "FROY", "FROZ", "COLR", "FALP", "TMON", "ADDB", "IMAG", "IMAB",
+                "FVIS", "FLDB", "NAME", "LOCK", "LAYR", "LANR", "LVIS",
+            }.Where(k => !written.Contains(k))
+        )
+        {
+            Override(tag, []);
+        }
+        RenderMode();
+        // The screen's rectangle, as the flasher lies before its rotation: the drag points in VPX's order.
+        foreach (
+            var (px, py) in new[]
+            {
+                (x - w / 2, y - h / 2),
+                (x - w / 2, y + h / 2),
+                (x + w / 2, y + h / 2),
+                (x + w / 2, y - h / 2),
+            }
+        )
+        {
+            BitConverter.GetBytes(px).CopyTo(point, vcenAt);
+            BitConverter.GetBytes(py).CopyTo(point, vcenAt + 4);
+            bw.Write(point);
+        }
+        bw.Write(4);
+        bw.Write(Encoding.ASCII.GetBytes("ENDB"));
+        bw.Flush();
+        return ms.ToArray();
+    }
+
+    /// <summary>VPX sizes the backglass it adds from the table's width: 1.2 × wide, 4:3 (GameSession).</summary>
+    const float AddedScale = 1.2f;
+
+    /// <summary>The table's width (GameData's RGHT − LEFT), or null when GameData doesn't say.</summary>
+    static float? TableWidth(Storage game)
+    {
+        if (!game.TryOpenStream("GameData", out var s) || s == null)
+        {
+            return null;
+        }
+
+        var d = ReadAll(s);
+        float? left = null,
+            right = null;
+        for (var p = 0; p + 8 <= d.Length && (left == null || right == null); )
+        {
+            var len = BitConverter.ToInt32(d, p);
+            if (len < 4 || len > d.Length - p - 4)
+            {
+                break;
+            }
+
+            var tag = Encoding.ASCII.GetString(d, p + 4, 4);
+            if (tag == "LEFT" && len >= 8)
+            {
+                left = BitConverter.ToSingle(d, p + 8);
+            }
+            else if (tag == "RGHT" && len >= 8)
+            {
+                right = BitConverter.ToSingle(d, p + 8);
+            }
+            p += 4 + len;
+        }
+        return right is { } r && r - (left ?? 0) is var w and > 0 ? w : null;
     }
 
     /// <summary>
     /// The panel's four corners in table space, as VPX draws it (scale, then its translation and rotations, then
     /// its position), ordered top-left, top-right, bottom-right, bottom-left (x left to right). Null unless it's
-    /// a flat quad with level top and bottom edges, upright or leaning back by less than 45°.
+    /// a near-planar panel with level top and bottom edges, upright or leaning back by less than 45°.
+    /// <paramref name="front"/>: how far its face stands out toward the player from the plane through the corners
+    /// (a box's corners average its front and back).
     /// </summary>
-    static Vector3[]? PanelCorners(Dictionary<string, byte[]> f)
+    static Vector3[]? PanelCorners(Dictionary<string, byte[]> f, out float front)
     {
-        if (!f.TryGetValue("M3VN", out var vn) || Int(vn) != 4)
+        front = 0f;
+        if (!f.TryGetValue("M3VN", out var vn))
+        {
+            return null;
+        }
+        var vertexCount = Int(vn);
+        if (vertexCount < 4 || vertexCount > 4096)
         {
             return null;
         }
@@ -270,7 +797,7 @@ public static partial class VrBackglass
         {
             return null;
         }
-        if (raw.Length < 4 * 32 || !f.ContainsKey("VPOS") || !f.ContainsKey("VSIZ"))
+        if (raw.Length < vertexCount * 32 || !f.ContainsKey("VPOS") || !f.ContainsKey("VSIZ"))
         {
             return null;
         }
@@ -291,7 +818,7 @@ public static partial class VrBackglass
             * Rx("RTV6")
             * Matrix4x4.CreateTranslation(F("VPOS"), F("VPOS", 4), F("VPOS", 8));
         var v = Enumerable
-            .Range(0, 4)
+            .Range(0, vertexCount)
             .Select(k =>
                 Vector3.Transform(
                     new Vector3(
@@ -303,41 +830,82 @@ public static partial class VrBackglass
                 )
             )
             .ToList();
-        var top = v.OrderByDescending(p => p.Z).Take(2).OrderBy(p => p.X).ToArray();
-        var bottom = v.OrderBy(p => p.Z).Take(2).OrderBy(p => p.X).ToArray();
+        if (v.Any(p => !float.IsFinite(p.X) || !float.IsFinite(p.Y) || !float.IsFinite(p.Z)))
+        {
+            return null;
+        }
+
         const float Tol = 1f;
+        const float PlanarityTolerance = 10f; // VPX screen meshes can include shallow modeled curvature.
+        var minX = v.Min(p => p.X);
+        var maxX = v.Max(p => p.X);
+        var bottomZ = v.Min(p => p.Z);
+        var topZ = v.Max(p => p.Z);
+        Vector3 Corner(float x, float z)
+        {
+            var matches = v.Where(p => MathF.Abs(p.X - x) <= Tol && MathF.Abs(p.Z - z) <= Tol)
+                .ToArray();
+            return matches.Length == 0
+                ? new(float.NaN)
+                : new(
+                    matches.Average(p => p.X),
+                    matches.Average(p => p.Y),
+                    matches.Average(p => p.Z)
+                );
+        }
+        var topLeft = Corner(minX, topZ);
+        var topRight = Corner(maxX, topZ);
+        var bottomRight = Corner(maxX, bottomZ);
+        var bottomLeft = Corner(minX, bottomZ);
         if (
-            MathF.Abs(top[0].Z - top[1].Z) > Tol
-            || MathF.Abs(bottom[0].Z - bottom[1].Z) > Tol
-            || MathF.Abs(top[0].Y - top[1].Y) > Tol
-            || MathF.Abs(bottom[0].Y - bottom[1].Y) > Tol
-            || MathF.Abs(top[0].X - bottom[0].X) > Tol
-            || MathF.Abs(top[1].X - bottom[1].X) > Tol
-            || top[1].X - top[0].X < 100
-            || top[0].Z - bottom[0].Z < 100
-            || MathF.Abs(bottom[0].Y - top[0].Y) > top[0].Z - bottom[0].Z
+            float.IsNaN(topLeft.X)
+            || float.IsNaN(topRight.X)
+            || float.IsNaN(bottomRight.X)
+            || float.IsNaN(bottomLeft.X)
+            || MathF.Abs(topLeft.Z - topRight.Z) > Tol
+            || MathF.Abs(bottomLeft.Z - bottomRight.Z) > Tol
+            || MathF.Abs(topLeft.Y - topRight.Y) > Tol
+            || MathF.Abs(bottomLeft.Y - bottomRight.Y) > Tol
+            || MathF.Abs(topLeft.X - bottomLeft.X) > Tol
+            || MathF.Abs(topRight.X - bottomRight.X) > Tol
+            || topRight.X - topLeft.X < 100
+            || topLeft.Z - bottomLeft.Z < 100
+            || MathF.Abs(bottomLeft.Y - topLeft.Y) > topLeft.Z - bottomLeft.Z
         )
         {
             return null;
         }
 
-        return [top[0], top[1], bottom[1], bottom[0]];
+        var height = topLeft.Z - bottomLeft.Z;
+        front = 0f;
+        foreach (var point in v)
+        {
+            var vertical = (topLeft.Z - point.Z) / height;
+            var expectedY = topLeft.Y + vertical * (bottomLeft.Y - topLeft.Y);
+            if (MathF.Abs(point.Y - expectedY) > PlanarityTolerance)
+            {
+                return null;
+            }
+            front = MathF.Max(front, point.Y - expectedY);
+        }
+
+        return [topLeft, topRight, bottomRight, bottomLeft];
     }
 
     /// <summary>An item's own records (first of each tag), up to its first drag point or the end.</summary>
-    static Dictionary<string, byte[]> TopFields(byte[] d, bool stopAtData = false)
+    static Dictionary<string, byte[]> TopFields(byte[] d)
     {
         var fields = new Dictionary<string, byte[]>();
         for (var p = 4; p + 8 <= d.Length; )
         {
             var len = BitConverter.ToInt32(d, p);
-            if (len < 4 || p + 4 + len > d.Length)
+            if (len < 4 || len > d.Length - p - 4)
             {
                 break;
             }
 
             var tag = Encoding.ASCII.GetString(d, p + 4, 4);
-            if (tag is "DPNT" or "ENDB" || (stopAtData && tag is "JPEG" or "BITS" or "DATA"))
+            if (tag is "DPNT" or "ENDB")
             {
                 break;
             }
@@ -363,16 +931,24 @@ public static partial class VrBackglass
             : Encoding.Latin1.GetString(bytes);
     }
 
-    static string Str(byte[] b) =>
-        b.Length < 4
-            ? ""
-            : Encoding.Latin1.GetString(
+    static int Int(byte[] b) => b.Length >= 4 ? BitConverter.ToInt32(b, 0) : 0;
+
+    /// <summary>An 8-bit string field (IMAG): its length first.</summary>
+    static string Text(Dictionary<string, byte[]> f, string tag) =>
+        f.TryGetValue(tag, out var b) && b.Length >= 4
+            ? Encoding.Latin1.GetString(
                 b,
                 4,
                 Math.Clamp(BitConverter.ToInt32(b, 0), 0, b.Length - 4)
-            );
+            )
+            : "";
 
-    static int Int(byte[] b) => b.Length >= 4 ? BitConverter.ToInt32(b, 0) : 0;
+    /// <summary>
+    /// The picture VPX 10.8 swapped for the backglass on a VR cabinet's screen (the VPVR capture). VPX 10.9 turns a
+    /// part showing it into a backglass display, but only a part that isn't a 3D mesh: Rocky Legends' screen is a
+    /// mesh, so it just shows its placeholder, plain black.
+    /// </summary>
+    const string CaptureImage = "backglassimage";
 
     static byte[] ReadAll(Stream s)
     {
@@ -384,11 +960,136 @@ public static partial class VrBackglass
         }
     }
 
+    /// <summary>
+    /// What a flasher has of the members a script may use on a primitive: anything else (Image, Z, Size_X,
+    /// BlendDisableLighting…) would stop the script with "Object doesn't support this property or method" once the
+    /// screen is a flasher.
+    /// </summary>
+    static readonly HashSet<string> FlasherMembers = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Name",
+        "X",
+        "Y",
+        "Height",
+        "RotX",
+        "RotY",
+        "RotZ",
+        "Color",
+        "Opacity",
+        "IntensityScale",
+        "ModulateVsAdd",
+        "Visible",
+        "DepthBias",
+        "TimerEnabled",
+        "TimerInterval",
+        "UserValue",
+        "ImageA",
+        "ImageB",
+        "DisplayTexture",
+        "AddBlend",
+        "Filter",
+        "Amount",
+    };
+
+    /// <summary>
+    /// Whether the script only uses the screen in ways a flasher of its name supports: members by its name, by a
+    /// collection it's in (<c>For Each x In coll</c>, <c>coll(i)</c>), none outside <see cref="FlasherMembers"/>,
+    /// and no <c>With</c> block on it (its members aren't followed there).
+    /// </summary>
+    public static bool ScriptKeepsWorking(
+        string script,
+        string screen,
+        IReadOnlyCollection<string> collections
+    )
+    {
+        var code = ScriptText.WithoutComments(script);
+        bool Fine(string pattern) =>
+            Regex
+                .Matches(code, pattern, RegexOptions.IgnoreCase)
+                .All(m => FlasherMembers.Contains(m.Groups["m"].Value));
+        var name = Regex.Escape(screen);
+        if (
+            !Fine($@"(?<![\w.]){name}\s*\.\s*(?<m>\w+)")
+            || Regex.IsMatch(code, $@"(?im)^\s*With\s+{name}\s*$")
+        )
+        {
+            return false;
+        }
+        foreach (var coll in collections.Select(Regex.Escape))
+        {
+            if (!Fine($@"(?<![\w.]){coll}\s*\([^()\r\n]*\)\s*\.\s*(?<m>\w+)"))
+            {
+                return false;
+            }
+            foreach (
+                Match each in Regex.Matches(
+                    code,
+                    $@"For\s+Each\s+(?<v>\w+)\s+In\s+{coll}\b",
+                    RegexOptions.IgnoreCase
+                )
+            )
+            {
+                // Loop variables are reused across loops; any use of the name is counted, to be safe.
+                if (!Fine($@"(?<![\w.]){Regex.Escape(each.Groups["v"].Value)}\s*\.\s*(?<m>\w+)"))
+                {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /// <summary>The names of the table's collections (GameStg/Collection<i>n</i>) holding the item.</summary>
+    static List<string> Collections(Storage game, string item)
+    {
+        var found = new List<string>();
+        for (var i = 0; game.TryOpenStream("Collection" + i, out var s) && s != null; i++)
+        {
+            var d = ReadAll(s);
+            string? name = null;
+            var holds = false;
+            for (var p = 0; p <= d.Length - 8; )
+            {
+                var len = BitConverter.ToInt32(d, p);
+                if (len < 4 || len > d.Length - p - 4)
+                {
+                    break;
+                }
+                var tag = Encoding.ASCII.GetString(d, p + 4, 4);
+                if (tag == "ENDB")
+                {
+                    break;
+                }
+                if (tag is "NAME" or "ITEM")
+                {
+                    var text = Name(new() { ["NAME"] = d[(p + 8)..(p + 4 + len)] });
+                    if (tag == "NAME")
+                    {
+                        name = text;
+                    }
+                    else if (text.Equals(item, StringComparison.OrdinalIgnoreCase))
+                    {
+                        holds = true;
+                    }
+                }
+                p += 4 + len;
+            }
+            if (holds && !string.IsNullOrEmpty(name))
+            {
+                found.Add(name);
+            }
+        }
+        return found;
+    }
+
+    [GeneratedRegex(@"(?im)^[ \t]*Option[ \t]+Explicit\b[^\r\n]*(?:\r?\n|$)")]
+    private static partial Regex OptionExplicitRegex();
+
     /// <summary>The name VPX gives the backglass it adds: "vr_backglass", or with three digits ("vr_backglass001").</summary>
     [GeneratedRegex(@"^vr_backglass(?:\d{3})?$", RegexOptions.IgnoreCase)]
     private static partial Regex AddedName();
 
-    /// <summary>"PinCab_Backglass", "VRCab_Backglass", "VR_Backglass", "Primary_Backglass".</summary>
-    [GeneratedRegex(@"^(?:PinCab|VRCab|VR|Primary)_?Backglass$", RegexOptions.IgnoreCase)]
+    /// <summary>"PinCab_Backglass", "VRCab_Backglass", "VR_Backglass", "Primary_Backglass", "Primary_backglass01".</summary>
+    [GeneratedRegex(@"^(?:PinCab|VRCab|VR|Primary)_?Backglass\d*$", RegexOptions.IgnoreCase)]
     private static partial Regex PanelName();
 }
