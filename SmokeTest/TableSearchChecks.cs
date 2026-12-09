@@ -71,6 +71,16 @@ static class TableSearchChecks
         Check(S("90s space", afm) > 0 && S("80s space", afm) == 0, "search: decade and theme");
         Check(S("1990s", taf) > 0, "search: 1990s is the decade");
         Check(S("mars xyzzy", afm) == 0, "search: every word has to match");
+        var rfm = TableSearch.Index(new SearchFields("Revenge From Mars", "Bally", 1999));
+        Check(
+            S("attack from mars", rfm) > 0
+                && S("attack from mars", rfm) < S("attack from mars", afm),
+            "search: three words with one missing still find it, below a full match"
+        );
+        Check(
+            S("attack xyzzy mars", afm) > 0 && S("xyzzy plugh mars", afm) == 0,
+            "search: only one word may miss"
+        );
         Check(
             S("de hard", dh) > 0 && S("die hrd", dh) > 0,
             "search: a typo in a short word, judged on the whole phrase"

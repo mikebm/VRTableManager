@@ -32,7 +32,8 @@ public sealed class SearchEntry
 /// in any order and in any field (name, maker, year, authors, themes, designers, ROM), and a word matches when
 /// it's the same, the start of a word, inside a word, one or two letters off (typos, in the name and maker), or the initials of the
 /// name ("afm" → Attack from Mars). Case, accents and punctuation don't count, "&" is "and", and "Spider-Man"
-/// is found by "spiderman" too. <see cref="Score"/> is 0 for no match, higher for better matches.
+/// is found by "spiderman" too. A search of three or more words also finds machines matching all but one of
+/// them, after the full matches. <see cref="Score"/> is 0 for no match, higher for better matches.
 /// </summary>
 public sealed class TableSearch
 {
@@ -169,19 +170,37 @@ public sealed class TableSearch
         }
 
         var total = 0.0;
+        var missed = 0;
         foreach (var q in _words)
         {
             var best = WordScore(q, e);
             if (best == 0)
             {
-                // "pin bot" for Pinbot: the words typed run together are part of the name.
-                return _words.Length > 1 && _joined.Length >= 4 && e.TitleJoined.Contains(_joined)
-                    ? 0.8 + Bonus(e)
-                    : PhraseScore(e);
+                missed++;
+                continue;
             }
             total += best;
         }
-        return total / _words.Length + Bonus(e);
+        if (missed == 0)
+        {
+            return total / _words.Length + Bonus(e);
+        }
+
+        // "pin bot" for Pinbot: the words typed run together are part of the name.
+        if (_words.Length > 1 && _joined.Length >= 4 && e.TitleJoined.Contains(_joined))
+        {
+            return 0.8 + Bonus(e);
+        }
+
+        var phrase = PhraseScore(e);
+        if (phrase > 0)
+        {
+            return phrase;
+        }
+
+        // A long search with one word that matches nothing ("attack from mars" for Revenge From Mars, which
+        // the catalog site lists too): found, but below every machine that matches all of it.
+        return _words.Length >= 3 && missed == 1 ? 0.1 * total / _words.Length : 0;
     }
 
     /// <summary>
