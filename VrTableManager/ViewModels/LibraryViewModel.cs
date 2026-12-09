@@ -74,10 +74,22 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
     public partial string PlayStatus { get; set; } = "";
 
     public string[] InstalledFilters { get; } =
-    ["All", "Favourites", UpdatesFilter, "Most played", "Recently played", NotTrackedFilter, UnlinkedFilter];
+    [
+        "All",
+        "Favourites",
+        UpdatesFilter,
+        "Most played",
+        "Recently played",
+        NotTrackedFilter,
+        LinkedFilter,
+        UnlinkedFilter,
+    ];
 
     /// <summary>The filter that shows only tables with a newer version (the updates banner's SHOW THEM).</summary>
     const string UpdatesFilter = "Updates";
+
+    /// <summary>Tables linked to a catalog version, whether or not they're tracked for updates.</summary>
+    const string LinkedFilter = "Linked";
 
     /// <summary>Tables update checks can't compare (no catalog version): AUTO-LINK's SHOW THEM, to fix by hand.</summary>
     const string UnlinkedFilter = "Not linked";
@@ -344,6 +356,8 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
                 .OrderBy(i => LetterRails.SortKey(i.Title), StringComparer.OrdinalIgnoreCase),
             NotTrackedFilter => pool.Where(i => i.IsUpdateTrackingOff)
                 .OrderBy(i => LetterRails.SortKey(i.Title), StringComparer.OrdinalIgnoreCase),
+            LinkedFilter => pool.Where(i => i.Table.Manifest.TableFileId != "")
+                .OrderBy(i => LetterRails.SortKey(i.Title), StringComparer.OrdinalIgnoreCase),
             UnlinkedFilter => pool.Where(IsUnlinked)
                 .OrderBy(i => LetterRails.SortKey(i.Title), StringComparer.OrdinalIgnoreCase),
             "Most played" => pool.Where(i => i.Plays > 0)
@@ -370,7 +384,11 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
             search == null
                 && InstalledFilter switch
                 {
-                    "Favourites" or UpdatesFilter or NotTrackedFilter or UnlinkedFilter => true,
+                    "Favourites"
+                    or UpdatesFilter
+                    or NotTrackedFilter
+                    or LinkedFilter
+                    or UnlinkedFilter => true,
                     "Most played" or "Recently played" => false,
                     _ => InstalledSort == InstalledSorts[0],
                 }
@@ -402,8 +420,8 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
                 UpdatesFilter when App.Catalog._allGames.Count == 0 =>
                     "Updates are checked once the catalog has loaded.",
                 UpdatesFilter => "No tracked table has a newer version.",
-                NotTrackedFilter =>
-                    "Every catalog-linked table has update tracking turned on.",
+                NotTrackedFilter => "Every catalog-linked table has update tracking turned on.",
+                LinkedFilter => "No table is linked to a catalog version yet.",
                 UnlinkedFilter =>
                     "Every table is linked to its catalog version, so all of them are checked for updates.",
                 _ =>
@@ -471,7 +489,8 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
 
         if (!File.Exists(item.Table.TablePath))
         {
-            PlayStatus = $"Couldn't open {item.Title} in Visual Pinball: the table file is missing.";
+            PlayStatus =
+                $"Couldn't open {item.Title} in Visual Pinball: the table file is missing.";
             return;
         }
 
@@ -480,7 +499,8 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
             var exe = VpxSetup.FindExe(Settings);
             if (exe is null)
             {
-                PlayStatus = "Couldn't open the table in Visual Pinball: it's not installed yet (Setup tab).";
+                PlayStatus =
+                    "Couldn't open the table in Visual Pinball: it's not installed yet (Setup tab).";
                 return;
             }
 
@@ -493,7 +513,9 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
             start.ArgumentList.Add(item.Table.TablePath);
             using var process =
                 Process.Start(start)
-                ?? throw new InvalidOperationException("Windows didn't start the Visual Pinball process.");
+                ?? throw new InvalidOperationException(
+                    "Windows didn't start the Visual Pinball process."
+                );
         }
         catch (Exception e)
         {

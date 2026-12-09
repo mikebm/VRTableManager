@@ -348,7 +348,7 @@ public sealed class AppSettings
     public string LibraryCollection { get; set; } = "";
 
     /// <summary>
-    /// My Tables' last choice of All / Favourites / Updates / Most played / Recently played / Not linked, so it's still
+    /// My Tables' last choice of All / Favourites / Updates / Most played / Recently played / Linked / Not linked, so it's still
     /// chosen when the app starts again. One the app no longer offers falls back to All.
     /// </summary>
     public string LibraryFilter { get; set; } = "All";

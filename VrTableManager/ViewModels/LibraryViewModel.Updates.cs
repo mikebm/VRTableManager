@@ -60,10 +60,11 @@ public sealed partial class LibraryViewModel
         };
         TableUpdateText = updates.Count switch
         {
-            0 when tracked == 0 && notTracking > 0 =>
-                (notTracking == 1
+            0 when tracked == 0 && notTracking > 0 => (
+                notTracking == 1
                     ? "Update tracking is off for your 1 linked table."
-                    : $"Update tracking is off for all {notTracking} linked tables.")
+                    : $"Update tracking is off for all {notTracking} linked tables."
+            )
                 + (
                     untracked == 0 ? ""
                     : untracked == 1
@@ -85,7 +86,7 @@ public sealed partial class LibraryViewModel
                 $"{string.Join(", ", updates.Values.Select(u => u.Table.Manifest.GameName).Order())} have newer versions.",
             _ => $"{updates.Count} tables have newer versions.",
         };
-        if (InstalledFilter is UpdatesFilter or NotTrackedFilter or UnlinkedFilter)
+        if (InstalledFilter is UpdatesFilter or NotTrackedFilter or LinkedFilter or UnlinkedFilter)
         {
             FilterInstalled(); // one was updated or linked, or a new version came out
         }
