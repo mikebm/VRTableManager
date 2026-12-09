@@ -3312,11 +3312,6 @@ foreach (var (ok, name) in LeftoverChecks.Run(root))
     Check(ok, name);
 }
 
-foreach (var (ok, name) in VpxTextureCacheChecks.Run(root))
-{
-    Check(ok, name);
-}
-
 foreach (var (ok, name) in VpxIniLayersChecks.Run(root))
 {
     Check(ok, name);

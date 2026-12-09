@@ -1082,11 +1082,6 @@ public static class Launcher
                     );
                 }
             }
-            // Without VPX's texture list (written when a table closes) a table's first launch plays very dark.
-            if (VpxTextureCache.Prepare(tablePath) is { } textures)
-            {
-                PlaySession.Log($"{Path.GetFileName(tablePath)}: {textures}");
-            }
             // PuP packs on the layout for this launch: the VR one (packs installed before VR layouts were chosen, or
             // copied from another install, get theirs now, once), or the pack's desktop one for desktop play.
             if (s.UsePupPlugin)
