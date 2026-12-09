@@ -137,6 +137,26 @@ public static class IniFile
         Save(path, lines, text);
     }
 
+    /// <summary>
+    /// Takes out the keys with no value ("Key = "), which VPX writes for everything left at its default and reads
+    /// the same as a missing key. Sections and comments stay; the file is only rewritten when there's one to remove.
+    /// </summary>
+    public static void RemoveEmpty(string path)
+    {
+        var lines = Load(path, out var text);
+        var removed = lines.RemoveAll(raw =>
+        {
+            var line = raw.Trim();
+            return line.IndexOf('=') > 0
+                && line.IndexOf('=') == line.Length - 1
+                && !line.StartsWith(';');
+        });
+        if (removed > 0)
+        {
+            Save(path, lines, text);
+        }
+    }
+
     /// <summary>How a file was written, so a rewrite keeps it: encoding (and byte-order mark), line ending, final newline.</summary>
     sealed record Text(Encoding Encoding, bool Bom, string NewLine, bool FinalNewLine);
 

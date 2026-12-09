@@ -103,7 +103,7 @@ static class VpxIniLayersChecks
             s.UseVrGraphics = true;
             results.Add(
                 (
-                    off.GetValueOrDefault(("Player", "MSAASamples")) == ""
+                    !off.ContainsKey(("Player", "MSAASamples"))
                         && off.GetValueOrDefault(("PlayerVR", "AskToTurnOn")) == "0"
                         && offRead.Msaa == 0
                         && offKept == 2
@@ -177,9 +177,8 @@ static class VpxIniLayersChecks
                 (
                     File.ReadAllBytes(own).SequenceEqual(ownBeforeOff)
                         && tablePlay.TakeNotes().Count == 0
-                        && IniFile
-                            .Read(VpxSetup.VrIniPath(s))
-                            .GetValueOrDefault(("Player", "AAFactor")) == "",
+                        && IniFile.Read(VpxSetup.VrIniPath(s)).ContainsKey(("Player", "AAFactor"))
+                            == false,
                     "layers: a graphics setting the table's own .ini sets (its render scale) is never saved as the player's or everyone's"
                 )
             );
@@ -272,7 +271,7 @@ static class VpxIniLayersChecks
                 (
                     d.GetValueOrDefault(("PlayerVR", "AskToTurnOn")) == "2"
                         && d.GetValueOrDefault(("Plugin.PinMAME", "Enable")) == "1"
-                        && d.GetValueOrDefault(("Player", "MSAASamples")) == ""
+                        && !d.ContainsKey(("Player", "MSAASamples"))
                         && d.GetValueOrDefault(("Player", "AAFactor")) == "1.5",
                     "layers: desktop play has VR off and the built-in PinMAME on (ROMs from the table's folder), without the VR overrides"
                 )
@@ -303,6 +302,25 @@ static class VpxIniLayersChecks
                 )
             );
 
+            // VPX writes "Key = " for everything at its default; the manager's files leave those out.
+            VpxSetup.EnsureDesktopIni(s);
+            IniFile.SetMany(VpxSetup.DesktopIniPath(s), "Player", [("DisableHash", "")]);
+            var tidy = VpxIniLayers.Build(s, vr: false);
+            var tidyStarted = IniFile.Read(tidy.Path);
+            var tidyOverride = IniFile.Read(VpxSetup.DesktopIniPath(s));
+            IniFile.SetMany(tidy.Path, "Player", [("BallControlAlwaysOn", "")]); // as VPX saves it
+            var tidyKept = tidy.SaveBack();
+            results.Add(
+                (
+                    tidyStarted.Values.All(value => value != "")
+                        && !tidyOverride.ContainsKey(("Player", "DisableHash"))
+                        && tidyKept == 0
+                        && !IniFile.Read(tidy.Path).ContainsKey(("Player", "BallControlAlwaysOn"))
+                        && IniFile.Read(own).GetValueOrDefault(("Player", "MSAASamples")) == "",
+                    "layers: the manager's override and play files leave out empty values, before and after play; the player's file keeps them"
+                )
+            );
+
             // VPX rewrites the play file when the table closes: keep real changes as VR overrides.
             var ownBefore = File.ReadAllBytes(own);
             var play = VpxIniLayers.Build(s, vr: true);
@@ -315,7 +333,7 @@ static class VpxIniLayersChecks
                 (
                     kept == 1
                         && o.GetValueOrDefault(("PlayerVR", "TableX")) == "5.0"
-                        && o.GetValueOrDefault(("Player", "AAFactor")) == ""
+                        && !o.ContainsKey(("Player", "AAFactor"))
                         && !o.ContainsKey(("Version", "VPinballX"))
                         && File.ReadAllBytes(own).SequenceEqual(ownBefore),
                     "layers: a setting changed during play is kept for that mode; reformatted values and VPX bookkeeping aren't; the player's file is untouched"
@@ -389,7 +407,7 @@ static class VpxIniLayersChecks
                 (
                     resetStarted == "Key;7"
                         && resetKept == 1
-                        && resetPlayed == ""
+                        && resetPlayed is null
                         && resetVr == ""
                         && resetDesktop == "SDL.Pad;4"
                         && again == "Key;5"
