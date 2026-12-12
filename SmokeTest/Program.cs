@@ -2822,6 +2822,17 @@ Console.WriteLine(
             ),
         "reads which runtime UEVR's injector last used"
     );
+    Check(
+        SteamVrSession.Needed("OpenVR", false)
+            && SteamVrSession.Needed("OpenXR", true)
+            && !SteamVrSession.Needed("OpenXR", false)
+            && !SteamVrSession.Needed(null, true),
+        "SteamVR is started only for OpenVR, or OpenXR with SteamVR as the active runtime"
+    );
+    Check(
+        UevrPinballProfile.Settings.Any(s => s.Key == "UI_FollowView" && s.Value == "false"),
+        "menus are placed in the room, not pinned to the head"
+    );
     Console.WriteLine(
         $"   pinball settings changed {r1.Changed.Count} of {ours.Count} keys: {string.Join(", ", r1.Changed)}"
     );

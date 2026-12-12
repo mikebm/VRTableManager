@@ -40,6 +40,7 @@
                 </StackPanel>
                 <CheckBox Content="Apply pinball settings to UEVR before each VR launch (recommended)" IsChecked="{Binding ApplyPinballUevrProfile}" />
                 <CheckBox Content="Show the 'before you start' checklist before launching" IsChecked="{Binding ShowZenReminder}" />
+                <CheckBox Content="Close SteamVR when the game exits, if this app started it" IsChecked="{Binding CloseSteamVrOnZenExit}" />
                 <Expander Header="What gets set, and why" Padding="0,8,0,0">
                   <TextBlock Classes="mono" FontSize="11.5" TextWrapping="Wrap" LineHeight="19" Text="{Binding PinballProfileSummary}" />
                 </Expander>

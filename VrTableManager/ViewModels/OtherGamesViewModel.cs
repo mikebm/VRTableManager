@@ -87,11 +87,11 @@ public sealed partial class OtherGamesViewModel(MainViewModel app) : ChildViewMo
     partial void OnApplyFpRecommendedSettingsChanged(bool value)
     {
         SaveSetting(s => s.ApplyFpRecommendedSettings = value);
-        FpSettingsStatus = value
-            ? "Recommended desktop/VR settings will be applied before each table launch."
+        FpSettingsStatus =
+            value ? "Recommended desktop/VR settings will be applied before each table launch."
             : FuturePinballProfile.HasOriginalBackup
                 ? "Recommended launch settings are off. You can still restore the original registry values."
-                : "Recommended Future Pinball settings are off.";
+            : "Recommended Future Pinball settings are off.";
     }
 
     partial void OnFpPupVideosDirChanged(string value)
@@ -110,6 +110,9 @@ public sealed partial class OtherGamesViewModel(MainViewModel app) : ChildViewMo
     partial void OnShowZenReminderChanged(bool value) =>
         SaveSetting(s => s.ShowZenReminder = value);
 
+    partial void OnCloseSteamVrOnZenExitChanged(bool value) =>
+        SaveSetting(s => s.CloseSteamVrOnZenExit = value);
+
     internal override void LoadSettings(AppSettings s)
     {
         FpDir = s.FpDir;
@@ -126,6 +129,7 @@ public sealed partial class OtherGamesViewModel(MainViewModel app) : ChildViewMo
         ApplyFpRecommendedSettings = s.ApplyFpRecommendedSettings;
         ApplyPinballUevrProfile = s.ApplyPinballUevrProfile;
         ShowZenReminder = s.ShowZenReminder;
+        CloseSteamVrOnZenExit = s.CloseSteamVrOnZenExit;
     }
 
     internal void RefreshStatus()
@@ -147,28 +151,27 @@ public sealed partial class OtherGamesViewModel(MainViewModel app) : ChildViewMo
         PfxStatus = Engines.For(TableManifest.PinballFx).DescribeSetup(Settings);
         ShowRestoreFpSetup =
             FuturePinballProfile.HasOriginalBackup
-            || (
-                ShowOpenFuturePinball
-                && FuturePinballBamProfiles.HasBackup(Settings.FpDir)
-            );
-        FpSettingsStatus = ApplyFpRecommendedSettings
-            ? "Recommended desktop/VR settings are applied before each table launch. Your original settings are backed up the first time."
+            || (ShowOpenFuturePinball && FuturePinballBamProfiles.HasBackup(Settings.FpDir));
+        FpSettingsStatus =
+            ApplyFpRecommendedSettings
+                ? "Recommended desktop/VR settings are applied before each table launch. Your original settings are backed up the first time."
             : FuturePinballProfile.HasOriginalBackup
                 ? "Recommended launch settings are off. You can still restore the original registry values."
-                : "Recommended Future Pinball settings are off.";
+            : "Recommended Future Pinball settings are off.";
         ShowInstallFpBamProfiles =
             ShowOpenFuturePinball
             && File.Exists(FpSetup.LoaderPath(Settings))
             && FpSetup.HasBamOpenVr(Settings);
         try
         {
-            FpBamProfilesStatus = !ShowOpenFuturePinball
-                ? "Install Future Pinball and both BAM loaders before applying TerryRed's setup."
+            FpBamProfilesStatus =
+                !ShowOpenFuturePinball
+                    ? "Install Future Pinball and both BAM loaders before applying TerryRed's setup."
                 : FuturePinballBamProfiles.IsApplied(Settings.FpDir)
                     ? "TerryRed's desktop/VR BAM profiles and PinEvent defaults are installed."
-                    : FuturePinballBamProfiles.HasBackup(Settings.FpDir)
-                        ? "TerryRed's setup is not fully applied. VRTM has a backup of the original files."
-                        : "Install TerryRed's BAM profiles and PinEvent defaults from your extracted Essentials package.";
+                : FuturePinballBamProfiles.HasBackup(Settings.FpDir)
+                    ? "TerryRed's setup is not fully applied. VRTM has a backup of the original files."
+                : "Install TerryRed's BAM profiles and PinEvent defaults from your extracted Essentials package.";
         }
         catch (Exception e)
         {
@@ -198,6 +201,9 @@ public sealed partial class OtherGamesViewModel(MainViewModel app) : ChildViewMo
 
     [ObservableProperty]
     public partial bool ShowZenReminder { get; set; }
+
+    [ObservableProperty]
+    public partial bool CloseSteamVrOnZenExit { get; set; }
 
     /// <summary>The pinball UEVR settings, with why each one is set (shown on Setup).</summary>
     public string PinballProfileSummary { get; } =
@@ -396,10 +402,7 @@ public sealed partial class OtherGamesViewModel(MainViewModel app) : ChildViewMo
 
             var bamBackupExists =
                 ShowOpenFuturePinball && FuturePinballBamProfiles.HasBackup(Settings.FpDir);
-            if (
-                bamBackupExists
-                && !FuturePinballBamProfiles.RestoreOriginal(Settings.FpDir)
-            )
+            if (bamBackupExists && !FuturePinballBamProfiles.RestoreOriginal(Settings.FpDir))
             {
                 throw new InvalidOperationException(
                     "The saved BAM profile backup is no longer available."
@@ -500,12 +503,13 @@ public sealed partial class OtherGamesViewModel(MainViewModel app) : ChildViewMo
         {
             systemDir = PinupPlayerSetup.SystemDirForVideos(FpPupVideosDir);
         }
-        catch (Exception e) when (
-            e is ArgumentException
-                or NotSupportedException
-                or PathTooLongException
-                or InvalidOperationException
-        )
+        catch (Exception e)
+            when (e
+                    is ArgumentException
+                        or NotSupportedException
+                        or PathTooLongException
+                        or InvalidOperationException
+            )
         {
             FpPupStatus = "Couldn't prepare the PinUP Player install: " + e.Message;
             return;
@@ -535,7 +539,9 @@ public sealed partial class OtherGamesViewModel(MainViewModel app) : ChildViewMo
                 job.Cts.Token
             );
             FpPupVideosDir = PinupPlayerSetup.PupVideosDir(systemDir);
-            job.Finish("✓ PinUP Player installed and registered. Finish display setup in its configuration window.");
+            job.Finish(
+                "✓ PinUP Player installed and registered. Finish display setup in its configuration window."
+            );
         }
         catch (OperationCanceledException) when (job.Cts.IsCancellationRequested)
         {

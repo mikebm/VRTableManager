@@ -84,6 +84,9 @@ public sealed class AppSettings
     /// <summary>Write the pinball-tuned UEVR settings into Pinball FX / M's UEVR profile before each VR launch.</summary>
     public bool ApplyPinballUevrProfile { get; set; } = true;
 
+    /// <summary>Close SteamVR when Pinball FX / M exits, if this app started it for the launch.</summary>
+    public bool CloseSteamVrOnZenExit { get; set; } = true;
+
     /// <summary>On LAUNCH VR LOBBY, say how lobby videos bring the cabinets to life (while some tables have none).</summary>
     public bool ShowLobbyVideoTip { get; set; } = true;
 

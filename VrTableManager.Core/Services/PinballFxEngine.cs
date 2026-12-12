@@ -394,6 +394,7 @@ public class ZenUevrEngine(ZenGame game) : IPinballEngine
         var processName = PfxSetup.ResolveProcessName(Game);
 
         Process? injector = null;
+        var startedSteamVr = false;
         if (vr)
         {
             var exe = PfxSetup.InjectorPath(s);
@@ -413,15 +414,36 @@ public class ZenUevrEngine(ZenGame game) : IPinballEngine
                 { /* a locked or unreadable profile shouldn't stop the game */
                 }
             }
-            // The injector polls for this process name, injects once the game has a window
-            // and has loaded D3D, and remembers its OpenXR/OpenVR choice from last time.
-            injector = Process.Start(
-                new ProcessStartInfo(exe, $"--attach={processName}")
-                {
-                    WorkingDirectory = s.UevrDir,
-                    UseShellExecute = true,
-                }
-            );
+            // A game on SteamVR needs it up before the game and injector start, or the first launch
+            // never gets going. Remember that we started it: only then do we close it afterwards.
+            if (
+                SteamVrSession.Needed(
+                    UevrPinballProfile.LastRuntime(Game),
+                    SteamVrSession.SteamVrIsActiveOpenXrRuntime()
+                ) && !SteamVrSession.IsRunning()
+            )
+            {
+                await SteamVrSession.StartAsync(TimeSpan.FromSeconds(90), ct);
+                startedSteamVr = true;
+            }
+
+            try
+            {
+                // The injector polls for this process name, injects once the game has a window
+                // and has loaded D3D, and remembers its OpenXR/OpenVR choice from last time.
+                injector = Process.Start(
+                    new ProcessStartInfo(exe, $"--attach={processName}")
+                    {
+                        WorkingDirectory = s.UevrDir,
+                        UseShellExecute = true,
+                    }
+                );
+            }
+            catch
+            {
+                CloseSteamVrIfStarted(s, startedSteamVr);
+                throw;
+            }
         }
 
         Process? running = null;
@@ -461,6 +483,7 @@ public class ZenUevrEngine(ZenGame game) : IPinballEngine
             {
                 var watch = Process.GetProcessById(running.Id); // throws when the game has already gone
                 var closing = injector;
+                var closeSteamVr = startedSteamVr;
                 new Thread(() =>
                 {
                     using (watch)
@@ -470,6 +493,7 @@ public class ZenUevrEngine(ZenGame game) : IPinballEngine
 
                     CloseQuietly(closing);
                     closing.Dispose();
+                    CloseSteamVrIfStarted(s, closeSteamVr);
                 })
                 {
                     IsBackground = !PlaySession.IsPlayCommand(
@@ -487,7 +511,25 @@ public class ZenUevrEngine(ZenGame game) : IPinballEngine
             running?.Dispose();
             CloseQuietly(injector);
             injector?.Dispose();
+            CloseSteamVrIfStarted(s, startedSteamVr);
             throw;
+        }
+    }
+
+    /// <summary>Closes SteamVR when this launch started it and the setting allows.</summary>
+    static void CloseSteamVrIfStarted(AppSettings s, bool startedByUs)
+    {
+        if (!startedByUs || !s.CloseSteamVrOnZenExit)
+        {
+            return;
+        }
+
+        try
+        {
+            SteamVrSession.Close();
+        }
+        catch
+        { /* leave it open rather than fail the launch */
         }
     }
 
