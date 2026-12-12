@@ -40,7 +40,7 @@ You can follow every install under **Setup → Downloads**. If you close the app
 ## Adding a table you already have
 
 - **One table file:** **＋ ADD A TABLE FILE…** on My Tables takes a zip, `.vpx` or `.fpt`. The app guesses which catalog table it is from the file name and asks you to confirm, so it still gets its ROM, add-ons and updates. A table that isn't in the catalog installs under its own name.
-- **A whole existing VPX setup:** **Setup → Visual Pinball X → COPY TABLES FROM ANOTHER VPX INSTALL…** copies its tables, with their ROMs, NVRAM, AltSound, colour DMDs and PuP packs, into the per-table layout above. The other install isn't touched.
+- **A whole existing VPX setup:** **Setup → Visual Pinball X → COPY TABLES FROM ANOTHER VPX INSTALL…** copies its tables, with their ROMs, NVRAM, AltSound, colour DMDs, PuP packs (also from a PinUP Player inside a VPX folder, or the one registered with Windows) and the music their scripts play from a shared Music folder, into the per-table layout above. Anything expected but not found is listed when the copy ends. The other install isn't touched.
 - **Tables somewhere else:** **ADD TABLE FOLDER…** on the same page adds another folder, such as one on a second drive. My Tables and the VR lobby show the tables in all your folders. New installs go into the one marked **INSTALLS HERE**.
 
 If the app matched a table to the wrong catalog entry, or didn't match it, use **Fix table match…** in its **⋯** menu. That only changes which catalog table it's linked to, so it gets the right ROM, add-ons, picture and updates. The table's files stay as they are.

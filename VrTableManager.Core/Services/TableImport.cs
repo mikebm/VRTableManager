@@ -6,7 +6,11 @@ namespace VrTableManager.Services;
 /// <param name="Copied">Tables copied into this app's tables folder.</param>
 /// <param name="Skipped">Tables left out because a folder of that name is already there.</param>
 /// <param name="Failed">Tables that couldn't be copied, with why.</param>
-public sealed record ImportResult(List<string> Copied, List<string> Skipped, List<string> Failed);
+public sealed record ImportResult(List<string> Copied, List<string> Skipped, List<string> Failed)
+{
+    /// <summary>Things expected from the install but not found (a PuP pack, music), per table.</summary>
+    public List<string> Notes { get; } = [];
+}
 
 /// <summary>
 /// Copies the tables of another VPX install (a cabinet setup, an older copy of VPX, another PC's
@@ -91,7 +95,26 @@ public static class TableImport
             Path.Combine(Path.GetDirectoryName(root) ?? root, "PinUPSystem", "PUPVideos"),
             Path.Combine(tablesDir, PupPacks.FolderName),
         }
+            .Concat(RegisteredPupVideos())
+            .Concat(PupVideosWithin(root))
             .Where(Directory.Exists)
+            .Select(Path.GetFullPath)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        // root\Music only when root looks like a VPX install (a Tables folder or a VPinMAME beside it); picking
+        // C:\Users\me\Tables must not make the Windows Music library a "shared" folder.
+        var rootIsInstall =
+            pinmameDirs.Count > 0
+            || Path.GetFileName(tablesDir.TrimEnd(Path.DirectorySeparatorChar))
+                .Equals("tables", StringComparison.OrdinalIgnoreCase);
+        var musicDirs = new[]
+        {
+            Path.Combine(tablesDir, "Music"),
+            rootIsInstall ? Path.Combine(root, "Music") : "",
+        }
+            .Where(d => d.Length > 0 && Directory.Exists(d))
+            .Select(Path.GetFullPath)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
 
         var result = new ImportResult([], [], []);
@@ -118,7 +141,16 @@ public static class TableImport
             {
                 CopyTree(src, dest);
                 var vpx = Directory.EnumerateFiles(dest, "*.vpx").First();
-                FinishTable(dest, vpx, name, pinmameDirs, pupDirs, settings);
+                FinishTable(
+                    dest,
+                    vpx,
+                    name,
+                    pinmameDirs,
+                    pupDirs,
+                    musicDirs,
+                    settings,
+                    result.Notes
+                );
                 result.Copied.Add(name);
             }
             catch (Exception e)
@@ -162,7 +194,9 @@ public static class TableImport
                     name,
                     pinmameDirs,
                     pupDirs,
-                    settings
+                    musicDirs,
+                    settings,
+                    result.Notes
                 );
                 result.Copied.Add(name);
             }
@@ -182,7 +216,9 @@ public static class TableImport
         string name,
         List<string> pinmameDirs,
         List<string> pupDirs,
-        AppSettings settings
+        List<string> musicDirs,
+        AppSettings settings,
+        List<string> notes
     )
     {
         var manifestPath = Path.Combine(folder, "vrtm.json");
@@ -243,6 +279,29 @@ public static class TableImport
                     Path.Combine(folder, PupPacks.FolderName, pupName)
                 );
             }
+            if (!Directory.Exists(Path.Combine(folder, PupPacks.FolderName, pupName)))
+            {
+                notes.Add($"{name}: its PuP pack \"{pupName}\" wasn't found in the install.");
+            }
+        }
+
+        if (musicDirs.Count > 0)
+        {
+            try
+            {
+                var (n, usesAudio) = SharedMusic.Copy(RomAudio.Script(vpx), musicDirs, folder);
+                if (n == 0 && usesAudio && !Directory.Exists(Path.Combine(folder, "music")))
+                {
+                    notes.Add(
+                        $"{name}: plays music files, but none matched in the install's Music folder."
+                    );
+                }
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                notes.Add($"{name}: couldn't copy its music: {e.Message}");
+            }
+            catch (Exception) { } // a table file this can't read: it still imports
         }
 
         AltPacks.FixLayout(folder);
@@ -275,6 +334,71 @@ public static class TableImport
         }
 
         File.WriteAllText(manifestPath, JsonSerializer.Serialize(manifest, Json));
+    }
+
+    /// <summary>
+    /// The PUPVideos folder of the PinUP Player registered with Windows (the one a table's script starts), wherever
+    /// that is: PinUpPlayer.PinDisplay → CLSID → LocalServer32 in the 32-bit view. Empty when it isn't registered.
+    /// </summary>
+    static IEnumerable<string> RegisteredPupVideos()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return [];
+        }
+        try
+        {
+            using var classes = Microsoft.Win32.RegistryKey.OpenBaseKey(
+                Microsoft.Win32.RegistryHive.ClassesRoot,
+                Microsoft.Win32.RegistryView.Registry32
+            );
+            var clsid = classes.OpenSubKey(@"PinUpPlayer.PinDisplay\CLSID")?.GetValue("") as string;
+            var server =
+                clsid == null
+                    ? null
+                    : classes.OpenSubKey($@"CLSID\{clsid}\LocalServer32")?.GetValue("") as string;
+            // The value may be quoted and carry arguments.
+            var exe = server?.Trim().Trim('"');
+            if (
+                exe != null
+                && exe.IndexOf(".exe", StringComparison.OrdinalIgnoreCase) is var i and > 0
+            )
+            {
+                exe = exe[..(i + 4)].Trim('"');
+            }
+            var dir = exe == null ? null : Path.GetDirectoryName(exe);
+            return dir == null ? [] : [Path.Combine(dir, "PUPVideos")];
+        }
+        catch (Exception e)
+            when (e
+                    is System.Security.SecurityException
+                        or UnauthorizedAccessException
+                        or IOException
+                        or ArgumentException
+            )
+        {
+            return [];
+        }
+    }
+
+    /// <summary>Folders named PUPVideos up to two levels inside the install (a player packaged in a VPX folder).</summary>
+    static IEnumerable<string> PupVideosWithin(string root)
+    {
+        var options = new EnumerationOptions { IgnoreInaccessible = true };
+        try
+        {
+            return Directory
+                .EnumerateDirectories(root, "*", options)
+                .SelectMany(d =>
+                    new[] { d }.Concat(Directory.EnumerateDirectories(d, "*", options))
+                )
+                .Select(d => Path.Combine(d, "PUPVideos"))
+                .ToList();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
     }
 
     static void CopyIfMissing(string src, string dest)

@@ -160,8 +160,7 @@ public sealed partial class VpxViewModel(MainViewModel app) : ChildViewModel(app
         }
         HasVpxBuilds = VpxBuilds.Count > 0;
         MarkInstalledVpxBuild();
-        ChosenVpxBuild =
-            VpxBuilds.FirstOrDefault(b => b.Installed) ?? VpxBuilds.FirstOrDefault();
+        ChosenVpxBuild = VpxBuilds.FirstOrDefault(b => b.Installed) ?? VpxBuilds.FirstOrDefault();
     }
 
     /// <summary>Marks which build in the list is the installed one (after the list loads, and after an install).</summary>
@@ -228,10 +227,7 @@ public sealed partial class VpxViewModel(MainViewModel app) : ChildViewModel(app
                 Settings.Save();
             }
             LatestVpx = "Checking GitHub for the newest VPX build…";
-            var releases = await VpxSetup.FindReleasesAsync(
-                ct,
-                Settings.VpxUseNightlyBuilds
-            );
+            var releases = await VpxSetup.FindReleasesAsync(ct, Settings.VpxUseNightlyBuilds);
             var installed = VpxSetup.InstalledVersion(Settings);
             var (text, hasUpdate) = VpxSetup.DescribeUpdate(releases, installed);
             // Only install what's offered; never an older build over a newer install.
@@ -289,7 +285,8 @@ public sealed partial class VpxViewModel(MainViewModel app) : ChildViewModel(app
                 }
                 catch (Exception e)
                 {
-                    LatestVpx = $"Installed {rel.Tag}. Couldn't refresh the build list: {e.Message}";
+                    LatestVpx =
+                        $"Installed {rel.Tag}. Couldn't refresh the build list: {e.Message}";
                     return;
                 }
             }
@@ -461,7 +458,8 @@ public sealed partial class VpxViewModel(MainViewModel app) : ChildViewModel(app
             var text =
                 $"✓ Copied {r.Copied.Count} table{(r.Copied.Count == 1 ? "" : "s")}."
                 + (r.Skipped.Count > 0 ? $" {r.Skipped.Count} already here, left as they are." : "")
-                + (r.Failed.Count > 0 ? $" Couldn't copy: {string.Join("; ", r.Failed)}" : "");
+                + (r.Failed.Count > 0 ? $" Couldn't copy: {string.Join("; ", r.Failed)}" : "")
+                + (r.Notes.Count > 0 ? $" Check: {string.Join(" ", r.Notes)}" : "");
             job.Finish(text, error: r.Copied.Count == 0 && r.Failed.Count > 0);
             ImportStatus = text;
         }

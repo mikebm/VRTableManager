@@ -591,6 +591,36 @@ await Live(
     );
 }
 
+// 6b2. Shared Music folder of another install: what a table plays is picked out by the script's string literals
+{
+    var shared = Path.Combine(root, "shared-music");
+    Directory.CreateDirectory(Path.Combine(shared, "Other"));
+    foreach (var f in new[] { "tna1.mp3", "tna10.mp3", "unrelated.mp3", "Other\\song.ogg" })
+    {
+        File.WriteAllText(Path.Combine(shared, f), "x");
+    }
+    var tableDir = Path.Combine(root, "music-table");
+    Directory.CreateDirectory(tableDir);
+    var (n, uses) = SharedMusic.Copy(
+        "dim MusicSubDirectory : MusicSubDirectory = \"TNA\\\"\r\nm_main = MusicSubDirectory & \"TNA\" & songnro & \".mp3\"\r\n'x = \"unrelated.mp3\"\r\n",
+        [shared],
+        tableDir
+    );
+    Check(
+        n == 2
+            && uses
+            && File.Exists(Path.Combine(tableDir, "music", "tna1.mp3"))
+            && File.Exists(Path.Combine(tableDir, "music", "tna10.mp3"))
+            && !File.Exists(Path.Combine(tableDir, "music", "unrelated.mp3")),
+        "import music: run-time built names are matched by their literal prefix, other tracks left"
+    );
+    var (n2, _) = SharedMusic.Copy("PlayMusic \"Other\\song.ogg\"", [shared], tableDir);
+    Check(
+        n2 == 1 && File.Exists(Path.Combine(tableDir, "music", "Other", "song.ogg")),
+        "import music: a subfolder the script names is copied"
+    );
+}
+
 // 6c. A release's lobby (no shared library source next to it) is never rebuilt
 {
     var relLobby = Path.Combine(root, "release", "VrLobby");

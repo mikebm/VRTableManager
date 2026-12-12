@@ -48,7 +48,7 @@ Add-ons are matched to the table's ROM and installed where VPX's plugins look. T
 - **FIT VR TO ME** lines every table up the same way, at the right height and real size, so you're not moving each one around in the headset.
 - Configure VPX keys and buttons on **VPX → VPX controls**; Future Pinball's device-specific buttons and analog controls are on **Future Pinball → Controls**. Xbox and DualSense profile defaults come from the supplied setup guides; Virtual Desktop gamepad support is configured separately.
 - Your own `VPinballX.ini` stays as it is, with separate VR and desktop settings on top. See [VPX settings for VR and desktop play](docs/vpx-settings.md).
-- Copies the tables of another VPX install (with their ROMs, NVRAM, AltSound, AltColor and PuP packs) into the per-table layout, leaving the other install alone.
+- Copies the tables of another VPX install (with their ROMs, NVRAM, AltSound, AltColor, PuP packs and shared music) into the per-table layout, leaving the other install alone.
 - Tells you what went wrong when a table crashes or exits early, from VPX's own log.
 - Shows what's using your disk, sets render scale per table, clears caches, and backs up your settings and play history.
 
