@@ -84,6 +84,9 @@ public sealed class AppSettings
     /// <summary>Write the pinball-tuned UEVR settings into Pinball FX / M's UEVR profile before each VR launch.</summary>
     public bool ApplyPinballUevrProfile { get; set; } = true;
 
+    /// <summary>Runtime UEVR injects with for Pinball FX / M: "OpenXR", "OpenVR", or "Ask" (leave it to UEVR's own window).</summary>
+    public string ZenRuntime { get; set; } = "OpenXR";
+
     /// <summary>Close SteamVR when Pinball FX / M exits, if this app started it for the launch.</summary>
     public bool CloseSteamVrOnZenExit { get; set; } = true;
 
@@ -362,11 +365,11 @@ public sealed class AppSettings
     /// <summary>Tables (by path) whose PuP DMD fix (<see cref="VrDmdFix"/>) the user said not to ask about again.</summary>
     public List<string> DmdFixDeclined { get; set; } = [];
 
-    /// <summary>After a VPX table closes, show its log's errors when it crashed or ended within seconds.</summary>
-    public bool ExplainFailedLaunches { get; set; } = true;
-
     /// <summary>Tables (by path) the user said to stop warning about a missing ROM for (e.g. they use a different ROM set).</summary>
     public List<string> MissingRomIgnored { get; set; } = [];
+
+    /// <summary>After a VPX table closes, show its log's errors when it crashed or ended within seconds.</summary>
+    public bool ExplainFailedLaunches { get; set; } = true;
 
     /// <summary>Restore this window after a table exits so you can pick the next one.</summary>
     public bool ReturnAfterPlay { get; set; } = true;

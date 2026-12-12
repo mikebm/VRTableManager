@@ -158,6 +158,90 @@ public static class UevrPinballProfile
         );
     }
 
+    /// <summary>
+    /// Makes UEVR inject with the given runtime ("OpenXR" or "OpenVR") without its window being used.
+    /// The injector decides from two radio buttons it saves in its own user.config, and writes the
+    /// result into the game's config.txt at injection, so both are set here. Returns false when the
+    /// injector hasn't run on this PC yet (no user.config to edit), so its window must be used once.
+    /// </summary>
+    public static bool SetRuntime(ZenGame g, string runtime)
+    {
+        if (runtime is not ("OpenXR" or "OpenVR"))
+        {
+            return false;
+        }
+
+        SetConfigRuntime(ConfigPath(g), runtime);
+        var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        var root = Path.Combine(local, "praydog");
+        var done = false;
+        if (Directory.Exists(root))
+        {
+            foreach (
+                var f in Directory.EnumerateFiles(root, "user.config", SearchOption.AllDirectories)
+            )
+            {
+                if (f.Contains("UEVRInjector", StringComparison.OrdinalIgnoreCase))
+                {
+                    SetInjectorRuntime(f, runtime);
+                    done = true;
+                }
+            }
+        }
+
+        return done;
+    }
+
+    public static void SetConfigRuntime(string configPath, string runtime)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(configPath)!);
+        var lines = File.Exists(configPath) ? File.ReadAllLines(configPath).ToList() : [];
+        var line =
+            "Frontend_RequestedRuntime="
+            + (runtime == "OpenXR" ? "openxr_loader.dll" : "openvr_api.dll");
+        var i = lines.FindIndex(l => KeyOf(l) == "Frontend_RequestedRuntime");
+        if (i < 0)
+        {
+            lines.Add(line);
+        }
+        else
+        {
+            lines[i] = line;
+        }
+
+        lines = lines.Where(l => l.Trim() != "").OrderBy(KeyOf, StringComparer.Ordinal).ToList();
+        File.WriteAllLines(configPath, lines);
+    }
+
+    /// <summary>Sets the injector's saved OpenXR/OpenVR radio buttons in its user.config.</summary>
+    public static void SetInjectorRuntime(string userConfigPath, string runtime)
+    {
+        var doc = System.Xml.Linq.XDocument.Load(userConfigPath);
+        var settings = doc.Descendants("setting").ToList();
+        void Set(string name, bool on)
+        {
+            var el = settings.FirstOrDefault(e => (string?)e.Attribute("name") == name);
+            if (el == null)
+            {
+                return;
+            }
+
+            var value = el.Element("value");
+            if (value == null)
+            {
+                el.Add(new System.Xml.Linq.XElement("value", on ? "True" : "False"));
+            }
+            else
+            {
+                value.Value = on ? "True" : "False";
+            }
+        }
+
+        Set("OpenXRRadio", runtime == "OpenXR");
+        Set("OpenVRRadio", runtime == "OpenVR");
+        doc.Save(userConfigPath);
+    }
+
     static string KeyOf(string line) =>
         line.IndexOf('=') is var i and > 0 ? line[..i].Trim() : line.Trim();
 

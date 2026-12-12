@@ -414,8 +414,17 @@ public class ZenUevrEngine(ZenGame game) : IPinballEngine
                 { /* a locked or unreadable profile shouldn't stop the game */
                 }
             }
-            // A game on SteamVR needs it up before the game and injector start, or the first launch
-            // never gets going. Remember that we started it: only then do we close it afterwards.
+            // Set the runtime from Setup, so UEVR's own window isn't needed every launch.
+            try
+            {
+                UevrPinballProfile.SetRuntime(Game, s.ZenRuntime);
+            }
+            catch
+            { /* a locked file shouldn't stop the game; UEVR uses what it last had */
+            }
+
+            // A game on SteamVR needs it up before the game starts, or the first launch never
+            // gets going. Remember that we started it: only then do we close it afterwards.
             if (
                 SteamVrSession.Needed(
                     UevrPinballProfile.LastRuntime(Game),
@@ -425,24 +434,6 @@ public class ZenUevrEngine(ZenGame game) : IPinballEngine
             {
                 await SteamVrSession.StartAsync(TimeSpan.FromSeconds(90), ct);
                 startedSteamVr = true;
-            }
-
-            try
-            {
-                // The injector polls for this process name, injects once the game has a window
-                // and has loaded D3D, and remembers its OpenXR/OpenVR choice from last time.
-                injector = Process.Start(
-                    new ProcessStartInfo(exe, $"--attach={processName}")
-                    {
-                        WorkingDirectory = s.UevrDir,
-                        UseShellExecute = true,
-                    }
-                );
-            }
-            catch
-            {
-                CloseSteamVrIfStarted(s, startedSteamVr);
-                throw;
             }
         }
 
@@ -472,6 +463,25 @@ public class ZenUevrEngine(ZenGame game) : IPinballEngine
             if (running == null)
             {
                 throw new TimeoutException($"{Game.Title} didn't start within 3 minutes.");
+            }
+
+            // Inject only once the game has loaded. Injecting as it starts crashed Pinball FX, or left
+            // it running flat behind a black screen that couldn't be closed.
+            if (vr)
+            {
+                Note(await GameReadiness.WaitAsync(running, Game.Title, ct));
+                // Attaches to the running game at once, with the runtime it has saved.
+                injector = Process.Start(
+                    new ProcessStartInfo(PfxSetup.InjectorPath(s), $"--attach={processName}")
+                    {
+                        WorkingDirectory = s.UevrDir,
+                        UseShellExecute = true,
+                        // Out of the way unless the user chose to pick the runtime in its window.
+                        WindowStyle = s.ZenRuntime is "OpenXR" or "OpenVR"
+                            ? ProcessWindowStyle.Minimized
+                            : ProcessWindowStyle.Normal,
+                    }
+                );
             }
 
             // UEVR's injector stays open after injecting; close it when the game exits. (Own Process handle: the
@@ -530,6 +540,21 @@ public class ZenUevrEngine(ZenGame game) : IPinballEngine
         }
         catch
         { /* leave it open rather than fail the launch */
+        }
+    }
+
+    /// <summary>Records how long the game took to be ready, so the timing can be checked and tuned.</summary>
+    void Note(string what)
+    {
+        try
+        {
+            File.AppendAllText(
+                Path.Combine(AppSettings.DataDir, "zen-launch.log"),
+                $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {Game.Title}: {what}{Environment.NewLine}"
+            );
+        }
+        catch
+        { /* a log is never worth failing a launch for */
         }
     }
 

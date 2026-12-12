@@ -110,6 +110,19 @@ public sealed partial class OtherGamesViewModel(MainViewModel app) : ChildViewMo
     partial void OnShowZenReminderChanged(bool value) =>
         SaveSetting(s => s.ShowZenReminder = value);
 
+    public static string[] ZenRuntimeChoices { get; } =
+    ["OpenXR (recommended)", "OpenVR (SteamVR)", "Choose in UEVR's window each time"];
+
+    static readonly string[] ZenRuntimeValues = ["OpenXR", "OpenVR", "Ask"];
+
+    partial void OnZenRuntimeIndexChanged(int value)
+    {
+        if (value >= 0 && value < ZenRuntimeValues.Length)
+        {
+            SaveSetting(s => s.ZenRuntime = ZenRuntimeValues[value]);
+        }
+    }
+
     partial void OnCloseSteamVrOnZenExitChanged(bool value) =>
         SaveSetting(s => s.CloseSteamVrOnZenExit = value);
 
@@ -130,6 +143,7 @@ public sealed partial class OtherGamesViewModel(MainViewModel app) : ChildViewMo
         ApplyPinballUevrProfile = s.ApplyPinballUevrProfile;
         ShowZenReminder = s.ShowZenReminder;
         CloseSteamVrOnZenExit = s.CloseSteamVrOnZenExit;
+        ZenRuntimeIndex = Math.Max(0, Array.IndexOf(ZenRuntimeValues, s.ZenRuntime));
     }
 
     internal void RefreshStatus()
@@ -204,6 +218,9 @@ public sealed partial class OtherGamesViewModel(MainViewModel app) : ChildViewMo
 
     [ObservableProperty]
     public partial bool CloseSteamVrOnZenExit { get; set; }
+
+    [ObservableProperty]
+    public partial int ZenRuntimeIndex { get; set; }
 
     /// <summary>The pinball UEVR settings, with why each one is set (shown on Setup).</summary>
     public string PinballProfileSummary { get; } =
