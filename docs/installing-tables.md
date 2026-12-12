@@ -120,6 +120,7 @@ Remastered or re-orchestrated soundtracks that replace the ROM's own sound. ROM 
 A `.directb2s` backglass, shown beside the table on the desktop, or in VR when VPX adds a backglass to the room.
 
 - **What it does:** the file is copied beside the table as `<table name>.directb2s`, whatever the download calls it, because that's the name VPX's B2S plugin looks for. If an archive has several, the one already named like the table wins, otherwise the biggest, and the job tells you which it took. If a table update changes the table's file name, the backglass is renamed to match.
+- **No backglass in VR:** VR Table Manager leaves VPX's added backglass off for tables tagged VR or Hybrid, since most have a backbox of their own. If one has none, the headset shows no backglass, and on many older tables no scores either. Set **My Tables → the table's menu → Table settings → VR backglass** to **On**. **Off** removes a panel that's in your way.
 
 ### Rules
 

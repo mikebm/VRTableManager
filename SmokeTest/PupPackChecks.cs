@@ -1187,6 +1187,20 @@ public static class PupPackChecks
             $"VR backglass: off for VR and hybrid tables, on for desktop ones; unknown tables and the setting off leave VPX's own ({picks})"
         );
 
+        var chosen = T("VR");
+        chosen.VrBackglass = true;
+        var declined = T("incl. PuP");
+        declined.VrBackglass = false;
+        var choices = (
+            VpxSetup.VrBackglassFor(auto, chosen),
+            VpxSetup.VrBackglassFor(auto, declined),
+            VpxSetup.VrBackglassFor(new AppSettings { VrAutoBackglass = false }, chosen)
+        );
+        yield return (
+            choices == ("1", "0", "1"),
+            $"VR backglass: a table's own choice beats its tags and the automatic setting ({choices})"
+        );
+
         IniFile.Set(VpxSetup.VrIniPath(auto), "PlayerVR", "AddBackglass", "1"); // as if saved globally in VPX
         VpxSetup.EnsureVrIni(auto);
         var play = VpxIniLayers.Build(auto, vr: true, extra: [("PlayerVR", "AddBackglass", "0")]);

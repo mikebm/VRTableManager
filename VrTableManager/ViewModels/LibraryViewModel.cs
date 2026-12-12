@@ -477,6 +477,31 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
     }
 
     [RelayCommand]
+    void SetVrBackglass(VrBackglassChoice choice)
+    {
+        var item = choice.Item;
+        if (item.IsBusy)
+        {
+            return;
+        }
+
+        var before = item.Table.Manifest.VrBackglass;
+        item.Table.Manifest.VrBackglass = choice.Add;
+        try
+        {
+            TableInstaller.SaveManifest(item.Table);
+        }
+        catch (Exception e)
+        {
+            item.Table.Manifest.VrBackglass = before;
+            PlayStatus = "Couldn't save the VR backglass choice: " + e.Message;
+            return;
+        }
+
+        item.VrBackglassChanged();
+    }
+
+    [RelayCommand]
     void OpenTableFolder(InstalledItem item) => Ui.OpenExternal(item.Table.Folder);
 
     [RelayCommand]

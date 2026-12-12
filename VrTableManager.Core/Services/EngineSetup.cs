@@ -648,10 +648,13 @@ public static class VpxSetup
     /// VPX's own setting. The PuP and B2S plugins draw into a backglass display VPX only puts in the VR scene when the
     /// table has its own VR backglass, so a desktop table's PuP pack or .directb2s needs VPX's default one added. A
     /// VR table has its own backbox and DMD, and VPX's panel gets in their way. A table without catalog features
-    /// (added from a loose file) isn't known either way, so VPX decides. VPX's table setting still beats this.
+    /// (added from a loose file) isn't known either way, so VPX decides. The catalog's VR tag doesn't promise a
+    /// backbox (Aliens has none), so your own choice for the table comes first, whatever the automatic setting
+    /// says. VPX's table setting still beats this.
     /// </summary>
     public static string? VrBackglassFor(AppSettings s, Models.TableManifest? table) =>
-        !s.VrAutoBackglass || table is null || table.Features.Count == 0 ? null
+        table?.VrBackglass is { } chosen ? (chosen ? "1" : "0")
+        : !s.VrAutoBackglass || table is null || table.Features.Count == 0 ? null
         : table.Features.Any(f =>
             f.Equals("VR", StringComparison.OrdinalIgnoreCase)
             || f.Equals("Hybrid", StringComparison.OrdinalIgnoreCase)
@@ -929,7 +932,10 @@ public static class Launcher
         // One read of the table for both: whether to move VPX's backglass, and whether the table shows VPX's
         // Backglass window itself.
         var (cabinetBackglass, ownDisplay) = vr
-            ? VrBackglass.ForLaunch(tablePath, place: s.UsePupPlugin && s.VrAutoBackglass)
+            ? VrBackglass.ForLaunch(
+                tablePath,
+                place: s.UsePupPlugin && s.VrAutoBackglass && table?.VrBackglass != false
+            )
             : (null, false);
         if (cabinetBackglass != null)
         {
@@ -946,7 +952,11 @@ public static class Launcher
             extra.Add(("Plugin." + VpxSetup.PupPlugin, "BGPadTop", padY));
             extra.Add(("Plugin." + VpxSetup.PupPlugin, "BGPadBottom", padY));
         }
-        else if (ownDisplay && (s.VrAutoBackglass || VrDmdFix.HasBackup(tablePath)))
+        else if (
+            ownDisplay
+            && table?.VrBackglass != true
+            && (s.VrAutoBackglass || VrDmdFix.HasBackup(tablePath))
+        )
         {
             // The table shows VPX's Backglass window itself (a cabinet screen fixed with VrDmdFix): VPX would add its
             // own backglass as well, low over the playfield, and it stays in the way. A table this app fixed gets

@@ -410,6 +410,21 @@
                       </Style>
                     </MenuItem.Styles>
                   </MenuItem>
+                  <MenuItem Header="{Binding VrBackglassMenuHeader}" ItemsSource="{Binding VrBackglassChoices}"
+                            ToolTip.Tip="No backglass or scores in the headset? Turn this on. It's the extra backglass panel VPX can add in VR, where this table's .directb2s or PuP pack shows. A setting in the table's own .ini wins, and nothing changes if Setup isn't applying VPX settings.">
+                    <MenuItem.ItemTemplate>
+                      <DataTemplate x:DataType="vm:VrBackglassChoice">
+                        <TextBlock Text="{Binding Label}" />
+                      </DataTemplate>
+                    </MenuItem.ItemTemplate>
+                    <MenuItem.Styles>
+                      <Style Selector="MenuItem > MenuItem" x:DataType="vm:VrBackglassChoice">
+                        <Setter Property="ToolTip.Tip" Value="{Binding Tip}" />
+                        <Setter Property="Command" Value="{Binding Item.Owner.Library.SetVrBackglassCommand}" />
+                        <Setter Property="CommandParameter" Value="{Binding}" />
+                      </Style>
+                    </MenuItem.Styles>
+                  </MenuItem>
                   <MenuItem Header="{Binding VrHeightMenuHeader}" IsVisible="{Binding HasVrHeight}"
                             ToolTip.Tip="You raised or lowered this table in the headset, and it keeps that height. Clear it to sit at the same height as every table."
                             Command="{Binding Owner.Play.ClearTableVrHeightCommand}" CommandParameter="{Binding}" />

@@ -210,6 +210,27 @@ public sealed partial class InstalledItem : ObservableObject
     {
         Table = table;
         Owner = owner;
+        VrBackglassChoices =
+        [
+            new(
+                this,
+                "Automatic (off for VR tables)",
+                null,
+                "Adds it for desktop and cabinet tables, and leaves it off for tables tagged VR or Hybrid, which usually have a backbox of their own. Setup can turn this off, and then VPX's own Add Backglass setting decides."
+            ),
+            new(
+                this,
+                "On",
+                true,
+                "Always adds it. For a table with no backbox in the headset, so you see no backglass, and on many older tables no scores. VPX places it low over the playfield."
+            ),
+            new(
+                this,
+                "Off",
+                false,
+                "Never adds it. For a table with its own backbox or DMD that the extra panel gets in front of."
+            ),
+        ];
         ScaleChoices =
         [
             new(this, "Same as all tables", null),
@@ -288,6 +309,17 @@ public sealed partial class InstalledItem : ObservableObject
         TableScale is { } s
             ? $"Render scale: {s * 100:0}% (this table)"
             : "Render scale: same as all tables";
+
+    public IReadOnlyList<VrBackglassChoice> VrBackglassChoices { get; }
+    public string VrBackglassMenuHeader =>
+        Table.Manifest.VrBackglass switch
+        {
+            true => "VR backglass: on",
+            false => "VR backglass: off",
+            null => "VR backglass: automatic",
+        };
+
+    public void VrBackglassChanged() => OnPropertyChanged(nameof(VrBackglassMenuHeader));
 
     /// <summary>The height this table keeps for itself in VR (cm, its .ini's TableZ), or null (VrFit.KeepTableHeight).</summary>
     [

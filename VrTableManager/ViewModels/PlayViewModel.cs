@@ -509,3 +509,6 @@ public sealed partial class PlayViewModel(MainViewModel app) : ChildViewModel(ap
 
 /// <summary>One entry in a card's "Render scale" menu.</summary>
 public sealed record TableScaleChoice(InstalledItem Item, string Label, double? Scale);
+
+/// <summary>One entry in a card's "VR backglass" menu.</summary>
+public sealed record VrBackglassChoice(InstalledItem Item, string Label, bool? Add, string Tip);

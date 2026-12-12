@@ -92,6 +92,12 @@ public sealed class TableManifest
     public InstalledAddon? Backglass { get; set; }
 
     /// <summary>
+    /// Your choice of VPX's added backglass in VR for this table: true adds it, false leaves it off, null follows
+    /// the table's VR tag (see VpxSetup.VrBackglassFor).
+    /// </summary>
+    public bool? VrBackglass { get; set; }
+
+    /// <summary>
     /// The table a VPU Remix replaced: its file is kept in this folder, so it can be put back and the remix's updates
     /// are patched from it. Null when this table isn't a remix put in another's place.
     /// </summary>
