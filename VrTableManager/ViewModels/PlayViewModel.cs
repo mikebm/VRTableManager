@@ -368,11 +368,17 @@ public sealed partial class PlayViewModel(MainViewModel app) : ChildViewModel(ap
             return false;
         }
 
-        if (item.NeedsRom)
+        if (
+            item.NeedsRom
+            && !Settings.MissingRomIgnored.Contains(
+                item.Table.TablePath,
+                StringComparer.OrdinalIgnoreCase
+            )
+        )
         {
             List<string> buttons = item.CanGetRom
-                ? ["GET ROM", "PLAY ANYWAY", "CANCEL"]
-                : ["ADD ROM", "PLAY ANYWAY", "CANCEL"];
+                ? ["GET ROM", "PLAY ANYWAY", "DON'T ASK AGAIN", "CANCEL"]
+                : ["ADD ROM", "PLAY ANYWAY", "DON'T ASK AGAIN", "CANCEL"];
             var pick = await Ui.ChoiceAsync(
                 "This table's ROM isn't installed",
                 $"{item.RomStatus}. Without it the table shows a PinMAME error and closes.",
@@ -387,6 +393,10 @@ public sealed partial class PlayViewModel(MainViewModel app) : ChildViewModel(ap
                     await App.Roms.AddRomAsync(item);
                     return false;
                 case "PLAY ANYWAY":
+                    break;
+                case "DON'T ASK AGAIN":
+                    Settings.MissingRomIgnored.Add(item.Table.TablePath);
+                    Settings.Save();
                     break;
                 default:
                     return false;
