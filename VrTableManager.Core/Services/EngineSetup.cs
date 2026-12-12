@@ -46,7 +46,35 @@ public static class VpxSetup
         "https://api.github.com/repos/vpinball/vpinball/releases?per_page=30";
     const string VersionFile = "vrtm-version.txt";
 
-    /// <summary>Asset name suffix for this OS. BGFX is the build with OpenXR VR support.</summary>
+    /// <summary>
+    /// The version ("10.9.0-7328-01908a0fb") in a BGFX build's asset name for this OS, or null for any other file
+    /// and for builds older than 10.9. VPX renamed its builds during 10.9, so both names count: the nightlies from
+    /// before the rename keep the old one. Windows has two BGFX (OpenXR VR) builds since: this takes the one with
+    /// the Windows editor, the same kind the app installed before, not the standalone one.
+    /// </summary>
+    static string? BuildVersion(string name)
+    {
+        string[] prefixes =
+        [
+            OperatingSystem.IsWindows() ? "VPinballX-Legacy_BGFX-" : "VPinballX-",
+            "VPinballX_BGFX-",
+        ];
+        if (
+            prefixes.FirstOrDefault(name.StartsWith) is not { } prefix
+            || !name.EndsWith(AssetSuffix)
+        )
+        {
+            return null;
+        }
+
+        var version = name[prefix.Length..^AssetSuffix.Length];
+        return
+            Version.TryParse(version.Split('-')[0], out var v) && v >= new Version(10, 9)
+            ? version
+            : null;
+    }
+
+    /// <summary>Asset name suffix for this OS.</summary>
     static string AssetSuffix =>
         OperatingSystem.IsWindows() ? "-windows-x64-Release.zip"
         : OperatingSystem.IsMacOS()
@@ -139,13 +167,33 @@ public static class VpxSetup
             var date = DateOf(rel, "published_at");
             list.Add(
                 new VpxBuildChoice(
-                    $"{asset.Tag} · {date:yyyy-MM-dd}" + (doNotUse ? " · marked DO NOT USE" : ""),
+                    ReleaseLabel(name, asset.Tag, date) + (doNotUse ? " · marked DO NOT USE" : ""),
                     date,
                     Release: asset
                 )
             );
         }
         return list;
+    }
+
+    /// <summary>
+    /// "10.9.0 Beta 2 · release · 7328 · 2026-12-12", from the release's title on GitHub ("Visual Pinball X
+    /// 10.9.0 Beta 2"), so a beta says it is one. A release titled another way shows its tag.
+    /// </summary>
+    static string ReleaseLabel(string name, string tag, DateTimeOffset date)
+    {
+        const string product = "Visual Pinball X ";
+        return name.StartsWith(product) && tag.Split('-') is [_, var build, ..]
+            ? $"{name[product.Length..]} · release · {build} · {date:yyyy-MM-dd}"
+            : $"{tag} · release · {date:yyyy-MM-dd}";
+    }
+
+    /// <summary>"10.9.0 · nightly · 7329 · 2026-12-12 15:23 UTC".</summary>
+    static string NightlyLabel(string tag, DateTimeOffset date)
+    {
+        var parts = tag.TrimStart('v').Split('-');
+        var build = parts.Length > 1 ? $" · {parts[1]}" : "";
+        return $"{parts[0]} · nightly{build} · {date:yyyy-MM-dd HH:mm} UTC";
     }
 
     /// <summary>Successful master-branch runs (one nightly build each), newest first.</summary>
@@ -197,8 +245,7 @@ public static class VpxSetup
                 build.RunId is { } runId && tags.TryGetValue(runId, out var tag)
                     ? build with
                     {
-                        Label =
-                            $"VPinballX-{tag.TrimStart('v')} · {build.Date:yyyy-MM-dd HH:mm} UTC",
+                        Label = NightlyLabel(tag, build.Date),
                     }
                     : build
             ),
@@ -301,9 +348,7 @@ public static class VpxSetup
     }
 
     static string? NightlyTagFromArtifactName(string name) =>
-        name.StartsWith("VPinballX_BGFX-") && name.EndsWith(AssetSuffix)
-            ? "v" + name["VPinballX_BGFX-".Length..^AssetSuffix.Length]
-            : null;
+        BuildVersion(name) is { } version ? "v" + version : null;
 
     static DateTimeOffset DateOf(JsonElement e, string property) =>
         TryDateOf(e, property, out var date) ? date : DateTimeOffset.MinValue;
@@ -391,7 +436,7 @@ public static class VpxSetup
         foreach (var asset in rel.GetProperty("assets").EnumerateArray())
         {
             var an = asset.GetProperty("name").GetString() ?? "";
-            if (an.StartsWith("VPinballX_BGFX-") && an.EndsWith(AssetSuffix))
+            if (BuildVersion(an) != null)
             {
                 return new VpxRelease(
                     rel.GetProperty("tag_name").GetString()!,

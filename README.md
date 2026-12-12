@@ -6,7 +6,7 @@
 
 ![The VR lobby: your tables as 3D cabinets, picked from inside the headset](VrLobby/screenshots/screenshot.jpg)
 
-It's built for Meta Quest (Link, Air Link or Virtual Desktop) with the official Visual Pinball X 10.8.1 VR build. Future Pinball, Pinball FX and Pinball M work too.
+It's built for Meta Quest (Link, Air Link or Virtual Desktop) with the official Visual Pinball X 10.9 VR build (currently in beta). Future Pinball, Pinball FX and Pinball M work too.
 
 ## Features
 
