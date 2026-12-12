@@ -364,6 +364,22 @@ public static class SelfTest
 
         // The title-only setting hides every line below a table, including scores that finish loading later.
         var titleOnlyTable = lobby.Shown[lobby.Selected];
+        var startedOn = lobby.Selected;
+        lobby.ToggleList();
+        var listMiddle = lobby.ListText.Count / 2;
+        Check(
+            lobby.ListShown && lobby.ListText[listMiddle].Contains(titleOnlyTable.Title),
+            "the table list opens with the selected table in the middle"
+        );
+        lobby.Step(1);
+        Check(
+            lobby.ListText[listMiddle].Contains(lobby.Shown[lobby.Selected].Title)
+                && lobby.Selected != startedOn,
+            "the list moves with the selection"
+        );
+        lobby.Step(-1);
+        lobby.ToggleList();
+        Check(!lobby.ListShown, "and closes");
         lobby.Settings.LobbyShowTableDetails = false;
         lobby.Rebuild(titleOnlyTable.Id);
         Check(

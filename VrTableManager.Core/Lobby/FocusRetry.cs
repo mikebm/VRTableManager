@@ -24,9 +24,9 @@ public sealed class FocusRetry
     /// <summary>True when it stopped because time ran out without the window settling in front.</summary>
     public bool GaveUp { get; private set; }
 
-    public void Start()
+    public void Start(double seconds = Window)
     {
-        _left = Window;
+        _left = seconds;
         _wait = _held = 0;
         Attempts = 0;
         GaveUp = false;

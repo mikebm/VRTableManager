@@ -45,12 +45,22 @@ VrTableManager.exe --play "C:\Tables\Medieval Madness.vpx" --vr `
 
 Put in your own folder, and use `VrLobby.exe`, not `VrLobby.console.exe`. The `--select` at the end brings the lobby back on the table you just played.
 
+## Start the lobby
+
+```powershell
+VrTableManager.exe --lobby --cabinet
+```
+
+Starts the lobby without opening VR Table Manager's window: `--cabinet` for a pinball cabinet's screens, `--vr` for a headset. With neither, **Setup → VR lobby → Pinball cabinet** decides.
+
 ## VR lobby options
+
 
 These go after `--` on the lobby's command line, for example `VrLobby.exe -- --select=<table>`.
 
 | Option | What it does |
 |---|---|
+| `--cabinet` | The cabinet lobby (see [On a pinball cabinet](vr-lobby.md#on-a-pinball-cabinet)). Put `--xr-mode off` before the `--` with it, so no VR software is started. |
 | `--select=<table>` | Start with this table picked (its full path, as My Tables shows it). Without it, the lobby opens on the table you played last. |
 | `--settings=<file>` | Use a different VR Table Manager `settings.json`. |
 | `--state=<file>` | Use a different file for the lobby's own state (filter, height). |

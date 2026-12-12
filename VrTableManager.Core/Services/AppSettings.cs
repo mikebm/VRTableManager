@@ -280,6 +280,27 @@ public sealed class AppSettings
     public bool LobbyStaysOpen { get; set; } = true;
 
     /// <summary>
+    /// A virtual pinball cabinet: LAUNCH VR LOBBY starts the lobby flat on the playfield screen, with the picked
+    /// table's backglass on the backbox screen, and tables play as normal cabinet tables. VR stays a button away.
+    /// </summary>
+    public bool LobbyCabinetMode { get; set; }
+
+    /// <summary>
+    /// How far the cabinet lobby turns its picture clockwise (0, 90 or 270), for a playfield screen that Windows
+    /// treats as landscape but that stands upright in the cabinet.
+    /// </summary>
+    public int LobbyCabinetRotation { get; set; }
+
+    /// <summary>The cabinet lobby's playfield screen (<see cref="Lobby.CabinetLobby.Key"/>); empty is the primary one.</summary>
+    public string LobbyPlayfieldScreen { get; set; } = "";
+
+    /// <summary>
+    /// The cabinet lobby's backbox screen: empty picks one (<see cref="Lobby.CabinetLobby.Backbox"/>),
+    /// <see cref="Lobby.CabinetLobby.Off"/> leaves it alone.
+    /// </summary>
+    public string LobbyBackboxScreen { get; set; } = "";
+
+    /// <summary>
     /// With <see cref="LobbyWaitsForTable"/>: the loading screen plays the table's loading video (<see cref="LoadingVideo"/>),
     /// or the one for every table, on a big screen with its sound. Off: only the table and its lamps.
     /// </summary>

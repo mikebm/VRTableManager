@@ -167,6 +167,7 @@ public sealed partial class LobbyViewModel(MainViewModel app) : ChildViewModel(a
         LobbyLoadingVideos = s.LobbyLoadingVideos;
         LobbyGenericCabinets = s.LobbyGenericCabinets;
         LobbyShowTableDetails = s.LobbyShowTableDetails;
+        LoadCabinetModeSettings(s);
         LobbyCabinetCount = s.LobbyCabinetCount;
         LobbyCabinetScale = s.LobbyCabinetScalePercent;
     }
@@ -182,7 +183,13 @@ public sealed partial class LobbyViewModel(MainViewModel app) : ChildViewModel(a
     /// the table) and is restarted afterwards, so this waits until neither is running.
     /// </summary>
     [RelayCommand]
-    async Task LaunchLobbyAsync()
+    Task LaunchLobbyAsync() => RunLobbyAsync(LobbyCabinetMode);
+
+    /// <summary>The headset lobby, on a cabinet set up to start the flat one.</summary>
+    [RelayCommand]
+    Task LaunchVrLobbyAsync() => RunLobbyAsync(cabinet: false);
+
+    async Task RunLobbyAsync(bool cabinet)
     {
         if (App.Media.IsBatchRecording && App.Media._batchUsesVpx)
         {
@@ -222,40 +229,19 @@ public sealed partial class LobbyViewModel(MainViewModel app) : ChildViewModel(a
             App.Library.PlayStatus = "Couldn't find the VrLobby folder next to this app.";
             return;
         }
-        // An exported lobby (a release) finds its .NET itself (see LobbyRunner.ExportedDirs). Run as a project, the lobby uses this app's own .NET
-        // when it can, else the installed one. Off the UI thread: it runs mklink and copies hostfxr.dll.
-        var exported = LobbyRunner.FindExported() != null;
-        var (dotnetRoot, noBundled) = exported
-            ? (null, "")
-            : await Task.Run(() =>
-            {
-                var r = LobbyDotnet.Prepare(
-                    AppContext.BaseDirectory,
-                    LobbyDotnet.DefaultRoot,
-                    Environment.Version.ToString(),
-                    out var why
-                );
-                return (r, why);
-            });
-        if (
-            !exported
-            && dotnetRoot == null
-            && !LobbyDotnet.HasLobbyRuntime(LobbyDotnet.DotnetRoots())
-        )
+        // Off the UI thread: it runs mklink and copies hostfxr.dll.
+        var (dotnetRoot, dotnetError) = await Task.Run(LobbyRunner.Dotnet);
+        if (dotnetError != null)
         {
             // Without one Godot opens a black, empty lobby with no error to go on.
             var missing = new JobItem("VR lobby");
             App.Downloads.Jobs.Insert(0, missing);
-            missing.Finish(
-                $"The VR lobby couldn't use this app's own .NET ({noBundled}) and no .NET 10 or newer is installed. Install \".NET Runtime 10\" for Windows x64 from "
-                    + LobbyDotnet.RuntimeUrl
-                    + ", then start the lobby again.",
-                error: true
-            );
+            missing.Finish(dotnetError, error: true);
             App.Library.PlayStatus = "";
             return;
         }
-        if (!await App.Play.EnsureHeadsetAsync())
+        // The cabinet lobby is flat: no headset to ask about.
+        if (!cabinet && !await App.Play.EnsureHeadsetAsync())
         {
             App.Library.PlayStatus = "";
             return;
@@ -275,10 +261,17 @@ public sealed partial class LobbyViewModel(MainViewModel app) : ChildViewModel(a
                 job.Report,
                 job.Cts.Token
             );
-            using var lobby = LobbyRunner.Start(program, dotnetRoot);
+            if (LobbyRunner.IsRunning(program))
+            {
+                App.Downloads.Jobs.Remove(job);
+                App.Library.PlayStatus = "The lobby is already open.";
+                return;
+            }
+            using var lobby = LobbyRunner.Start(program, dotnetRoot, cabinet);
             App.Downloads.Jobs.Remove(job);
-            App.Library.PlayStatus =
-                "VR lobby running. Put your headset on; this window comes back when you quit the lobby.";
+            App.Library.PlayStatus = cabinet
+                ? "Cabinet lobby running. This window comes back when you quit the lobby."
+                : "VR lobby running. Put your headset on; this window comes back when you quit the lobby.";
             Ui.HideForPlay();
             hidden = true;
             await WaitForLobbySessionAsync(lobby, program.ProcessName);

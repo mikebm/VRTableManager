@@ -154,7 +154,7 @@ public sealed partial class LobbyMediaViewModel
             "Rotation",
             $"{Path.GetFileName(file)}\n\nSome PinUP Popper launch videos were made turned a quarter, for a cabinet's "
                 + "screen, so they show sideways. Turn it so it's upright; its shape turns with it.",
-            ["NONE", "90° CLOCKWISE", "90° ANTICLOCKWISE", "CANCEL"]
+            ["NONE", "90° CLOCKWISE", "90° COUNTERCLOCKWISE", "CANCEL"]
         );
         return pick switch
         {
@@ -181,7 +181,7 @@ public sealed partial class LobbyMediaViewModel
                         ? $"It's made again from {Path.GetFileName(source)}."
                         : "Its frames are turned (the video it came from isn't at hand any more)."
                 ),
-            ["90° CLOCKWISE", "90° ANTICLOCKWISE", "CANCEL"]
+            ["90° CLOCKWISE", "90° COUNTERCLOCKWISE", "CANCEL"]
         );
         if (pick is not (0 or 1))
         {
@@ -189,7 +189,7 @@ public sealed partial class LobbyMediaViewModel
         }
 
         var turn = pick == 0 ? 1 : -1;
-        var way = turn > 0 ? "clockwise" : "anticlockwise";
+        var way = turn > 0 ? "clockwise" : "counterclockwise";
         if (source != null)
         {
             return await MakeLoadingVideoAsync(

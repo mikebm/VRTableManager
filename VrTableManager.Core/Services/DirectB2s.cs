@@ -109,6 +109,9 @@ public static class DirectB2s
         File.Delete(none);
     }
 
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<string, object> Extracting =
+        new(StringComparer.OrdinalIgnoreCase);
+
     /// <summary>
     /// The backglass picture as a file in <paramref name="cacheDir"/> and its grille height, extracting it the first
     /// time. Keyed on the file's path, size and date, so a replaced backglass is read again; a file without a picture
@@ -123,33 +126,39 @@ public static class DirectB2s
                 return null;
             }
 
-            Directory.CreateDirectory(cacheDir);
-            if (File.Exists(file))
+            // One at a time per backglass: the lobby's cabinets and a cabinet's backbox can ask at once.
+            lock (Extracting.GetOrAdd(file, _ => new object()))
             {
-                var g =
-                    File.Exists(meta) && int.TryParse(File.ReadAllText(meta), out var h) ? h : 0;
-                return (file, g);
-            }
+                Directory.CreateDirectory(cacheDir);
+                if (File.Exists(file))
+                {
+                    var g =
+                        File.Exists(meta) && int.TryParse(File.ReadAllText(meta), out var h)
+                            ? h
+                            : 0;
+                    return (file, g);
+                }
 
-            if (File.Exists(none))
-            {
-                return null;
-            }
+                if (File.Exists(none))
+                {
+                    return null;
+                }
 
-            if (ReadBackglass(path) is not var (bytes, grill))
-            {
-                File.WriteAllText(none, "");
-                return null;
-            }
+                if (ReadBackglass(path) is not var (bytes, grill))
+                {
+                    File.WriteAllText(none, "");
+                    return null;
+                }
 
-            File.WriteAllText(
-                meta,
-                grill.ToString(System.Globalization.CultureInfo.InvariantCulture)
-            );
-            var tmp = file + "." + Guid.NewGuid().ToString("N") + ".tmp";
-            File.WriteAllBytes(tmp, bytes);
-            File.Move(tmp, file, overwrite: true);
-            return (file, grill);
+                File.WriteAllText(
+                    meta,
+                    grill.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                );
+                var tmp = file + "." + Guid.NewGuid().ToString("N") + ".tmp";
+                File.WriteAllBytes(tmp, bytes);
+                File.Move(tmp, file, overwrite: true);
+                return (file, grill);
+            }
         }
         catch
         {

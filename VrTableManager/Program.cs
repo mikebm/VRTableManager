@@ -21,6 +21,13 @@ static class Program
             return RomAudioBatch.RunCommand(args);
         }
 
+        // A lobby shortcut: start the lobby, with no manager window.
+        if (LobbyCommand.Is(args))
+        {
+            RecordExePath(); // the lobby launches tables through this exe
+            return LobbyCommand.Run(args);
+        }
+
         // One manager window at a time: each clears the downloads folder as it starts (left over from the last
         // close), which would take a running one's downloads. (--play above runs beside it as before.)
         Mutex? single;

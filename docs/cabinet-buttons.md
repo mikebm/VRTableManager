@@ -16,7 +16,7 @@ There's nothing to set up. The lobby uses the buttons you set up in VPX, so if a
 | Coin | 5 | Next filter (All, VPX, Favourites…) |
 | Extra ball / Buy-in | B | Random table |
 | Align VR view (recenter) | Keypad 5 | Recenter: you stand where the lobby expects you, facing the selected cabinet. Turn to face the way you want first. |
-| Exit Game | Esc (Q before VPX 10.8.1) | **Hold 1 second** to leave the lobby. A short press does nothing, so leaving a table with Exit can't close the lobby too. |
+| Exit Game | Esc (Q before VPX 10.8.1) | **Hold 1 second** to leave the lobby. A short press opens or closes the [table list](vr-lobby.md#the-table-list), so leaving a table with Exit can't close the lobby too. |
 
 Favourites still need the Quest's right grip (or a game controller's X / Square).
 
@@ -44,7 +44,9 @@ Plug one in (USB or Bluetooth) and it works in the lobby, whatever VPX has set:
 | B | Circle | Next filter |
 | X | Square | Favourite / unfavourite |
 | Y | Triangle | Random table |
-| Back (View) | Share | Hold 1 second to leave the lobby |
+| Back (View) | Share | Press for the table list; hold 1 second to leave the lobby |
+
+With the [table list](vr-lobby.md#the-table-list) up, the d-pad and left stick up and down move a row at a time, and the left stick left and right jumps a letter.
 
 In a table, the controller does what you set up in VPX.
 

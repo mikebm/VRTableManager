@@ -442,10 +442,7 @@ await Live(
         var vpxReleases = await VpxSetup.FindReleasesAsync(CancellationToken.None);
         var rel = vpxReleases.Latest;
         Console.WriteLine($"latest VPX: {rel?.Tag} {rel?.AssetName} {rel?.Size / 1_048_576} MB");
-        Check(
-            rel?.Tag.StartsWith("v10.9") == true,
-            "finds the newest BGFX Windows build"
-        );
+        Check(rel?.Tag.StartsWith("v10.9") == true, "finds the newest BGFX Windows build");
     }
 );
 {
@@ -534,10 +531,7 @@ await Live(
         Console.WriteLine(
             $"newest VPX nightly: {nightly?.Tag} {nightly?.Url} {nightly?.Size / 1_048_576} MB"
         );
-        Check(
-            nightly?.Tag.StartsWith("v10.9") == true,
-            "finds the newest nightly BGFX build"
-        );
+        Check(nightly?.Tag.StartsWith("v10.9") == true, "finds the newest nightly BGFX build");
     }
 );
 
@@ -3432,6 +3426,16 @@ foreach (var (ok, name) in UserArtworkChecks.Run(root))
 }
 
 foreach (var (ok, name) in TableFolderChecks.Run(root))
+{
+    Check(ok, name);
+}
+
+foreach (var (ok, name) in TableListChecks.Run())
+{
+    Check(ok, name);
+}
+
+foreach (var (ok, name) in CabinetLobbyChecks.Run())
 {
     Check(ok, name);
 }

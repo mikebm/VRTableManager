@@ -79,7 +79,23 @@ public static class WindowFocus
         return GetForegroundWindow() == hwnd;
     }
 
+    /// <summary>
+    /// Lets the next program that asks take the focus from this one: the table, started two processes away. Only
+    /// works while the lobby is in front, and lasts until the next key or button press.
+    /// </summary>
+    public static void LetOthersTakeFocus()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            AllowSetForegroundWindow(-1); // ASFW_ANY
+        }
+    }
+
     const int SwRestore = 9;
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    static extern bool AllowSetForegroundWindow(int processId);
 
     [DllImport("user32.dll")]
     static extern IntPtr GetForegroundWindow();

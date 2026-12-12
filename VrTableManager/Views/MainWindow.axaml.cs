@@ -525,6 +525,17 @@ public partial class MainWindow : Window, IUiHost
         return result;
     }
 
+    IReadOnlyList<VrTableManager.Lobby.CabinetScreen> IUiHost.Screens() =>
+        [
+            .. Screens.All.Select(s => new VrTableManager.Lobby.CabinetScreen(
+                s.Bounds.X,
+                s.Bounds.Y,
+                s.Bounds.Width,
+                s.Bounds.Height,
+                s.IsPrimary
+            )),
+        ];
+
     public void HideForPlay() => WindowState = WindowState.Minimized;
 
     public void ShowAfterPlay()

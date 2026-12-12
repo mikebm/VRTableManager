@@ -253,7 +253,10 @@ public partial class Cabinet : Node3D
         _star.PixelSize = 0.0012f;
         _star.OutlineSize = 14;
         _star.Modulate = Palette.Lamp;
-        _star.Billboard = BaseMaterial3D.BillboardModeEnum.Enabled;
+        // Upright in the room, not on the screen: a cabinet's lobby turns its camera on its side.
+        _star.Billboard = LobbyLauncher.Cabinet
+            ? BaseMaterial3D.BillboardModeEnum.FixedY
+            : BaseMaterial3D.BillboardModeEnum.Enabled;
         _star.Position = new Vector3(0, CabinetKit.Height + 0.12f, CabinetKit.Back + 0.13f);
         _body.AddChild(_star);
 

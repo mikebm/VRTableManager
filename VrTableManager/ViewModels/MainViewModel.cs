@@ -170,6 +170,8 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
         Settings.ControlsTarget = s.ControlsTarget;
         Settings.TablesDir = s.TablesDir; // Setup's table folder list only shows these, it doesn't copy them back
         Settings.OtherTablesDirs = s.OtherTablesDirs;
+        Settings.LobbyPlayfieldScreen = s.LobbyPlayfieldScreen; // their lists are refilled without saving
+        Settings.LobbyBackboxScreen = s.LobbyBackboxScreen;
         foreach (var c in _children)
         {
             c.LoadSettings(s);

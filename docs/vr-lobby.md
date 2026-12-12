@@ -4,7 +4,21 @@ The VR lobby is where you pick a table without taking your headset off. Your tab
 
 Start it with **LAUNCH VR LOBBY** on My Tables. Without a headset it opens in a normal window, with keyboard controls.
 
+## On a pinball cabinet
+
+The lobby also runs on a virtual pinball cabinet, with no headset: the cabinets stand upright on the playfield screen, and the backbox screen shows the picked table's backglass (your own picture, the table's `.directb2s`, the table file's, or the catalog's; failing those, its logo or title). You browse and play with the cabinet's buttons.
+
+Tick **Setup → VR lobby → Pinball cabinet**. Then:
+
+- **LAUNCH CABINET LOBBY** on My Tables opens it on the cabinet's screens, and **LAUNCH IN VR** next to it opens the lobby in your headset as usual.
+- **Playfield screen** and **Backbox screen** are picked for you (the main screen, and the largest other one). Change them if that's wrong.
+- **Turn the picture** if the lobby lies on its side. Leave it alone if Windows already shows the playfield screen as portrait.
+- **CREATE DESKTOP SHORTCUTS** makes one shortcut for the cabinet and one for VR. Put the cabinet one in your Startup folder (Win+R, `shell:startup`) to boot into the lobby.
+
+A table you pick plays the way VPX is set up for your cabinet, with its own backglass. The lobby stays open behind it and is back when the table closes. If a table never comes to the front, the lobby minimizes itself after 30 seconds. Should it ever be left waiting with no table on screen, press Exit.
+
 ## Controls
+
 
 | Quest controllers | Keyboard | What it does |
 |---|---|---|
@@ -18,11 +32,26 @@ Start it with **LAUNCH VR LOBBY** on My Tables. Without a headset it opens in a 
 | Right grip | F | Favourite / unfavourite (a ★ shows over the cabinet) |
 | Hold left grip, left stick up / down | + / − | Raise / lower yourself |
 | Hold left grip, click left stick | Home | Reset your height |
-| Hold Menu for a second | Esc | Leave the lobby |
+| Click the right stick, or tap Menu | Backspace | Open or close the [table list](#the-table-list) |
+| Hold Menu for a second | Esc (with the table list up, it closes the list first) | Leave the lobby |
 
 You can also use your cabinet's flipper buttons or a game controller. See [Cabinet buttons and game controllers](cabinet-buttons.md).
 
+## The table list
+
+A plain list of your tables, over the ring, for when you'd rather read names than turn cabinets. Each installed table has its own row, so two versions of one game are both there, told apart by their version or file name.
+
+Open it by clicking the right stick or tapping Menu (on a cabinet, tap Exit; on a keyboard, Backspace). The same again closes it. While it's up:
+
+- Flippers, or the stick up and down, move a row at a time. Hold to keep going.
+- Magna-saves, or the stick left and right, jump a letter.
+- Start or the trigger plays the highlighted table.
+- The filter button changes what's listed; the filter's name is at the top.
+
+It's closed each time you launch the lobby.
+
 ## Getting around a big collection
+
 
 Say you want the M tables in a 100-table collection:
 

@@ -43,17 +43,21 @@ public static class LobbyLauncher
         {
             TableManifest.Vpx when VpxSetup.FindExe(s) == null =>
                 "Visual Pinball X isn't installed. Install it from VR Table Manager's Setup tab.",
-            TableManifest.FuturePinball when !File.Exists(FpSetup.LoaderPath(s, vr: true)) =>
-                "BAM-OpenVR's FPLoader.exe wasn't found. Install BAM-OpenVR from VR Table Manager's Setup tab.",
+            TableManifest.FuturePinball when !File.Exists(FpSetup.LoaderPath(s, vr: !Cabinet)) =>
+                $"{(Cabinet ? "BAM" : "BAM-OpenVR")}'s FPLoader.exe wasn't found. Install it from VR Table Manager's Setup tab.",
             TableManifest.PinballFx
             or TableManifest.PinballM
                 when ZenGames.For(t.Engine) is { } g && PfxSetup.Detect(g) == null =>
                 $"{g.Title} isn't installed (Steam or Epic).",
             TableManifest.PinballFx
-            or TableManifest.PinballM when !File.Exists(PfxSetup.InjectorPath(s)) =>
+            or TableManifest.PinballM when !Cabinet && !File.Exists(PfxSetup.InjectorPath(s)) =>
                 "UEVR wasn't found. Install it from VR Table Manager's Setup tab.",
             _ => null,
         };
+
+    /// <summary>Whether this lobby was started for a cabinet's screens (CabinetLobby), which a restart keeps.</summary>
+    public static bool Cabinet { get; } =
+        OS.GetCmdlineUserArgs().Contains("--" + CabinetLobby.Flag);
 
     /// <summary>How to start this lobby again: an exported build, or the Godot editor binary with --path.</summary>
     public static (string Exe, List<string> Args) ReturnCommand(
@@ -62,23 +66,22 @@ public static class LobbyLauncher
         string? statePath
     )
     {
-        var args = new List<string>();
-        if (!OS.HasFeature("template"))
-        {
-            args.AddRange(["--path", ProjectSettings.GlobalizePath("res://")]);
-        }
-
-        args.Add("--");
-        args.Add("--select=" + selectId);
+        var userArgs = new List<string> { "--select=" + selectId };
         if (!string.IsNullOrEmpty(settingsPath))
         {
-            args.Add("--settings=" + settingsPath);
+            userArgs.Add("--settings=" + settingsPath);
         }
 
         if (!string.IsNullOrEmpty(statePath))
         {
-            args.Add("--state=" + statePath);
+            userArgs.Add("--state=" + statePath);
         }
+
+        var args = CabinetLobby.Args(
+            OS.HasFeature("template") ? null : ProjectSettings.GlobalizePath("res://"),
+            Cabinet,
+            [.. userArgs]
+        );
 
         return (OS.GetExecutablePath(), args);
     }
@@ -103,6 +106,9 @@ public static class LobbyLauncher
             return e.Message;
         }
     }
+
+    /// <summary>The "--play" process <see cref="Launch"/> last started.</summary>
+    public static Process? Last { get; private set; }
 
     /// <summary>
     /// Returns null when the manager was started, otherwise an error to show. With a <paramref name="statusPath"/>,
@@ -143,7 +149,7 @@ public static class LobbyLauncher
         foreach (
             var a in PlaySession.BuildArgs(
                 t.Id,
-                vr: true,
+                vr: !Cabinet,
                 settingsPath,
                 retExe,
                 retArgs,
@@ -157,7 +163,7 @@ public static class LobbyLauncher
 
         try
         {
-            Process.Start(psi);
+            Last = Process.Start(psi);
             return null;
         }
         catch (Exception e)

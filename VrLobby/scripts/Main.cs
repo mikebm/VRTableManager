@@ -293,7 +293,7 @@ public partial class Main : Node3D
         Library = LobbyLibrary.Load(Settings);
         try
         {
-            _cabinet = CabinetButtons.Load(Settings);
+            _cabinet = CabinetButtons.Load(Settings, vr: !_onCabinet);
             GD.Print("Cabinet buttons: " + _cabinet.Describe());
             foreach (var id in Input.GetConnectedJoypads())
             {
@@ -305,6 +305,11 @@ public partial class Main : Node3D
         catch (Exception e)
         {
             GD.Print("Cabinet buttons not read: " + e.Message);
+        }
+        if (_onCabinet && !_vr)
+        {
+            SetupCabinetScreens(args.ContainsKey("screenshot"));
+            FitPortrait();
         }
         // --prepare-tables (headless, from the manager's PREPARE TABLES): read every table now that the lobby would
         // otherwise read the first time it shows it (cabinet, playfield picture, depth map), then quit.
@@ -471,6 +476,7 @@ public partial class Main : Node3D
                             }
                         }
                         _backglass = index;
+                        _backboxFor = null;
                         foreach (var cab in _pool)
                         {
                             if (cab.Table != null)
@@ -574,7 +580,8 @@ public partial class Main : Node3D
         _heightLabel.FontSize = 56;
         _heightLabel.OutlineSize = 14;
         _heightLabel.NoDepthTest = true;
-        _heightLabel.RenderPriority = 20;
+        _heightLabel.RenderPriority = 42;
+        _heightLabel.OutlineRenderPriority = 41;
         _heightLabel.Position = new Vector3(0, -0.12f, -0.7f);
         Fade(_heightLabel, Colors.White, Colors.Black, 0);
         cam.AddChild(_heightLabel);
@@ -752,18 +759,24 @@ public partial class Main : Node3D
         _hint.VerticalAlignment = VerticalAlignment.Top;
         _hint.Position = new Vector3(0, RailY - 0.16f, -RailR + 0.3f); // under and inside the rail
         _hint.Rotation = new Vector3(RailTilt, 0, 0);
-        _hint.Text = _vr
-            ? "Stick ← → browse  ·  ↑ ↓ jump A–Z  ·  Trigger or A: play  ·  Y: random  ·  B: filter  ·  Right grip: favourite  ·  Menu: quit\n"
-                + "Height: hold left grip + left stick ↑ ↓  ·  left grip + click left stick: reset\n"
-                + "Cabinet: flippers browse  ·  magna-saves jump A–Z  ·  Start or Launch: play  ·  Coin: filter  ·  Extra ball: random  ·  hold Exit: quit"
-            : "← → browse  ·  ↑ ↓ / PgUp PgDn / type a letter: jump  ·  Enter: play  ·  Ctrl+R or ?: random  ·  Tab: filter  ·  F: favourite  ·  Esc: quit\n"
+        const string buttons =
+            "Cabinet: flippers browse  ·  magna-saves jump A–Z  ·  Start or Launch: play  ·  Coin: filter  ·  Extra ball: random  ·  tap Exit: table list  ·  hold Exit: quit";
+        _hint.Text =
+            _onCabinet ? buttons
+            : _vr
+                ? "Stick ← → browse  ·  ↑ ↓ jump A–Z  ·  Trigger or A: play  ·  Y: random  ·  B: filter  ·  Right grip: favourite  ·  Right stick click: table list  ·  hold Menu: quit\n"
+                    + "Height: hold left grip + left stick ↑ ↓  ·  left grip + click left stick: reset\n"
+                    + buttons
+            : "← → browse  ·  ↑ ↓ / PgUp PgDn / type a letter: jump  ·  Enter: play  ·  Ctrl+R or ?: random  ·  Tab: filter  ·  F: favourite  ·  Backspace: table list  ·  Esc: quit\n"
                 + "Height: + / −  ·  Home: reset";
+        BuildList();
         _flash.Font = _dmdFont;
         _flash.FontSize = 260;
         _flash.OutlineSize = 40;
         _flash.OutlineModulate = Palette.DmdPanel;
         _flash.NoDepthTest = true;
-        _flash.RenderPriority = 10;
+        _flash.RenderPriority = 40; // over the table list
+        _flash.OutlineRenderPriority = 39;
         _flash.Position = new Vector3(0, 1.45f, -1.25f);
         Fade(_flash, Palette.Dmd, Palette.DmdPanel, 0);
     }
@@ -974,6 +987,7 @@ public partial class Main : Node3D
 
     void OnOwnBackglassFound(string vpx)
     {
+        _backboxFor = null;
         foreach (var cab in _pool)
         {
             if (
@@ -1193,6 +1207,12 @@ public partial class Main : Node3D
 
     bool LetterRail => Groups.Count == LobbyNav.Letters.Length;
 
+    /// <summary>The most rail entries on show at once.</summary>
+    int RailWindow =>
+        !LetterRail ? 9
+        : _portrait ? 13
+        : int.MaxValue;
+
     void BuildRail()
     {
         foreach (var (label, _) in _railItems)
@@ -1207,15 +1227,20 @@ public partial class Main : Node3D
         }
 
         var current = LobbyNav.GroupAt(Groups, Selected);
-        // Letters all fit; long lists (manufacturers) show a window around the current one.
+        // Letters all fit round you; long lists (manufacturers) show a window around the current one, as the letters
+        // do on a cabinet's upright screen.
         int first = 0,
             count = Groups.Count;
-        if (!LetterRail && count > 9)
+        if (count > RailWindow)
         {
-            first = Math.Clamp(current - 4, 0, count - 9);
-            count = 9;
+            first = Math.Clamp(current - RailWindow / 2, 0, count - RailWindow);
+            count = RailWindow;
         }
-        var spread = Mathf.DegToRad(LetterRail ? 74f : 66f);
+        var spread = Mathf.DegToRad(
+            _portrait ? 38f
+            : LetterRail ? 74f
+            : 66f
+        );
         for (var k = 0; k < count; k++)
         {
             var g = first + k;
@@ -1252,7 +1277,7 @@ public partial class Main : Node3D
     void UpdateRail()
     {
         var current = LobbyNav.GroupAt(Groups, Selected);
-        if (_railItems.Count > 0 && !LetterRail)
+        if (_railItems.Count > 0 && Groups.Count > RailWindow)
         {
             // Windowed rail: rebuild when the current group reaches the edge of the window.
             var firstShown = _railItems[0].Group;
@@ -1320,6 +1345,7 @@ public partial class Main : Node3D
         GetTree().Quit();
     }
 
+    const double HoldShows = 0.3; // seconds: longer than a tap, and "HOLD TO LEAVE" shows
     double _menuHeld = -1; // seconds the controller menu button has been held, or -1
 
     /// <summary>Holding the menu button for a second leaves the lobby; letting go sooner cancels.</summary>
@@ -1336,18 +1362,25 @@ public partial class Main : Node3D
             && !_cabinetHeld.Contains(CabinetAction.Leave)
         )
         {
+            // Let go before the warning showed: a tap. A hold given up after it is just that.
+            if (!_launching && _menuHeld < HoldShows)
+            {
+                ToggleList();
+            }
+
             _menuHeld = -1;
+
             return;
         }
-        _menuHeld += delta;
+        _menuHeld += Math.Min(delta, 0.1); // one long stutter mustn't turn a tap into leaving
         if (_menuHeld >= 1.0)
         {
             _menuHeld = -1;
             Leave("menu button held");
         }
-        else
+        else if (_menuHeld >= HoldShows || _launching) // not for a tap
         {
-            ShowFlash("HOLD TO LEAVE");
+            ShowFlash(LeaveWarning);
         }
     }
 
@@ -1368,10 +1401,17 @@ public partial class Main : Node3D
     /// </summary>
     void ShowFilterFlash()
     {
+        if (_list.Visible)
+        {
+            return; // the list's title names the filter
+        }
+
         ShowFlash(State.Filter);
         _flashTime = NameFlashSeconds;
         _flashFade = 0.6;
     }
+
+    const string LeaveWarning = "HOLD TO LEAVE";
 
     /// <summary>
     /// A quick flash: the rail's letter or group as you move along it, "?" for a random table, HOLD TO LEAVE. It
@@ -1389,6 +1429,13 @@ public partial class Main : Node3D
 
             text = Groups[g].Label;
         }
+        // The list shows the letter, filter and table itself. Only the warning still shows, and the list steps
+        // aside for it (_Process).
+        if (_list.Visible && text != LeaveWarning)
+        {
+            return;
+        }
+
         _flash.Text = text;
         _flash.FontSize = text.Length <= 2 ? 260 : 120;
         _flashTime = LetterFlashSeconds;
@@ -1410,16 +1457,17 @@ public partial class Main : Node3D
     {
         var titleOnly = !Settings.LobbyShowTableDetails && Shown.Count > 0;
         _header.FontSize = titleOnly ? 88 : 72;
-        _header.Position =
-            new Vector3(0, titleOnly ? 2.08f : 2.34f, -1.8f) + AboveCabinet;
+        _header.Position = new Vector3(0, titleOnly ? 2.08f : 2.34f, -1.8f) + AboveCabinet;
         UpdateRail();
         StopAttract();
         HandSelectedVideoToSide(); // keeps playing as a side video: no drop back to the still picture
         _videoCheckedFor = null;
+        _backboxFor = null;
         _settled = 0;
         _wheel.Visible = false;
         _wheelKey = null;
         _wheelCheckedFor = null;
+        UpdateList();
         if (Shown.Count == 0)
         {
             _header.Text = "No tables here";
@@ -2227,6 +2275,7 @@ public partial class Main : Node3D
         }
 
         TrackMenuHold(delta);
+        _listFace.Visible = !(_flash.Visible && _flash.Text == LeaveWarning);
         if (_loading != null)
         {
             if (_playing)
@@ -2260,6 +2309,10 @@ public partial class Main : Node3D
         }
         UpdateToys(delta);
         StopStaleSideVideos();
+        if (Shown.Count == 0)
+        {
+            UpdateBackbox();
+        }
         if (Shown.Count > 0 && !_launching)
         {
             var away = Mathf.Abs(_scroll - Target);
@@ -2275,6 +2328,7 @@ public partial class Main : Node3D
             if (away < 0.02f)
             {
                 _settled += delta;
+                UpdateBackbox();
                 if (_settled > AttractAfter)
                 {
                     MaybePlayAttract();
@@ -2332,11 +2386,11 @@ public partial class Main : Node3D
         // Held flippers / magna-saves act like a stick pushed all the way (so they repeat and speed up too).
         var cabX = Strongest(
             Held(CabinetAction.NextTable) - Held(CabinetAction.PrevTable),
-            _padStick.X
+            ForList(_padStick).X
         );
         var cabY = Strongest(
             Held(CabinetAction.PrevLetter) - Held(CabinetAction.NextLetter), // up = earlier letter
-            _padStick.Y
+            ForList(_padStick).Y
         );
         if (_launching)
         {
@@ -2374,6 +2428,8 @@ public partial class Main : Node3D
         }
 
         // Either stick, or the cabinet buttons.
+        lv = ForList(lv);
+        rv = ForList(rv);
         Steer(
             Strongest(Strongest(lv.X, rv.X), cabX),
             Strongest(Strongest(lv.Y, rv.Y), cabY),
@@ -2383,7 +2439,8 @@ public partial class Main : Node3D
         // Pointing: at a cabinet for a moment selects it; at the rail highlights a group.
         int slot = -1,
             rail = -1;
-        if (_ray.IsColliding() && _ray.GetCollider() is GodotObject hit)
+        // The list is in the way of the laser: nothing behind it is picked.
+        if (!_list.Visible && _ray.IsColliding() && _ray.GetCollider() is GodotObject hit)
         {
             if (hit.HasMeta("cabinet_slot"))
             {
@@ -2477,6 +2534,7 @@ public partial class Main : Node3D
         {
             _cabinetHeld.Clear();
             _padStick = Vector2.Zero;
+            _menuHeld = -1;
         }
     }
 
@@ -2509,6 +2567,18 @@ public partial class Main : Node3D
         }
         // While a table is played with the lobby waiting behind it, joystick boards still reach us (SDL reads
         // them in the background): the cabinet's buttons belong to the table then, Exit above all.
+        // A cabinet's lobby that is in front while it thinks a table is playing is stuck: Exit brings it back.
+        if (
+            _playing
+            && pressed
+            && _onCabinet
+            && action == CabinetAction.Leave
+            && WindowFocus.IsInFront()
+        )
+        {
+            ComeBack("Exit pressed with the lobby in front");
+            return;
+        }
         if (_playing || !_cabinetHeld.Add(action))
         {
             return; // or already down
@@ -2520,7 +2590,7 @@ public partial class Main : Node3D
             if (action == CabinetAction.Leave && _loading != null)
             {
                 _menuHeld = 0;
-                ShowFlash("HOLD TO LEAVE");
+                ShowFlash(LeaveWarning);
             }
             return;
         }
@@ -2552,10 +2622,10 @@ public partial class Main : Node3D
             case CabinetAction.Recenter:
                 Recenter();
                 break;
-            // Like Menu, Exit has to be held: it's the button you just used to leave a table.
+            // Like Menu, Exit has to be held to leave: it's the button you just used to leave a table. A tap is
+            // the table list.
             case CabinetAction.Leave:
                 _menuHeld = 0;
-                ShowFlash("HOLD TO LEAVE");
                 break;
         }
     }
@@ -2595,19 +2665,24 @@ public partial class Main : Node3D
             if (button == "menu_button" && _loading != null)
             {
                 _menuHeld = 0;
-                ShowFlash("HOLD TO LEAVE");
+                ShowFlash(LeaveWarning);
             }
             return;
         }
         switch (button)
         {
             case "trigger_click" or "ax_button":
-                if (controller == _right && _hoverRail != -1)
+                if (!_list.Visible && controller == _right && _hoverRail != -1)
                 {
                     JumpToGroup(_hoverRail);
                     return;
                 }
-                if (controller == _right && _hoverSlot != -1 && _pool[_hoverSlot].Index >= 0)
+                if (
+                    !_list.Visible
+                    && controller == _right
+                    && _hoverSlot != -1
+                    && _pool[_hoverSlot].Index >= 0
+                )
                 {
                     Select(_pool[_hoverSlot].Index);
                 }
@@ -2631,7 +2706,9 @@ public partial class Main : Node3D
             // VPX-style menu, used to close the lobby at once and looked like a crash.
             case "menu_button":
                 _menuHeld = 0;
-                ShowFlash("HOLD TO LEAVE");
+                break;
+            case "primary_click" when controller == _right:
+                ToggleList();
                 break;
         }
     }
@@ -2653,7 +2730,23 @@ public partial class Main : Node3D
             var ja = pad
                 ? CabinetButtons.ForGamepadButton((int)jb.ButtonIndex)
                 : BoardAction(jb.Device, (int)jb.ButtonIndex);
-            if (ja != CabinetAction.None)
+            if (pad && _list.Visible && jb.ButtonIndex is JoyButton.DpadUp or JoyButton.DpadDown)
+            {
+                ja =
+                    jb.ButtonIndex == JoyButton.DpadUp
+                        ? CabinetAction.PrevTable
+                        : CabinetAction.NextTable;
+            }
+
+            // Up and down mean rows or letters by whether the list is up, which can change while one is held:
+            // letting go drops both.
+            if (pad && !jb.Pressed && jb.ButtonIndex is JoyButton.DpadUp or JoyButton.DpadDown)
+            {
+                var up = jb.ButtonIndex == JoyButton.DpadUp;
+                OnCabinet(up ? CabinetAction.PrevTable : CabinetAction.NextTable, false);
+                OnCabinet(up ? CabinetAction.PrevLetter : CabinetAction.NextLetter, false);
+            }
+            else if (ja != CabinetAction.None)
             {
                 OnCabinet(ja, jb.Pressed);
             }
@@ -2676,10 +2769,10 @@ public partial class Main : Node3D
             return;
         }
 
-        // Keys a cabinet board sends count in VR, where no one is typing. On the desktop the keyboard keeps
+        // Keys a cabinet board sends count in VR and on a cabinet, where no one is typing. On the desktop the keyboard keeps
         // its own keys (Ctrl+R, letters), which the cabinet defaults (Ctrl, 1, 5…) would take over.
         if (
-            _vr
+            (_vr || _onCabinet)
             && @event is InputEventKey ck
             && CabinetKeys.ToSdl(ck) is { } sdl
             && _cabinet.ForKey(sdl) is var ka and not CabinetAction.None
@@ -2731,6 +2824,25 @@ public partial class Main : Node3D
         }
         switch (k.Keycode)
         {
+            case Key.Backspace when !k.Echo:
+                ToggleList();
+                break;
+            // With the list up, ↑ ↓ run through it and ← → jump.
+            case Key.Down when _list.Visible:
+                Step(1);
+                break;
+            case Key.Up when _list.Visible:
+                Step(-1);
+                break;
+            case Key.Right when _list.Visible:
+                JumpBy(1);
+                break;
+            case Key.Left when _list.Visible:
+                JumpBy(-1);
+                break;
+            case Key.Escape when _list.Visible:
+                ToggleList();
+                break;
             case Key.Right:
                 Step(1);
                 break;
@@ -2875,13 +2987,15 @@ public partial class Main : Node3D
             return;
         }
         _launching = true;
+        UpdateList();
         _keyboard.Stop(); // the table must get the keyboard: don't take it back from under it
         StopAttract();
         _video.Freeze(); // keeps the playfield's depth: dropping to flat as the table starts is a jarring change
         _recorder.StopAll();
         var dof = _dof.Running;
         _dof.Pulse(LobbyDof.GameStart);
-        var wait = Settings.LobbyWaitsForTable;
+        // A cabinet's lobby always waits behind the table.
+        var wait = Settings.LobbyWaitsForTable || _onCabinet;
         if (wait)
         {
             _statusFile = PlayStatus.PathBeside(_settingsPath);
@@ -2911,6 +3025,10 @@ public partial class Main : Node3D
         {
             return; // left, or the loading screen was closed, while DOF let go: nothing to start
         }
+        if (_onCabinet)
+        {
+            HandFocusToTable();
+        }
         if (LobbyLauncher.Launch(t, Settings, _settingsPath, _statePath, _statusFile) is { } error)
         {
             StopLoading();
@@ -2922,6 +3040,7 @@ public partial class Main : Node3D
             ShowError(error);
             return;
         }
+        _play = LobbyLauncher.Last;
         State.MarkPlayed(t.Id);
         if (!wait)
         {
@@ -2974,6 +3093,7 @@ public partial class Main : Node3D
     void StartLoading(LobbyTable t)
     {
         _loading = t;
+        _list.Visible = false;
         _error = null; // an old failure of this table mustn't come back after it plays fine
         _loadingTime = _unfocused = 0;
         _loggedXrState = null;
@@ -3075,6 +3195,10 @@ public partial class Main : Node3D
         _chase.Visible = false;
         UpdateSelection();
         _dof.Start(Settings); // the table closed or never started: the cabinet's feedback is the lobby's again
+        if (_onCabinet)
+        {
+            TakeKeyboard(); // a table that failed may have left the keyboard anywhere
+        }
     }
 
     OpenXRInterface.SessionState? _loggedXrState;
@@ -3136,6 +3260,11 @@ public partial class Main : Node3D
 
         // The engine is running (or the manager can't write its status, and it's had time to start).
         var running = st?.State == PlayStatus.Running || (st == null && _loadingTime > 5);
+        if (_onCabinet)
+        {
+            WaitForTableWindow(running, t);
+            return;
+        }
         if (!_vr)
         {
             if (running)
@@ -3222,6 +3351,7 @@ public partial class Main : Node3D
             }
         }
 
+        CabinetBehindTable(true);
         _scoreLines.Remove(t.Id); // its high scores can change while it's played
         GD.Print($"Lobby waiting behind {t.Title}");
     }
@@ -3236,12 +3366,18 @@ public partial class Main : Node3D
 
         _loadingPoll = 0.5;
         var st = _statusFile != null ? PlayStatus.Read(_statusFile) : null;
-        if (st?.State is PlayStatus.Exited or PlayStatus.Failed)
+        if (st?.State is PlayStatus.Exited or PlayStatus.Failed || (_onCabinet && PlayEnded))
         {
             ComeBack(_loading!.Title + " closed");
         }
-        // No status to go by: the headset's focus coming back means the table is gone.
-        else if (st == null && _xr?.GetSessionState() == OpenXRInterface.SessionState.Focused)
+        // No status to go by: the headset's (or a cabinet's window's) focus coming back means the table is gone.
+        else if (
+            st == null
+            && (
+                _xr?.GetSessionState() == OpenXRInterface.SessionState.Focused
+                || (_onCabinet && WindowFocus.IsInFront())
+            )
+        )
         {
             ComeBack("focus came back");
         }
@@ -3257,6 +3393,7 @@ public partial class Main : Node3D
 
         _hidden.Clear();
         _playing = false;
+        CabinetBehindTable(false);
         _cabinetHeld.Clear();
         _padStick = Vector2.Zero;
         // VPX's window closing hands focus to whatever is next; keyboard-type cabinet boards need it here.

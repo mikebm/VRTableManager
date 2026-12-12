@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text;
+using VrTableManager.Lobby;
 
 namespace VrTableManager.Services;
 
@@ -385,15 +386,56 @@ public static class LobbyRunner
         );
     }
 
+    /// <summary>
+    /// Whether an exported lobby is already open, such as one started by a shortcut. (A lobby run from source is a
+    /// Godot process like any other, so it can't be told.)
+    /// </summary>
+    public static bool IsRunning(LobbyProgram lobby) =>
+        lobby.ProjectDir == null && Process.GetProcessesByName(lobby.ProcessName).Length > 0;
+
+    /// <summary>
+    /// The .NET the lobby runs on. An exported lobby (a release) finds its own (see <see cref="ExportedDirs"/>); run as
+    /// a project it uses this app's, else the installed one. Error says why there's neither. Runs mklink and copies
+    /// hostfxr.dll, so not for the UI thread.
+    /// </summary>
+    public static (string? Root, string? Error) Dotnet()
+    {
+        if (FindExported() != null)
+        {
+            return (null, null);
+        }
+
+        var root = LobbyDotnet.Prepare(
+            AppContext.BaseDirectory,
+            LobbyDotnet.DefaultRoot,
+            Environment.Version.ToString(),
+            out var why
+        );
+        if (root != null || LobbyDotnet.HasLobbyRuntime(LobbyDotnet.DotnetRoots()))
+        {
+            return (root, null);
+        }
+
+        return (
+            null,
+            $"The VR lobby couldn't use this app's own .NET ({why}) and no .NET 10 or newer is installed. Install \".NET Runtime 10\" for Windows x64 from "
+                + LobbyDotnet.RuntimeUrl
+                + ", then start the lobby again."
+        );
+    }
+
     /// <summary>Starts the lobby, on the app's bundled .NET when <paramref name="dotnetRoot"/> is set (<see cref="LobbyDotnet"/>).</summary>
-    public static Process Start(LobbyProgram lobby, string? dotnetRoot)
+    public static Process Start(LobbyProgram lobby, string? dotnetRoot, bool cabinet = false)
     {
         var psi = new ProcessStartInfo(lobby.Exe)
         {
             WorkingDirectory = WorkingDir(lobby),
             UseShellExecute = false,
         };
-        AddPath(psi, lobby);
+        foreach (var a in CabinetLobby.Args(lobby.ProjectDir, cabinet))
+        {
+            psi.ArgumentList.Add(a);
+        }
         if (dotnetRoot != null)
         {
             LobbyDotnet.Apply(psi, dotnetRoot);

@@ -49,6 +49,9 @@ public interface IUiHost
         string pattern,
         string? startFolder = null
     );
+
+    /// <summary>The monitors, in desktop pixels.</summary>
+    IReadOnlyList<VrTableManager.Lobby.CabinetScreen> Screens();
     void HideForPlay();
     void ShowAfterPlay();
     void OpenExternal(string pathOrUrl);

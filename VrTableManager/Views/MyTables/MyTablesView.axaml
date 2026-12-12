@@ -26,9 +26,12 @@
                   ToolTip.Tip="For every table shown: fills in what's missing of its playfield video, loading video, attract audio and wheel art from the catalog's media packs, then can record playfield videos in VPX for the rest. Search or filter first to do only some tables." />
           <Button Content="{Binding App.Media.BatchRecordingText}" Command="{Binding App.Media.StopBatchRecordingCommand}" IsVisible="{Binding App.Media.IsBatchRecording}"
                   ToolTip.Tip="Stops the table that's being done (its download or VPX recording) and skips the rest" />
-          <Button Classes="primary" Content="◉  LAUNCH VR LOBBY" Command="{Binding App.Lobby.LaunchLobbyCommand}"
+          <Button Content="LAUNCH IN VR" Command="{Binding App.Lobby.LaunchVrLobbyCommand}"
+                  IsVisible="{Binding App.Lobby.LobbyCabinetMode}" IsEnabled="{Binding !App.Lobby.IsLobbyRunning}"
+                  ToolTip.Tip="The same lobby in your headset, for when you're wearing it" />
+          <Button Classes="primary" Content="{Binding App.Lobby.LaunchLobbyText}" Command="{Binding App.Lobby.LaunchLobbyCommand}"
                   IsEnabled="{Binding !App.Lobby.IsLobbyRunning}"
-                  ToolTip.Tip="Pick and play tables inside the headset. First time: downloads Godot (117 MB) and builds the lobby." />
+                  ToolTip.Tip="Pick and play tables in the lobby: in your headset, or on a pinball cabinet's screens. First time: downloads Godot (117 MB) and builds the lobby." />
         </StackPanel>
       </Grid>
       <TextBlock Foreground="{StaticResource Lamp}" FontWeight="SemiBold" Text="{Binding PlayStatus}" TextWrapping="Wrap"
