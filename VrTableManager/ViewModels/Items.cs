@@ -966,6 +966,9 @@ public sealed partial class AddonSlot : ObservableObject
     public InstalledItem Item { get; }
     public AddonKind Kind { get; }
 
+    /// <summary>This menu also offers the PuP display fix and its undo (<see cref="VrDmdFix"/>).</summary>
+    public bool ShowsDisplayFix => Kind is AddonKind.Pup or AddonKind.Backglass;
+
     public string Name =>
         Kind switch
         {

@@ -101,7 +101,7 @@ PinUP Player videos for the backglass, DMD and topper. In VR, VPX shows them on 
 
 - **What it does:** VPX 10.8.1's PinUP plugin reads packs from the table's own folder, so the pack goes in `pupvideos\<pack>\`. The app finds the actual pack folder anywhere in the download (the one with `screens.pup` and `playlists.pup`) and names it after what the table's script opens, so the script finds it. Only that folder is copied. Option `.bat` files and installers in the pack are never run.
 - **Future Pinball:** packs are installed to PinUP Player's shared `PUPVideos` folder, selected under **Setup → Future Pinball**. Setup detects common PinUP Player locations and offers the official Player-only install; PinUP Popper is not required. VPX packs remain table-local. The shared folder is used by all Future Pinball tables; removing a pack from one table leaves its files in place while another managed table still tracks that pack.
-- **Fix the PuP DMD for VR** in the **⋯** menu is for tables whose PuP DMD doesn't show on the VR cabinet in VPX 10.8.1. It switches the table's PuP display to VPX's Score View. The original table file is kept, and **Undo the PuP DMD fix** puts it back.
+- **Fix the PuP displays for VR** is for tables whose PuP DMD or backglass doesn't show on the VR cabinet in VPX 10.8.1 and later. The app offers it when you play such a table. The original table file is kept, and **Undo the PuP display fix** puts it back. Once you've used or declined it, you'll find it under the card's **PUP** and **BACKGLASS** buttons and in **⋯ → Add-ons**.
 
 ### Colour DMD
 
