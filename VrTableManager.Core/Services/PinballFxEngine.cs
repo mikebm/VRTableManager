@@ -414,9 +414,16 @@ public class ZenUevrEngine(ZenGame game) : IPinballEngine
                 { /* a locked or unreadable profile shouldn't stop the game */
                 }
             }
+            // Before injecting, which starts UEVR's log afresh: a session this app didn't see end.
+            ImportCamera(s);
             try
             {
-                ZenScripts.Apply(PfxSetup.ProfileDirFor(Game), s.ZenSteadyCamera);
+                ZenScripts.Apply(
+                    PfxSetup.ProfileDirFor(Game),
+                    s.ZenSteadyCamera,
+                    ZenCameraStore.Get(s, Game),
+                    s.ZenCameraKeys
+                );
             }
             catch
             { /* the game plays without it */
@@ -510,6 +517,7 @@ public class ZenUevrEngine(ZenGame game) : IPinballEngine
                         watch.WaitForExit();
                     }
 
+                    ImportCamera(s);
                     CloseQuietly(closing);
                     closing.Dispose();
                     CloseSteamVrIfStarted(s, closeSteamVr);
@@ -532,6 +540,18 @@ public class ZenUevrEngine(ZenGame game) : IPinballEngine
             injector?.Dispose();
             CloseSteamVrIfStarted(s, startedSteamVr);
             throw;
+        }
+    }
+
+    /// <summary>Keeps where the player put themselves in the game, from UEVR's log.</summary>
+    void ImportCamera(AppSettings s)
+    {
+        try
+        {
+            ZenCameraStore.ImportFromLog(s, Game, PfxSetup.ProfileDirFor(Game));
+        }
+        catch
+        { /* the saved placement stays as it was */
         }
     }
 

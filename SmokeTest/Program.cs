@@ -2890,17 +2890,20 @@ Console.WriteLine(
         var profileDir = Path.Combine(Path.GetDirectoryName(cfg)!, "profile");
         var script = Path.Combine(profileDir, "scripts", ZenScripts.CameraScript);
         ZenScripts.Apply(profileDir, true);
-        var installed = File.ReadAllText(script) == ZenScripts.CameraScriptText();
+        var plain = ZenScripts.CameraScriptText(new ZenCamera(), false);
+        var installed = File.ReadAllText(script) == plain;
         Check(
-            !System.Text.RegularExpressions.Regex.IsMatch(ZenScripts.CameraScriptText(), @"\b(json|fs|io)\."),
+            !System.Text.RegularExpressions.Regex.IsMatch(
+                ZenScripts.CameraScriptText(),
+                @"\b(json|fs|io)\."
+            ),
             "the camera script uses only what UEVR 1.05 gives a script (no json or files)"
         );
         File.WriteAllText(script, "-- edited");
         File.WriteAllText(Path.Combine(profileDir, "scripts", "mine.lua"), "-- mine");
         ZenScripts.Apply(profileDir, true);
         var replaced =
-            File.ReadAllText(script) == ZenScripts.CameraScriptText()
-            && File.ReadAllText(script + ".bak") == "-- edited";
+            File.ReadAllText(script) == plain && File.ReadAllText(script + ".bak") == "-- edited";
         ZenScripts.Apply(profileDir, false);
         Check(
             installed
@@ -2908,6 +2911,68 @@ Console.WriteLine(
                 && !File.Exists(script)
                 && File.Exists(Path.Combine(profileDir, "scripts", "mine.lua")),
             "the camera script is installed, keeps a changed copy, can be removed, and leaves other scripts alone"
+        );
+    }
+    {
+        var placed = new ZenCamera
+        {
+            Mode = "locked",
+            Height = -20,
+            Turn = 30,
+            Forward = 40,
+        };
+        var text = ZenScripts.CameraScriptText(placed, true);
+        Check(
+            ZenScripts.CameraScriptText(new ZenCamera(), false) == ZenScripts.CameraScriptText()
+                && text.Contains("START_FORWARD = \"locked\", -20, 30, 40")
+                && text.Contains("local KEYBOARD = true"),
+            "the saved placement and the keyboard choice are written into the camera script"
+        );
+
+        var cameraDir = Path.Combine(Path.GetDirectoryName(cfg)!, "camera");
+        var script = Path.Combine(cameraDir, "scripts", ZenScripts.CameraScript);
+        ZenScripts.Apply(cameraDir, true);
+        ZenScripts.Apply(cameraDir, true, placed, true);
+        Check(
+            File.ReadAllText(script) == text && !File.Exists(script + ".bak"),
+            "a new placement replaces the camera script without keeping a .bak"
+        );
+
+        const string line = "[2026-12-13 10:00:00.000] [UnrealVR] [info] [Plugin] VRTM camera: ";
+        Check(
+            ZenCamera.FromLog(
+                line
+                    + "cuts, height 10, turn 0, forward 0\r\n"
+                    + line
+                    + "locked, height -20, turn 390, forward 40\r\n"
+                    + line
+                    + "loaded in cuts mode\r\nsomething else\r\n"
+            ) == placed
+                && ZenCamera.FromLog(line + "loaded in cuts mode") == null
+                && ZenCamera.FromLog(line + "spin, height 1, turn 0, forward 0") == null,
+            "the last placement in UEVR's log is read, and a session without a button press gives none"
+        );
+
+        var settingsPath = Path.Combine(cameraDir, "settings.json");
+        var cameraSettings = AppSettings.LoadFrom(settingsPath);
+        File.WriteAllText(
+            Path.Combine(cameraDir, "log.txt"),
+            line + "locked, height -20, turn 30, forward 40\n"
+        );
+        ZenCameraStore.ImportFromLog(cameraSettings, ZenGames.PinballFx, cameraDir);
+        var imported = ZenCameraStore.Get(AppSettings.LoadFrom(settingsPath), ZenGames.PinballFx);
+        var other = ZenCameraStore.Get(cameraSettings, ZenGames.PinballM);
+        ZenCameraStore.Set(
+            cameraSettings,
+            ZenGames.PinballFx,
+            new ZenCamera { Height = 50, SavedUtc = DateTime.UtcNow.AddMinutes(1) }
+        );
+        ZenCameraStore.ImportFromLog(cameraSettings, ZenGames.PinballFx, cameraDir);
+        Check(
+            imported with { SavedUtc = default } == placed
+                && other == new ZenCamera()
+                && ZenCameraStore.Get(cameraSettings, ZenGames.PinballFx).Height == 50,
+            "the placement is saved for its game, and an older log doesn't undo a change made in Setup"
         );
     }
     Check(

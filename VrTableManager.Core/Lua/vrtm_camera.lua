@@ -11,6 +11,9 @@
 --   X                 recenter on where your head is facing
 --   B                 undo your height, turn and move
 --
+-- With the keyboard turned on in Setup (Num Lock on): keypad 8 / 2 raise and lower, 4 / 6 turn,
+-- 9 / 3 move forward and back, 5 recenters, 0 undoes, 7 changes the mode.
+--
 --   cuts    hold the view while the game's camera is moving, then jump to where it stops
 --   locked  hold the view as it is now
 --   off     the game's own camera
@@ -28,9 +31,18 @@ local STEP_TURN = 15.0 -- degrees per press
 local UP, DOWN, LEFT, RIGHT = 0x0001, 0x0002, 0x0004, 0x0008
 local BACK, LB, RB, B, X, Y = 0x0020, 0x0100, 0x0200, 0x2000, 0x4000, 0x8000
 
--- UEVR 1.05 gives scripts no json or file access, so all of this starts afresh each launch.
+-- UEVR 1.05 gives scripts no json or file access. The app writes your saved placement into the two
+-- lines below before each launch, and reads changes back from the log lines this script writes.
+local START_MODE, START_HEIGHT, START_TURN, START_FORWARD = "cuts", 0, 0, 0
+local KEYBOARD = false
+
 local mode = 1
-local height, turn, forward = 0.0, 0.0, 0.0
+for index, name in ipairs(MODES) do
+    if name == START_MODE then
+        mode = index
+    end
+end
+local height, turn, forward = START_HEIGHT, START_TURN, START_FORWARD
 
 local shown, sample, sample_at, moved_at
 
@@ -131,4 +143,56 @@ uevr.sdk.callbacks.on_xinput_get_state(function(retval, user_index, state)
     held = now_held
 end)
 
-log("loaded, " .. MODES[mode])
+-- The keyboard, when turned on in Setup. UEVR 1.05 has no key events for scripts, so this asks the
+-- game's player controller which keys are down. The game still sees them too.
+local KEYS = {
+    { "NumPadSeven", Y },
+    { "NumPadEight", UP },
+    { "NumPadTwo", DOWN },
+    { "NumPadFour", LEFT },
+    { "NumPadSix", RIGHT },
+    { "NumPadNine", RB },
+    { "NumPadThree", LB },
+    { "NumPadFive", X },
+    { "NumPadZero", B },
+}
+
+if KEYBOARD then
+    local key, broken
+    local down = {}
+    local function poll()
+        if not key then
+            local struct = uevr.api:find_uobject("ScriptStruct /Script/InputCore.Key")
+            if not struct then
+                return
+            end
+            key = StructObject.new(struct)
+        end
+        local controller = uevr.api:get_player_controller(0)
+        if not controller then
+            return
+        end
+        for _, entry in ipairs(KEYS) do
+            key.KeyName = entry[1]
+            local now = controller:IsInputKeyDown(key)
+            if now and not down[entry[1]] then
+                press(entry[2])
+            end
+            down[entry[1]] = now
+        end
+    end
+
+    uevr.sdk.callbacks.on_pre_engine_tick(function()
+        if broken then
+            return
+        end
+        local ok, problem = pcall(poll)
+        if not ok then
+            broken = true
+            log("keyboard stopped: " .. tostring(problem))
+        end
+    end)
+end
+
+-- Worded unlike a press, so the app doesn't take these starting values for a change.
+log("loaded in " .. MODES[mode] .. " mode" .. (KEYBOARD and ", with the keyboard" or ""))
