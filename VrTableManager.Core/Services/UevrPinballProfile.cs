@@ -39,8 +39,13 @@ public static class UevrPinballProfile
             "false",
             "Menus stay put in the room instead of pinned to your head, so you can look at them and read them. Recenter your view to bring them back in front of you."
         ),
-        new("UI_Distance", "2.000000", "Menus 2 m away, UEVR's default distance."),
-        new("UI_Size", "2.500000", "Menus larger than UEVR's default so the text is readable."),
+        new("UI_Distance", "3.500000", "Menus 3.5 m away, so they aren't in your face."),
+        new("UI_Size", "3.500000", "Menus sized up to stay readable at that distance."),
+        new(
+            "VR_Compatibility_SkipUObjectArrayInit",
+            "false",
+            "UEVR's default. An earlier version turned this on against a startup crash; it didn't help."
+        ),
         new(
             "VR_ControllersAllowed",
             "false",

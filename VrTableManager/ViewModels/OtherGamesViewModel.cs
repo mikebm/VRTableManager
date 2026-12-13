@@ -123,6 +123,9 @@ public sealed partial class OtherGamesViewModel(MainViewModel app) : ChildViewMo
         }
     }
 
+    partial void OnZenSteadyCameraChanged(bool value) =>
+        SaveSetting(s => s.ZenSteadyCamera = value);
+
     partial void OnCloseSteamVrOnZenExitChanged(bool value) =>
         SaveSetting(s => s.CloseSteamVrOnZenExit = value);
 
@@ -143,6 +146,7 @@ public sealed partial class OtherGamesViewModel(MainViewModel app) : ChildViewMo
         ApplyPinballUevrProfile = s.ApplyPinballUevrProfile;
         ShowZenReminder = s.ShowZenReminder;
         CloseSteamVrOnZenExit = s.CloseSteamVrOnZenExit;
+        ZenSteadyCamera = s.ZenSteadyCamera;
         ZenRuntimeIndex = Math.Max(0, Array.IndexOf(ZenRuntimeValues, s.ZenRuntime));
     }
 
@@ -218,6 +222,9 @@ public sealed partial class OtherGamesViewModel(MainViewModel app) : ChildViewMo
 
     [ObservableProperty]
     public partial bool CloseSteamVrOnZenExit { get; set; }
+
+    [ObservableProperty]
+    public partial bool ZenSteadyCamera { get; set; }
 
     [ObservableProperty]
     public partial int ZenRuntimeIndex { get; set; }

@@ -2886,6 +2886,30 @@ Console.WriteLine(
             "a game counts as loaded only after three quiet seconds of disk and memory"
         );
     }
+    {
+        var profileDir = Path.Combine(Path.GetDirectoryName(cfg)!, "profile");
+        var script = Path.Combine(profileDir, "scripts", ZenScripts.CameraScript);
+        ZenScripts.Apply(profileDir, true);
+        var installed = File.ReadAllText(script) == ZenScripts.CameraScriptText();
+        Check(
+            !System.Text.RegularExpressions.Regex.IsMatch(ZenScripts.CameraScriptText(), @"\b(json|fs|io)\."),
+            "the camera script uses only what UEVR 1.05 gives a script (no json or files)"
+        );
+        File.WriteAllText(script, "-- edited");
+        File.WriteAllText(Path.Combine(profileDir, "scripts", "mine.lua"), "-- mine");
+        ZenScripts.Apply(profileDir, true);
+        var replaced =
+            File.ReadAllText(script) == ZenScripts.CameraScriptText()
+            && File.ReadAllText(script + ".bak") == "-- edited";
+        ZenScripts.Apply(profileDir, false);
+        Check(
+            installed
+                && replaced
+                && !File.Exists(script)
+                && File.Exists(Path.Combine(profileDir, "scripts", "mine.lua")),
+            "the camera script is installed, keeps a changed copy, can be removed, and leaves other scripts alone"
+        );
+    }
     Check(
         UevrPinballProfile.Settings.Any(s => s.Key == "UI_FollowView" && s.Value == "false"),
         "menus are placed in the room, not pinned to the head"

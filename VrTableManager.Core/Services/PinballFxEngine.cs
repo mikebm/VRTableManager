@@ -414,6 +414,14 @@ public class ZenUevrEngine(ZenGame game) : IPinballEngine
                 { /* a locked or unreadable profile shouldn't stop the game */
                 }
             }
+            try
+            {
+                ZenScripts.Apply(PfxSetup.ProfileDirFor(Game), s.ZenSteadyCamera);
+            }
+            catch
+            { /* the game plays without it */
+            }
+
             // Set the runtime from Setup, so UEVR's own window isn't needed every launch.
             try
             {
@@ -470,6 +478,7 @@ public class ZenUevrEngine(ZenGame game) : IPinballEngine
             if (vr)
             {
                 Note(await GameReadiness.WaitAsync(running, Game.Title, ct));
+                KeepLastUevrLog();
                 // Attaches to the running game at once, with the runtime it has saved.
                 injector = Process.Start(
                     new ProcessStartInfo(PfxSetup.InjectorPath(s), $"--attach={processName}")
@@ -540,6 +549,40 @@ public class ZenUevrEngine(ZenGame game) : IPinballEngine
         }
         catch
         { /* leave it open rather than fail the launch */
+        }
+    }
+
+    /// <summary>
+    /// UEVR overwrites its log at each injection. Keep the last few, named by when they were
+    /// written, so a launch that crashed can be compared with one that worked.
+    /// </summary>
+    void KeepLastUevrLog()
+    {
+        try
+        {
+            var dir = PfxSetup.ProfileDirFor(Game);
+            var log = Path.Combine(dir, "log.txt");
+            if (!File.Exists(log))
+            {
+                return;
+            }
+
+            var kept = Path.Combine(dir, "vrtm-logs");
+            Directory.CreateDirectory(kept);
+            File.Copy(
+                log,
+                Path.Combine(kept, $"{File.GetLastWriteTime(log):yyyyMMdd-HHmmss}.txt"),
+                overwrite: true
+            );
+            foreach (
+                var old in Directory.GetFiles(kept, "*.txt").OrderByDescending(f => f).Skip(10)
+            )
+            {
+                File.Delete(old);
+            }
+        }
+        catch
+        { /* a log is never worth failing a launch for */
         }
     }
 
