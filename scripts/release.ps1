@@ -136,6 +136,10 @@ function RunOnShippedDotnet($exe, [string[]] $arguments, [int] $expectedExit, $w
     Write-Host "$what runs on the release's .NET $runtimeVersion"
 }
 
+Step "Building the UEVR plugins"
+# Pinball FX / M in VR (Plugins\, C++): built first so the publish picks them up.
+foreach ($plugin in 'PfxFix', 'PfxPanels') { & (Join-Path $root "Plugins\$plugin\build.ps1") }
+
 Step "Publishing the manager (win-x64, on the .NET $runtimeVersion laid out beside it)"
 if (Test-Path $out) { Remove-Item $out -Recurse -Force }
 Run dotnet @('publish', $managerProj, '-c', 'Release', '-r', 'win-x64', '--self-contained', 'false',
@@ -149,6 +153,9 @@ foreach ($f in @('coreclr.dll', 'hostpolicy.dll', 'System.Private.CoreLib.dll', 
 }
 # Exits 11 ("nothing to record") without its arguments: the manager's code ran, and on which .NET is in the trace.
 RunOnShippedDotnet (Join-Path $stage 'VrTableManager.exe') @('--record-rom-audio') 11 'The manager'
+foreach ($f in 'pfx_fix.dll', 'pfx_panels.dll') {
+    if (-not (Test-Path (Join-Path $stage "uevr-plugin\$f"))) { throw "The publish didn't include uevr-plugin\$f" }
+}
 
 Step "Exporting the VR lobby"
 $lobbySrc = Join-Path $root 'VrLobby'

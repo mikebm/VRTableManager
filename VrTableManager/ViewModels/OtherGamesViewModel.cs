@@ -126,11 +126,24 @@ public sealed partial class OtherGamesViewModel(MainViewModel app) : ChildViewMo
     partial void OnZenSteadyCameraChanged(bool value)
     {
         SaveSetting(s => s.ZenSteadyCamera = value);
-        OnPropertyChanged(nameof(PinballProfileSummary));
         App.RefreshSetupStatus();
     }
 
     partial void OnZenCameraKeysChanged(bool value) => SaveSetting(s => s.ZenCameraKeys = value);
+
+    partial void OnZenVrPanelsChanged(bool value)
+    {
+        SaveSetting(s => s.ZenVrPanels = value);
+        if (!value)
+        {
+            foreach (var g in ZenGames.All)
+            {
+                PinballCabinet.TearDown(g);
+            }
+        }
+
+        ZenVrPanelsProblem = value ? PinballCabinet.Problem() : "";
+    }
 
     ZenCameraViewModel? _pfxCamera,
         _pmCamera;
@@ -161,6 +174,8 @@ public sealed partial class OtherGamesViewModel(MainViewModel app) : ChildViewMo
         CloseSteamVrOnZenExit = s.CloseSteamVrOnZenExit;
         ZenSteadyCamera = s.ZenSteadyCamera;
         ZenCameraKeys = s.ZenCameraKeys;
+        ZenVrPanels = s.ZenVrPanels;
+        ZenVrPanelsProblem = ZenVrPanels ? PinballCabinet.Problem() : "";
         // ReloadSettings (after a restore) passes a fresh copy; the manager's own must match it.
         Settings.ZenCameras = s.ZenCameras;
         ZenRuntimeIndex = Math.Max(0, Array.IndexOf(ZenRuntimeValues, s.ZenRuntime));
@@ -250,18 +265,24 @@ public sealed partial class OtherGamesViewModel(MainViewModel app) : ChildViewMo
     [ObservableProperty]
     public partial int ZenRuntimeIndex { get; set; }
 
+    [ObservableProperty]
+    public partial bool ZenVrPanels { get; set; }
+
+    [ObservableProperty]
+    public partial string ZenVrPanelsProblem { get; set; } = "";
+
     /// <summary>The pinball UEVR settings, with why each one is set (shown on Setup).</summary>
     public string PinballProfileSummary =>
         string.Join(
             "\n",
-            UevrPinballProfile.SettingsFor(Settings.ZenSteadyCamera).Select(s => $"• {s.Key} = {s.Value}: {s.Why}")
+            UevrPinballProfile.Settings.Select(s => $"• {s.Key} = {s.Value}: {s.Why}")
         );
 
     string DescribeUevrProfile(ZenGame g)
     {
         var parts = new List<string>
         {
-            UevrPinballProfile.IsApplied(g, Settings.ZenSteadyCamera) ? "Pinball settings are in its UEVR profile."
+            UevrPinballProfile.IsApplied(g) ? "Pinball settings are in its UEVR profile."
             : Settings.ApplyPinballUevrProfile
                 ? "Pinball settings will be applied at the next VR launch."
             : "Pinball settings are off; UEVR uses its own.",
@@ -290,7 +311,7 @@ public sealed partial class OtherGamesViewModel(MainViewModel app) : ChildViewMo
         string msg;
         try
         {
-            var r = UevrPinballProfile.Apply(g, Settings.ZenSteadyCamera);
+            var r = UevrPinballProfile.Apply(g);
             msg =
                 r.Changed.Count == 0
                     ? "✓ Already on pinball defaults."

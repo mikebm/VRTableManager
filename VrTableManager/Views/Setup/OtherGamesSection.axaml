@@ -71,10 +71,14 @@
                 </StackPanel>
                 <CheckBox Content="Apply pinball settings to UEVR before each VR launch (recommended)" IsChecked="{Binding ApplyPinballUevrProfile}" />
                 <CheckBox Content="Show the 'before you start' checklist before launching" IsChecked="{Binding ShowZenReminder}" />
-                <CheckBox Content="Stop the game's camera flying about, and let me place myself (off may avoid a crash at startup)" IsChecked="{Binding ZenSteadyCamera}" />
+                <CheckBox Content="Stop the game's camera flying about, and let me place myself" IsChecked="{Binding ZenSteadyCamera}" />
                 <CheckBox Content="Also place myself with the number pad (experimental)" IsChecked="{Binding ZenCameraKeys}" IsEnabled="{Binding ZenSteadyCamera}" />
                 <TextBlock Classes="muted" TextWrapping="Wrap"
-                           Text="Pinball FX can crash as it starts under UEVR; turning the camera script off may avoid that, with the pinball settings below applied. With it on, hold Back in the game and press: D-pad up or down for height, left or right to turn, LB or RB to move back or forward, X to recenter, B to undo, Y to change the camera. With the number pad (Num Lock on): 8 and 2 height, 4 and 6 turn, 9 and 3 forward and back, 5 recenter, 0 undo, 7 camera. Each game's position is remembered and shown below. Height and forward are in game units, about a centimetre; turn is in degrees. None of it applies with the camera set to Off." />
+                           Text="With it on, hold Back in the game and press: D-pad up or down for height, left or right to turn, LB or RB to move back or forward, X to recenter, B to undo, Y to change the camera. With the number pad (Num Lock on): 8 and 2 height, 4 and 6 turn, 9 and 3 forward and back, 5 recenter, 0 undo, 7 camera. Each game's position is remembered and shown below. Height and forward are in game units, about a centimetre; turn is in degrees. None of it applies with the camera set to Off." />
+                <CheckBox Content="Show the DMD and backglass in VR (experimental)" IsChecked="{Binding ZenVrPanels}" />
+                <TextBlock Classes="muted" TextWrapping="Wrap"
+                           Text="For a VR launch, turns on the game's cabinet mode so it draws them in their own windows, and shows those in the headset. Your cabinet settings are put back when you quit." />
+                <TextBlock Classes="body" Foreground="{StaticResource Lamp}" TextWrapping="Wrap" Text="{Binding ZenVrPanelsProblem}" IsVisible="{Binding ZenVrPanelsProblem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                 <CheckBox Content="Close SteamVR when the game exits, if this app started it" IsChecked="{Binding CloseSteamVrOnZenExit}" />
                 <Expander Header="What gets set, and why" Padding="0,8,0,0">
                   <TextBlock Classes="mono" FontSize="11.5" TextWrapping="Wrap" LineHeight="19" Text="{Binding PinballProfileSummary}" />

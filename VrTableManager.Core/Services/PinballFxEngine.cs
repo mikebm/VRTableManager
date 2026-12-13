@@ -408,12 +408,26 @@ public class ZenUevrEngine(ZenGame game) : IPinballEngine
             {
                 try
                 {
-                    UevrPinballProfile.Apply(Game, s.ZenSteadyCamera);
+                    UevrPinballProfile.Apply(Game);
                 }
                 catch
                 { /* a locked or unreadable profile shouldn't stop the game */
                 }
             }
+            // Fixes the bug in UEVR that crashes these games as they start.
+            try
+            {
+                var fix = UevrPlugins.Shipped(UevrPlugins.StartupFix);
+                if (File.Exists(fix))
+                {
+                    UevrPlugins.Install(PfxSetup.ProfileDirFor(Game), fix);
+                }
+            }
+            catch (Exception e)
+            {
+                Note("startup crash fix not installed: " + e.Message);
+            }
+
             // Before injecting, which starts UEVR's log afresh: a session this app didn't see end.
             ImportCamera(s);
             try
@@ -450,6 +464,28 @@ public class ZenUevrEngine(ZenGame game) : IPinballEngine
                 await SteamVrSession.StartAsync(TimeSpan.FromSeconds(90), ct);
                 startedSteamVr = true;
             }
+        }
+
+        var cabinet = PinballCabinet.SettingsPath(found.InstallDir, processName);
+        if (vr && s.ZenVrPanels)
+        {
+            try
+            {
+                PinballCabinet.SetUp(
+                    cabinet,
+                    PfxSetup.ProfileDirFor(Game),
+                    UevrPlugins.Shipped(UevrPlugins.Panels)
+                );
+            }
+            catch (Exception e)
+            {
+                Note("no DMD and backglass: " + e.Message);
+            }
+        }
+        else
+        {
+            // A desktop launch, or the option off: the player's own cabinet settings again.
+            PinballCabinet.TearDown(cabinet, PfxSetup.ProfileDirFor(Game));
         }
 
         Process? running = null;
@@ -518,6 +554,7 @@ public class ZenUevrEngine(ZenGame game) : IPinballEngine
                     }
 
                     ImportCamera(s);
+                    RestoreCabinet(cabinet);
                     CloseQuietly(closing);
                     closing.Dispose();
                     CloseSteamVrIfStarted(s, closeSteamVr);
@@ -538,6 +575,7 @@ public class ZenUevrEngine(ZenGame game) : IPinballEngine
             running?.Dispose();
             CloseQuietly(injector);
             injector?.Dispose();
+            RestoreCabinet(cabinet);
             CloseSteamVrIfStarted(s, startedSteamVr);
             throw;
         }
@@ -552,6 +590,19 @@ public class ZenUevrEngine(ZenGame game) : IPinballEngine
         }
         catch
         { /* the saved placement stays as it was */
+        }
+    }
+
+    /// <summary>Puts back the cabinet settings changed for the DMD and backglass.</summary>
+    void RestoreCabinet(string ini)
+    {
+        try
+        {
+            PinballCabinet.Restore(ini);
+        }
+        catch (Exception e)
+        { /* the kept copy stays, and the next launch tries again */
+            Note("cabinet settings not put back: " + e.Message);
         }
     }
 

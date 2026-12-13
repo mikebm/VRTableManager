@@ -2800,13 +2800,13 @@ Console.WriteLine(
     var after = File.ReadAllLines(cfg)
         .Where(l => l.Contains('='))
         .ToDictionary(l => l[..l.IndexOf('=')], l => l[(l.IndexOf('=') + 1)..]);
-    var ours = UevrPinballProfile.SettingsFor(true).Select(s => s.Key).ToHashSet();
+    var ours = UevrPinballProfile.Settings.Select(s => s.Key).ToHashSet();
     Check(
         r1.BackedUp && File.ReadAllLines(bak).Where(l => l.Contains('=')).Count() == before.Count,
         "first apply backs up the original profile"
     );
     Check(
-        UevrPinballProfile.SettingsFor(true).All(s => after[s.Key] == s.Value),
+        UevrPinballProfile.Settings.All(s => after[s.Key] == s.Value),
         "all pinball settings written"
     );
     Check(
@@ -2977,26 +2977,41 @@ Console.WriteLine(
     }
     Check(
         UevrPinballProfile
-            .SettingsFor(true)
+            .Settings
             .Any(s => s.Key == "UI_FollowView" && s.Value == "false"),
         "menus are placed in the room, not pinned to the head"
     );
     {
-        static string Skip(bool steady) =>
-            UevrPinballProfile
-                .SettingsFor(steady)
-                .Single(s => s.Key == UevrPinballProfile.SkipScanKey)
-                .Value;
-        var scanCfg = Path.Combine(Path.GetDirectoryName(cfg)!, "scan", "config.txt");
-        var scanBak = scanCfg + ".bak";
-        UevrPinballProfile.ApplyTo(scanCfg, scanBak, steadyCamera: false);
-        var off = File.ReadAllLines(scanCfg).Contains($"{UevrPinballProfile.SkipScanKey}=true");
-        UevrPinballProfile.ApplyTo(scanCfg, scanBak, steadyCamera: true);
-        var on = File.ReadAllLines(scanCfg).Contains($"{UevrPinballProfile.SkipScanKey}=false");
+        // DMD and backglass in VR: the game's own cabinet settings are put back as they were.
+        var cabRoot = Path.Combine(Path.GetDirectoryName(cfg)!, "cabinet");
+        var cabIni = PinballCabinet.SettingsPath(cabRoot, "PinballFX-Win64-Shipping");
+        var profile = Path.Combine(cabRoot, "profile");
+        var shipped = Path.Combine(cabRoot, UevrPlugins.Panels);
+        Directory.CreateDirectory(Path.GetDirectoryName(cabIni)!);
+        File.WriteAllText(shipped, "dll");
+        var original = "; a real cabinet\r\n[General]\r\nCabinetEnabled=False\r\n";
+        File.WriteAllText(cabIni, original);
+        PinballCabinet.SetUp(cabIni, profile, shipped);
+        PinballCabinet.SetUp(cabIni, profile, shipped);
+        var on = IniFile.Read(cabIni);
+        var turnedOn =
+            on[("General", "CabinetEnabled")] == "True"
+            && on[("BackglassWindow", "Width")] == "960"
+            && on[("DotMatrixWindow", "ExternalDevice")] == "False"
+            && File.Exists(UevrPlugins.Installed(profile, UevrPlugins.Panels));
+        PinballCabinet.TearDown(cabIni, profile);
+        PinballCabinet.TearDown(cabIni, profile);
         Check(
-            Skip(true) == "false" && Skip(false) == "true" && off && on,
-            "UEVR's object scan is skipped only with the steady camera off"
+            cabIni.EndsWith(Path.Combine("PinballFX", "Mods", "Cabinet", "Settings.ini"))
+                && turnedOn
+                && File.ReadAllText(cabIni) == original
+                && !File.Exists(UevrPlugins.Installed(profile, UevrPlugins.Panels)),
+            "cabinet mode is on for a VR launch, and the player's settings come back byte for byte"
         );
+        File.Delete(cabIni);
+        PinballCabinet.TurnOn(cabIni);
+        PinballCabinet.Restore(cabIni);
+        Check(!File.Exists(cabIni), "a cabinet settings file that wasn't there is taken away again");
     }
     Console.WriteLine(
         $"   pinball settings changed {r1.Changed.Count} of {ours.Count} keys: {string.Join(", ", r1.Changed)}"

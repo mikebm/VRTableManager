@@ -54,9 +54,19 @@ UEVR 1.05 gives scripts no key presses, so the script asks the game which keys a
 
 There aren't any. UEVR 1.05 gives a script no way to ask which table is loaded. It could only be found by searching the game's internal objects, and which of them names the table isn't known. That search is also what the startup crash below is in.
 
-## If the game crashes as it starts
+## The DMD and backglass (experimental)
 
-UEVR 1.05 can crash while it searches the game's objects at startup. Turning **Stop the game's camera flying about** off **may** avoid it: the app then removes its script and tells UEVR to skip that search (`VR_Compatibility_SkipUObjectArrayInit`). This hasn't been tested. Leave **Apply pinball settings to UEVR before each VR launch** ticked, or the setting isn't written. Another script in the game's UEVR profile that changes the view may bring the crash back.
+Tick **Show the DMD and backglass in VR** under **Setup → Pinball FX & M**. It is off by default, and it has not been tried with the game or in a headset yet.
+
+The game has a cabinet mode that draws the DMD and backglass in windows of their own. For a VR launch, the app turns that mode on in the game's `Mods\Cabinet\Settings.ini`, and a plugin (`pfx_panels.dll`, in the game's UEVR profile) copies the two windows onto the screen UEVR shows menus on: the backglass at the top, the DMD under it.
+
+Your own `Settings.ini`, including a real cabinet's setup, is kept as `Settings.ini.vrtm-original` and put back when the game exits. If the app was closed first, it is put back at the next launch from the app, or when you untick the option. Until then, starting the game from Steam shows the cabinet windows.
+
+If something doesn't show, UEVR's log (`log.txt` in the profile folder) lists the windows the game opened, on lines starting `VRTM panels:`. `plugins\pfx_panels.ini` in the same folder sets where each panel sits.
+
+## The startup crash
+
+UEVR 1.05 has a bug that crashed Pinball FX a few seconds after injection, about half the time. Before each VR launch the app puts a small plugin, `pfx_fix.dll`, in the game's UEVR profile, which corrects that one step while the game runs. UEVR's own files are not changed. In testing without a headset, the game crashed in 3 of 6 launches without it and in none of 12 with it. A different version of UEVR is left alone, and its log then says so (`VRTM fix:`).
 
 The app keeps UEVR's last few logs in `vrtm-logs` in the game's UEVR profile folder (**OPEN PROFILE FOLDER**), to compare a launch that crashed with one that worked.
 
@@ -67,7 +77,7 @@ Before each VR launch, from the app or the VR lobby, the app writes a handful of
 - the table stays level instead of tilting with your head;
 - menus stay put in the room, 3.5 m away and sized to be readable;
 - the Quest controllers are off for the game, and UEVR's own menu only opens on a long thumbstick press, closed at start;
-- UEVR's startup object search is skipped only when the camera script is off (see above).
+- UEVR's startup object search runs as usual (an earlier version skipped it to avoid the crash).
 
 Nothing else in the profile changes, and your original profile is backed up the first time. Under **Setup → Pinball FX & M**, each game has **RESET TO PINBALL DEFAULTS** and **RESTORE MY ORIGINAL**. Untick **Apply pinball settings to UEVR before each VR launch** to leave the profile alone completely, and untick **Show the 'before you start' checklist before launching** to skip the checklist.
 

@@ -96,6 +96,9 @@ public sealed class AppSettings
     /// <summary>Let the keyboard move the camera too. It asks the game which keys are down, so it's opt-in.</summary>
     public bool ZenCameraKeys { get; set; }
 
+    /// <summary>Show the game's DMD and backglass in VR for Pinball FX / M.</summary>
+    public bool ZenVrPanels { get; set; }
+
     /// <summary>Close SteamVR when Pinball FX / M exits, if this app started it for the launch.</summary>
     public bool CloseSteamVrOnZenExit { get; set; } = true;
 

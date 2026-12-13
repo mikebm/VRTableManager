@@ -8,6 +8,7 @@ This is for working on the code. If you just want to play, the [README](README.m
 - [.NET 10 SDK](https://dotnet.microsoft.com/download)
 - [Godot 4.7.2 .NET](https://godotengine.org/download) for the VR lobby. It has to be the .NET edition, since the lobby is C#.
 - A headset with an OpenXR runtime, and the pinball games themselves, if you want to play. You don't need any of that to build, run the tests, or open the lobby on the desktop.
+- Optional: Visual Studio Build Tools with **Desktop development with C++**, for the two UEVR plugins in `Plugins\` (Pinball FX / M in VR). Build them with `Plugins\PfxFix\build.ps1` and `Plugins\PfxPanels\build.ps1` before building the app; without them the app builds and runs, minus those two features. `scripts\release.ps1` needs them.
 
 ## Build and run
 

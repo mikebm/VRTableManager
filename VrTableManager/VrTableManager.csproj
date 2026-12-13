@@ -15,6 +15,11 @@
     <AvaloniaResource Include="Assets\**" />
   </ItemGroup>
 
+  <!-- UEVR plugins for Pinball FX / M, built by Plugins\*\build.ps1 (C++). A build without them just lacks those features. -->
+  <ItemGroup>
+    <None Include="..\Plugins\*\bin\pfx_*.dll" Link="uevr-plugin\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="Avalonia" Version="12.1.4" />
     <!-- Windows only: Avalonia.Win32 and Skia, not Avalonia.Desktop, which also brings the Linux (X11, FreeDesktop,

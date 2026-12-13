@@ -1,0 +1,223 @@
+// VR Table Manager's UEVR plugin: shows Pinball FX / M's cabinet-mode DMD and backglass windows in
+// the headset, by copying their picture into the texture UEVR shows the game's menus on.
+//
+// It uses UEVR's C interface directly and registers only "present" and "device reset". The C++
+// wrapper (Plugin.hpp) registers every callback, including the camera ones that make UEVR scan the
+// game's internals, which Pinball FX can crash on.
+
+#include "panels.h"
+
+#include <dxgi.h>
+
+#include <atomic>
+#include <fstream>
+#include <iterator>
+#include <mutex>
+#include <sstream>
+
+#include "third_party/uevr/API.h"
+
+namespace {
+
+using panels::Image;
+
+const UEVR_PluginInitializeParam* g_param = nullptr;
+HMODULE g_module = nullptr;
+panels::Settings g_settings;
+// Never destroyed at exit: releasing Direct3D objects while the process is being torn down can crash.
+panels::Painter* g_painter = nullptr;
+bool g_failed = false;
+
+// Set by the present callback for the capture thread.
+std::atomic<HWND> g_mainWindow{nullptr};
+std::atomic<int> g_textureWidth{0};
+std::atomic<int> g_textureHeight{0};
+
+// What to draw, already at the size it is drawn.
+struct Panel {
+    Image image;
+    panels::Box box{};
+};
+std::mutex g_lock;
+Panel g_panels[panels::PanelCount];
+
+std::string Narrow(const std::wstring& text) {
+    const int length = WideCharToMultiByte(CP_UTF8, 0, text.c_str(), -1, nullptr, 0, nullptr, nullptr);
+    std::string out(length > 0 ? length - 1 : 0, '\0');
+    if (length > 1) {
+        WideCharToMultiByte(CP_UTF8, 0, text.c_str(), -1, out.data(), length, nullptr, nullptr);
+    }
+    return out;
+}
+
+void Log(const std::string& text) {
+    g_param->functions->log_info("VRTM panels: %s", text.c_str());
+}
+
+Image Block(int width, int height, uint32_t colour) {
+    Image image;
+    image.width = width;
+    image.height = height;
+    image.pixels.assign(static_cast<size_t>(width) * height, colour);
+    return image;
+}
+
+// Finds the windows, photographs and resizes them, about 30 times a second, away from the game's
+// threads.
+DWORD WINAPI CaptureLoop(LPVOID) {
+    std::string seen;
+    for (;;) {
+        const auto main = g_mainWindow.load();
+        const int width = g_textureWidth, height = g_textureHeight;
+        if (!main || width <= 0) {
+            Sleep(100);
+            continue;
+        }
+        HWND chosen[panels::PanelCount]{};
+        if (!g_settings.testPattern) {
+            const auto windows = panels::WindowsOfThisProcess();
+            panels::ChooseWindows(windows, main, g_settings, chosen);
+
+            // Logged when it changes, so a test run shows what the game opened.
+            std::ostringstream now;
+            for (const auto& w : windows) {
+                now << "["
+                    << (w.handle == main        ? "main"
+                        : w.handle == chosen[0] ? "backglass"
+                        : w.handle == chosen[1] ? "dmd"
+                                                : "other")
+                    << " \"" << Narrow(w.title) << "\" " << Narrow(w.className) << " " << w.width << "x" << w.height
+                    << "] ";
+            }
+            if (now.str() != seen) {
+                seen = now.str();
+                Log("windows: " + seen);
+            }
+        }
+
+        for (int i = 0; i < panels::PanelCount; i++) {
+            Panel panel;
+            Image picture;
+            if (g_settings.testPattern) {
+                picture = Block(g_settings.windowWidth[i], g_settings.windowHeight[i],
+                                i == 0 ? 0xFF2060C0 : 0xFF20C060);
+            } else if (chosen[i]) {
+                panels::Capture(chosen[i], picture);
+            }
+            if (!picture.empty()) {
+                panel.box = panels::Fit(g_settings.place[i], width, height, picture.width, picture.height);
+                panel.image = panels::Scale(picture, panel.box.w, panel.box.h);
+            }
+            std::lock_guard<std::mutex> hold(g_lock);
+            g_panels[i] = std::move(panel);
+        }
+        Sleep(chosen[0] || chosen[1] ? 33 : 500);
+    }
+}
+
+void OnDeviceReset() {
+    delete g_painter;
+    g_painter = nullptr;
+    g_failed = false;
+    g_mainWindow = nullptr;
+}
+
+void OnPresent() {
+    const auto renderer = g_param->renderer;
+    if (g_failed || renderer->renderer_type != UEVR_RENDERER_D3D12) {
+        return;
+    }
+    if (!g_mainWindow.load()) {
+        DXGI_SWAP_CHAIN_DESC chain{};
+        if (renderer->swapchain && SUCCEEDED(static_cast<IDXGISwapChain*>(renderer->swapchain)->GetDesc(&chain))) {
+            g_mainWindow = chain.OutputWindow;
+        }
+    }
+
+    const auto texture = g_param->sdk->stereo_hook->get_ui_render_target();
+    if (!texture) {
+        return;
+    }
+    const auto target = static_cast<ID3D12Resource*>(g_param->sdk->frhitexture2d->get_native_resource(texture));
+    if (!target) {
+        return;
+    }
+    const auto desc = target->GetDesc();
+    g_textureWidth = static_cast<int>(desc.Width);
+    g_textureHeight = static_cast<int>(desc.Height);
+
+    std::string error;
+    if (!g_painter) {
+        auto painter = new panels::Painter();
+        if (!painter->Init(static_cast<ID3D12Device*>(renderer->device),
+                           static_cast<ID3D12CommandQueue*>(renderer->command_queue), error)) {
+            delete painter;
+            Log("off: " + error);
+            g_failed = true;
+            return;
+        }
+        g_painter = painter;
+        Log("drawing into the UI texture, " + std::to_string(desc.Width) + "x" + std::to_string(desc.Height) +
+            ", format " + std::to_string(desc.Format));
+    }
+
+    // UEVR leaves its UI texture readable by shaders between frames.
+    constexpr auto state = static_cast<D3D12_RESOURCE_STATES>(D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE |
+                                                              D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+    std::lock_guard<std::mutex> hold(g_lock);
+    std::vector<panels::Painter::Item> items;
+    for (const auto& panel : g_panels) {
+        if (!panel.image.empty()) {
+            items.push_back({&panel.image, panel.box});
+        }
+    }
+    if (!items.empty() && !g_painter->Draw(target, state, items, error)) {
+        Log("off: " + error);
+        g_failed = true;
+    }
+}
+
+// pfx_panels.ini sits beside the DLL; the app writes it.
+void LoadSettings() {
+    wchar_t path[MAX_PATH]{};
+    GetModuleFileNameW(g_module, path, MAX_PATH);
+    std::wstring ini = path;
+    ini.replace(ini.find_last_of(L'.'), std::wstring::npos, L".ini");
+    std::ifstream file(ini.c_str());
+    g_settings = panels::ParseSettings(std::string(std::istreambuf_iterator<char>(file), {}));
+}
+
+} // namespace
+
+extern "C" __declspec(dllexport) void uevr_plugin_required_version(UEVR_PluginVersion* version) {
+    version->major = UEVR_PLUGIN_VERSION_MAJOR;
+    version->minor = UEVR_PLUGIN_VERSION_MINOR;
+    version->patch = UEVR_PLUGIN_VERSION_PATCH;
+}
+
+extern "C" __declspec(dllexport) bool uevr_plugin_initialize(const UEVR_PluginInitializeParam* param) {
+    g_param = param;
+    LoadSettings();
+    param->callbacks->on_present(OnPresent);
+    param->callbacks->on_device_reset(OnDeviceReset);
+
+    // The capture thread runs for the life of the game, so the DLL mustn't be unloaded from under it.
+    HMODULE pinned = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_PIN | GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
+                       reinterpret_cast<LPCWSTR>(&CaptureLoop), &pinned);
+    static std::atomic<bool> started{false};
+    if (!started.exchange(true)) {
+        if (HANDLE thread = CreateThread(nullptr, 0, CaptureLoop, nullptr, 0, nullptr)) {
+            CloseHandle(thread);
+        }
+    }
+    Log(g_settings.testPattern ? "loaded, drawing test blocks" : "loaded");
+    return true;
+}
+
+BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
+    if (reason == DLL_PROCESS_ATTACH) {
+        g_module = module;
+    }
+    return TRUE;
+}
