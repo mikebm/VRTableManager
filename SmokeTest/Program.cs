@@ -2989,13 +2989,13 @@ Console.WriteLine(
                 .Value;
         var scanCfg = Path.Combine(Path.GetDirectoryName(cfg)!, "scan", "config.txt");
         var scanBak = scanCfg + ".bak";
-        UevrPinballProfile.ApplyTo(scanCfg, scanBak, steadyCamera: false);
+        UevrPinballProfile.ApplyTo(scanCfg, scanBak, needsObjects: false);
         var off = File.ReadAllLines(scanCfg).Contains($"{UevrPinballProfile.SkipScanKey}=true");
-        UevrPinballProfile.ApplyTo(scanCfg, scanBak, steadyCamera: true);
+        UevrPinballProfile.ApplyTo(scanCfg, scanBak, needsObjects: true);
         var on = File.ReadAllLines(scanCfg).Contains($"{UevrPinballProfile.SkipScanKey}=false");
         Check(
             Skip(true) == "false" && Skip(false) == "true" && off && on,
-            "UEVR's object scan is skipped only with the steady camera off"
+            "UEVR's object scan is skipped only when none of the app's scripts is on"
         );
     }
     Console.WriteLine(
@@ -3501,6 +3501,11 @@ foreach (var (ok, name) in VrDmdFixChecks.Run(root))
 }
 
 foreach (var (ok, name) in VrBackglassChecks.Run(root))
+{
+    Check(ok, name);
+}
+
+foreach (var (ok, name) in ZenScriptChecks.Run(root))
 {
     Check(ok, name);
 }

@@ -36,37 +36,55 @@ public sealed record ZenCamera
         };
     }
 
-    // What the script logs after a button press. Its "loaded" line is worded differently, so a session in
-    // which nothing was pressed changes nothing.
+    // What the script logs after a button press; with a table's id when the press was made on a table.
+    // Its "loaded" line is worded differently, so a session in which nothing was pressed changes nothing.
     static readonly Regex LogLine = new(
-        @"VRTM camera: (cuts|locked|off), height (-?\d{1,6}), turn (-?\d{1,6}), forward (-?\d{1,6})\s*$",
+        @"VRTM camera: (cuts|locked|off), height (-?\d{1,6}), turn (-?\d{1,6}), forward (-?\d{1,6})(?:, table (\d{1,9}))?\s*$",
         RegexOptions.Multiline
     );
 
-    /// <summary>The last placement logged in <paramref name="log"/>, or null when there is none.</summary>
-    public static ZenCamera? FromLog(string log)
-    {
-        var last = LogLine.Matches(log).LastOrDefault();
-        if (last == null)
-        {
-            return null;
-        }
+    // vrtm_table.lua's lines: the loaded table, and the list of every table.
+    static readonly Regex TableNameLine = new(
+        @"VRTM tables?: (\d{1,9}) ([^|\r\n]{1,80}?)[ \t]*(?:\||\r?$)",
+        RegexOptions.Multiline
+    );
 
-        int Number(int group) => int.Parse(last.Groups[group].Value, CultureInfo.InvariantCulture);
-        return new ZenCamera
+    static int Number(Match m, int group) =>
+        int.Parse(m.Groups[group].Value, CultureInfo.InvariantCulture);
+
+    static ZenCamera From(Match m) =>
+        new ZenCamera
         {
-            Mode = last.Groups[1].Value,
-            Height = Number(2),
-            Turn = Number(3),
-            Forward = Number(4),
+            Mode = m.Groups[1].Value,
+            Height = Number(m, 2),
+            Turn = Number(m, 3),
+            Forward = Number(m, 4),
         }.Normalized();
-    }
 
-    /// <summary>
-    /// The placement from a UEVR log written after <paramref name="current"/> was chosen, or null when the
-    /// log is missing, older, unreadable or has none.
-    /// </summary>
-    public static ZenCamera? FromLogFile(string logPath, ZenCamera current)
+    /// <summary>The last placement for no table in particular in <paramref name="log"/>, or null.</summary>
+    public static ZenCamera? FromLog(string log) =>
+        LogLine.Matches(log).LastOrDefault(m => !m.Groups[5].Success) is { } last
+            ? From(last)
+            : null;
+
+    /// <summary>The last placement logged for each table, by table id.</summary>
+    public static Dictionary<int, ZenCamera> TablesFromLog(string log) =>
+        LogLine
+            .Matches(log)
+            .Where(m => m.Groups[5].Success)
+            .GroupBy(m => Number(m, 5))
+            .ToDictionary(g => g.Key, g => From(g.Last()));
+
+    /// <summary>The tables' short names, by table id.</summary>
+    public static Dictionary<int, string> TableNamesFromLog(string log) =>
+        TableNameLine
+            .Matches(log)
+            .Where(m => m.Groups[2].Value != "?")
+            .GroupBy(m => Number(m, 1))
+            .ToDictionary(g => g.Key, g => g.Last().Groups[2].Value);
+
+    /// <summary>A UEVR log and when it was written, or null when it's missing or unreadable.</summary>
+    internal static (string Text, DateTime WrittenUtc)? ReadLog(string logPath)
     {
         try
         {
@@ -76,11 +94,6 @@ public sealed record ZenCamera
             }
 
             var written = File.GetLastWriteTimeUtc(logPath);
-            if (written <= current.SavedUtc)
-            {
-                return null;
-            }
-
             // UEVR may still have it open.
             using var stream = new FileStream(
                 logPath,
@@ -89,12 +102,7 @@ public sealed record ZenCamera
                 FileShare.ReadWrite | FileShare.Delete
             );
             using var reader = new StreamReader(stream);
-            return FromLog(reader.ReadToEnd()) is { } found
-                ? found with
-                {
-                    SavedUtc = written,
-                }
-                : null;
+            return (reader.ReadToEnd(), written);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -111,19 +119,45 @@ public static class ZenCameraStore
     public static ZenCamera Get(AppSettings s, ZenGame g) =>
         (s.ZenCameras.GetValueOrDefault(g.EngineId) ?? new ZenCamera()).Normalized();
 
-    /// <summary>
-    /// Keeps a placement. The settings file is read again first: the game may have run for hours since
-    /// <paramref name="s"/> was loaded, and only this value should change.
-    /// </summary>
+    public static IReadOnlyDictionary<int, ZenCamera> Tables(AppSettings s, ZenGame g) =>
+        s.ZenTableCameras.GetValueOrDefault(g.EngineId) ?? [];
+
+    public static IReadOnlyDictionary<int, string> TableNames(AppSettings s, ZenGame g) =>
+        s.ZenTableNames.GetValueOrDefault(g.EngineId) ?? [];
+
+    /// <summary>Keeps the placement for no table in particular.</summary>
     public static void Set(AppSettings s, ZenGame g, ZenCamera camera)
+    {
+        camera = camera.Normalized();
+        Change(s, x => x.ZenCameras = new(x.ZenCameras) { [g.EngineId] = camera });
+    }
+
+    /// <summary>Drops every table's own position, so they all use the game's again.</summary>
+    public static void ForgetTables(AppSettings s, ZenGame g)
+    {
+        var now = DateTime.UtcNow;
+        Change(
+            s,
+            x =>
+            {
+                x.ZenTableCameras = new(x.ZenTableCameras) { [g.EngineId] = [] };
+                x.ZenTablesForgotten = new(x.ZenTablesForgotten) { [g.EngineId] = now };
+            }
+        );
+    }
+
+    /// <summary>
+    /// Makes a change to <paramref name="s"/> and to the settings file. The file is read again first: the
+    /// game may have run for hours since <paramref name="s"/> was loaded, and only this should change.
+    /// The change must replace dictionaries, not edit them: another thread may be writing them out.
+    /// </summary>
+    static void Change(AppSettings s, Action<AppSettings> change)
     {
         lock (Gate)
         {
-            camera = camera.Normalized();
-            // Replaced, not edited: another thread may be writing these settings out.
-            s.ZenCameras = new(s.ZenCameras) { [g.EngineId] = camera };
+            change(s);
             var file = AppSettings.LoadFrom(s.SourcePath ?? AppSettings.DefaultPath);
-            file.ZenCameras[g.EngineId] = camera;
+            change(file);
             file.Save();
         }
     }
@@ -131,9 +165,59 @@ public static class ZenCameraStore
     /// <summary>Saves what the player set up in the game, from its UEVR log. Safe to call again.</summary>
     public static void ImportFromLog(AppSettings s, ZenGame g, string profileDir)
     {
-        if (ZenCamera.FromLogFile(Path.Combine(profileDir, "log.txt"), Get(s, g)) is { } found)
+        if (ZenCamera.ReadLog(Path.Combine(profileDir, "log.txt")) is not var (log, written))
         {
-            Set(s, g, found);
+            return;
         }
+
+        // Only what is newer than what's saved: an older log mustn't undo a change made in Setup.
+        if (written > Get(s, g).SavedUtc && ZenCamera.FromLog(log) is { } found)
+        {
+            Set(s, g, found with { SavedUtc = written });
+        }
+
+        var saved = Tables(s, g);
+        var tables =
+            written > s.ZenTablesForgotten.GetValueOrDefault(g.EngineId)
+                ? ZenCamera
+                    .TablesFromLog(log)
+                    .Where(t => !saved.TryGetValue(t.Key, out var old) || written > old.SavedUtc)
+                    .ToDictionary(t => t.Key, t => t.Value with { SavedUtc = written })
+                : [];
+        var known = TableNames(s, g);
+        var names = ZenCamera
+            .TableNamesFromLog(log)
+            .Where(n => known.GetValueOrDefault(n.Key) != n.Value)
+            .ToDictionary();
+        if (tables.Count == 0 && names.Count == 0)
+        {
+            return;
+        }
+
+        Change(
+            s,
+            x =>
+            {
+                x.ZenTableCameras = new(x.ZenTableCameras)
+                {
+                    [g.EngineId] = Merged(x.ZenTableCameras.GetValueOrDefault(g.EngineId), tables),
+                };
+                x.ZenTableNames = new(x.ZenTableNames)
+                {
+                    [g.EngineId] = Merged(x.ZenTableNames.GetValueOrDefault(g.EngineId), names),
+                };
+            }
+        );
+    }
+
+    static Dictionary<int, T> Merged<T>(Dictionary<int, T>? old, Dictionary<int, T> added)
+    {
+        var all = old == null ? new Dictionary<int, T>() : new Dictionary<int, T>(old);
+        foreach (var (key, value) in added)
+        {
+            all[key] = value;
+        }
+
+        return all;
     }
 }

@@ -22,20 +22,20 @@ public sealed record UevrApplyResult(bool BackedUp, List<string> Changed);
 public static class UevrPinballProfile
 {
     /// <summary>
-    /// The settings for a launch. <paramref name="steadyCamera"/> is Setup's camera script toggle, which
-    /// decides how UEVR starts up as well as whether the script is installed.
+    /// The settings for a launch. <paramref name="needsObjects"/> is <see cref="AppSettings.ZenUsesGameObjects"/>:
+    /// whether one of the app's scripts is turned on, which decides how UEVR starts up.
     /// </summary>
-    public static IReadOnlyList<UevrSetting> SettingsFor(bool steadyCamera) =>
+    public static IReadOnlyList<UevrSetting> SettingsFor(bool needsObjects) =>
         [
             .. Common,
             // UEVR 1.05 can crash in its object scan as the game starts. The skip only avoids it when no
-            // script hooks the view, and the camera script both hooks it and needs the scan's results.
-            steadyCamera
-                ? new(SkipScanKey, "false", "UEVR's default, which the steady camera script needs.")
+            // script hooks the view or looks at the game's objects; the app's scripts do one or both.
+            needsObjects
+                ? new(SkipScanKey, "false", "UEVR's default, which the app's scripts need.")
                 : new(
                     SkipScanKey,
                     "true",
-                    "May avoid a crash as the game starts. Only with the steady camera off."
+                    "May avoid a crash as the game starts. Only with the steady camera, table detection and the list of what's loaded all off."
                 ),
         ];
 
@@ -90,13 +90,13 @@ public static class UevrPinballProfile
         Path.Combine(PfxSetup.ProfileDirFor(g), "config.vrtm-original.txt");
 
     /// <summary>Writes the pinball settings into the game's UEVR profile (creating it if UEVR hasn't yet).</summary>
-    public static UevrApplyResult Apply(ZenGame g, bool steadyCamera) =>
-        ApplyTo(ConfigPath(g), BackupPath(g), steadyCamera);
+    public static UevrApplyResult Apply(ZenGame g, bool needsObjects) =>
+        ApplyTo(ConfigPath(g), BackupPath(g), needsObjects);
 
     public static UevrApplyResult ApplyTo(
         string configPath,
         string backupPath,
-        bool steadyCamera = true
+        bool needsObjects = true
     )
     {
         Directory.CreateDirectory(Path.GetDirectoryName(configPath)!);
@@ -109,7 +109,7 @@ public static class UevrPinballProfile
 
         var lines = File.Exists(configPath) ? File.ReadAllLines(configPath).ToList() : [];
         var changed = new List<string>();
-        foreach (var s in SettingsFor(steadyCamera))
+        foreach (var s in SettingsFor(needsObjects))
         {
             var i = lines.FindIndex(l =>
                 KeyOf(l).Equals(s.Key, StringComparison.OrdinalIgnoreCase)
@@ -165,7 +165,7 @@ public static class UevrPinballProfile
     }
 
     /// <summary>True when every pinball setting is currently in the profile.</summary>
-    public static bool IsApplied(ZenGame g, bool steadyCamera)
+    public static bool IsApplied(ZenGame g, bool needsObjects)
     {
         var path = ConfigPath(g);
         if (!File.Exists(path))
@@ -177,7 +177,7 @@ public static class UevrPinballProfile
             .Where(l => l.Contains('='))
             .GroupBy(KeyOf)
             .ToDictionary(x => x.Key, x => ValueOf(x.Last()));
-        return SettingsFor(steadyCamera)
+        return SettingsFor(needsObjects)
             .All(s =>
                 kv.TryGetValue(s.Key, out var v)
                 && v.Equals(s.Value, StringComparison.OrdinalIgnoreCase)

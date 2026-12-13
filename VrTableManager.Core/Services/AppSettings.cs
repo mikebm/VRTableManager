@@ -96,6 +96,27 @@ public sealed class AppSettings
     /// <summary>Let the keyboard move the camera too. It asks the game which keys are down, so it's opt-in.</summary>
     public bool ZenCameraKeys { get; set; }
 
+    /// <summary>
+    /// Install the script that finds which table is loaded in Pinball FX / M, for a camera position per
+    /// table. It looks inside the game's objects, so it's opt-in.
+    /// </summary>
+    public bool ZenTableDetection { get; set; }
+
+    /// <summary>Install the diagnostic script that lists what Pinball FX / M has loaded. Opt-in, as above.</summary>
+    public bool ZenTableInventory { get; set; }
+
+    /// <summary>Camera positions for single tables, by engine id and the game's table id.</summary>
+    public Dictionary<string, Dictionary<int, ZenCamera>> ZenTableCameras { get; set; } = [];
+
+    /// <summary>The games' short names for their tables, by engine id and table id, as last logged.</summary>
+    public Dictionary<string, Dictionary<int, string>> ZenTableNames { get; set; } = [];
+
+    /// <summary>When a game's per-table positions were last forgotten, so an older log can't bring them back.</summary>
+    public Dictionary<string, DateTime> ZenTablesForgotten { get; set; } = [];
+
+    /// <summary>True when a script Setup has turned on needs UEVR to search the game's objects.</summary>
+    public bool ZenUsesGameObjects() => ZenSteadyCamera || ZenTableDetection || ZenTableInventory;
+
     /// <summary>Close SteamVR when Pinball FX / M exits, if this app started it for the launch.</summary>
     public bool CloseSteamVrOnZenExit { get; set; } = true;
 
