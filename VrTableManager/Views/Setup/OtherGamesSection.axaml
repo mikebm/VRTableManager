@@ -27,6 +27,10 @@
             <TextBlock Text="Forward" VerticalAlignment="Center" />
             <NumericUpDown Value="{Binding Forward}" Minimum="-1000" Maximum="1000" Increment="10" FormatString="0" Width="120" />
           </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,16,8">
+            <TextBlock Text="Side" VerticalAlignment="Center" />
+            <NumericUpDown Value="{Binding Side}" Minimum="-1000" Maximum="1000" Increment="10" FormatString="0" Width="120" />
+          </StackPanel>
           <Button Classes="small" Content="RESET POSITION" Margin="0,0,0,8" Command="{Binding ResetCommand}" />
         </WrapPanel>
         <TextBlock Classes="body" Foreground="{StaticResource Lamp}" TextWrapping="Wrap" Text="{Binding Problem}" IsVisible="{Binding Problem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
@@ -78,7 +82,7 @@
                 <CheckBox Content="Stop the game's camera flying about, and let me place myself" IsChecked="{Binding ZenSteadyCamera}" />
                 <CheckBox Content="Also place myself with the number pad (experimental)" IsChecked="{Binding ZenCameraKeys}" IsEnabled="{Binding ZenSteadyCamera}" />
                 <TextBlock Classes="muted" TextWrapping="Wrap"
-                           Text="With it on, hold Back in the game and press: D-pad up or down for height, left or right to turn, LB or RB to move back or forward, X to recenter, B to undo, Y to change the camera. With the number pad (Num Lock on): 8 and 2 height, 4 and 6 turn, 9 and 3 forward and back, 5 recenter, 0 undo, 7 camera. Each game's position is remembered and shown below. Height and forward are in game units, about a centimetre; turn is in degrees. None of it applies with the camera set to Off." />
+                           Text="With it on, hold Back in the game and press: D-pad up or down for height, left or right to turn, LB or RB to move back or forward, LT or RT to move left or right, X to recenter, B to undo, Y to change the camera. With the number pad (Num Lock on): 8 and 2 height, 4 and 6 turn, 9 and 3 forward and back, / and * left and right, 5 recenter, 0 undo, 7 camera. Each game's position is remembered and shown below. Height, forward and side are in game units, about a centimetre; turn is in degrees. None of it applies with the camera set to Off." />
                 <CheckBox Content="Show the DMD and backglass in VR (experimental)" IsChecked="{Binding ZenVrPanels}" />
                 <TextBlock Classes="muted" TextWrapping="Wrap"
                            Text="For a VR launch, turns on the game's cabinet mode so it draws them in their own windows, and shows those in the headset. The backglass needs a picture such as PFX.png in the game's Mods\Cabinet folder; without one you get the DMD only. Your cabinet settings are put back when you quit." />
@@ -86,7 +90,7 @@
                 <CheckBox Content="Detect the loaded table, and keep a camera position for each (experimental)" IsChecked="{Binding ZenTableDetection}" />
                 <CheckBox Content="Diagnostics: list what the game has loaded, to look for missing cabinet parts" IsChecked="{Binding ZenTableInventory}" />
                 <TextBlock Classes="muted" TextWrapping="Wrap"
-                           Text="Neither has been tried in the game yet. With detection on, what you change with Back held while a table is loaded is saved for that table. With diagnostics on, hold Back and press Start to write the list to UEVR's log, click the right stick to show the next hidden part, or the left stick to show them all." />
+                           Text="Neither has been tried in the game yet. With detection on, the view is also kept still for as long as you stay in the menus or on a table (Back + X takes it again), and what you change with Back held on a table is saved for that table. With diagnostics on, hold Back and press Start to write the list to UEVR's log, click the right stick to show the next hidden part, or the left stick to show them all." />
                 <CheckBox Content="Close SteamVR when the game exits, if this app started it" IsChecked="{Binding CloseSteamVrOnZenExit}" />
                 <Expander Header="What gets set, and why" Padding="0,8,0,0">
                   <TextBlock Classes="mono" FontSize="11.5" TextWrapping="Wrap" LineHeight="19" Text="{Binding PinballProfileSummary}" />

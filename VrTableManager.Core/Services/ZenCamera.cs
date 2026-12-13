@@ -5,7 +5,7 @@ namespace VrTableManager.Services;
 
 /// <summary>
 /// Where the player stands in one of Zen's games, as the camera script (vrtm_camera.lua) keeps it: how the
-/// camera behaves, and the player's height, turn and forward offsets (game units, about cm, and degrees).
+/// camera behaves, and the player's height, turn, forward and sideways offsets (game units, about cm, and degrees).
 /// One per game, shared by the script and Setup: UEVR 1.05 gives a script no files, so the script logs each
 /// change, the app reads UEVR's log, and the next launch's copy of the script starts from these.
 /// </summary>
@@ -20,6 +20,9 @@ public sealed record ZenCamera
     public int Turn { get; init; }
     public int Forward { get; init; }
 
+    /// <summary>Sideways, right being positive.</summary>
+    public int Side { get; init; }
+
     /// <summary>When this was chosen; an older log is ignored, so it can't undo a change made in Setup.</summary>
     public DateTime SavedUtc { get; init; }
 
@@ -33,13 +36,14 @@ public sealed record ZenCamera
             Height = Math.Clamp(Height, -MaxDistance, MaxDistance),
             Turn = turn > 180 ? turn - 360 : turn,
             Forward = Math.Clamp(Forward, -MaxDistance, MaxDistance),
+            Side = Math.Clamp(Side, -MaxDistance, MaxDistance),
         };
     }
 
     // What the script logs after a button press; with a table's id when the press was made on a table.
     // Its "loaded" line is worded differently, so a session in which nothing was pressed changes nothing.
     static readonly Regex LogLine = new(
-        @"VRTM camera: (cuts|locked|off), height (-?\d{1,6}), turn (-?\d{1,6}), forward (-?\d{1,6})(?:, table (\d{1,9}))?\s*$",
+        @"VRTM camera: (cuts|locked|off), height (-?\d{1,6}), turn (-?\d{1,6}), forward (-?\d{1,6})(?:, side (-?\d{1,6}))?(?:, table (\d{1,9}))?\s*$",
         RegexOptions.Multiline
     );
 
@@ -59,11 +63,12 @@ public sealed record ZenCamera
             Height = Number(m, 2),
             Turn = Number(m, 3),
             Forward = Number(m, 4),
+            Side = m.Groups[5].Success ? Number(m, 5) : 0,
         }.Normalized();
 
     /// <summary>The last placement for no table in particular in <paramref name="log"/>, or null.</summary>
     public static ZenCamera? FromLog(string log) =>
-        LogLine.Matches(log).LastOrDefault(m => !m.Groups[5].Success) is { } last
+        LogLine.Matches(log).LastOrDefault(m => !m.Groups[6].Success) is { } last
             ? From(last)
             : null;
 
@@ -71,8 +76,8 @@ public sealed record ZenCamera
     public static Dictionary<int, ZenCamera> TablesFromLog(string log) =>
         LogLine
             .Matches(log)
-            .Where(m => m.Groups[5].Success)
-            .GroupBy(m => Number(m, 5))
+            .Where(m => m.Groups[6].Success)
+            .GroupBy(m => Number(m, 6))
             .ToDictionary(g => g.Key, g => From(g.Last()));
 
     /// <summary>The tables' short names, by table id.</summary>

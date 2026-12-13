@@ -113,9 +113,10 @@ static class ZenScriptChecks
         end
 
         -- The view the headset would get when the game's camera is at height 500.
-        function view()
+        function view(z)
             T = T + 1
-            local position, rotation = { x = 0, y = 0, z = 500 }, { x = 0, y = 0, z = 0 }
+            local position, rotation = { x = 0, y = 0, z = z or 500 }, { x = 0, y = 0, z = 0 }
+            LAST = position
             for _, fn in ipairs(CALLBACKS.view) do fn(nil, 0, 100, position, rotation, false) end
             return position.z
         end
@@ -260,6 +261,48 @@ static class ZenScriptChecks
                     && tables.Count == 2
                     && tables[53].Height == 110
                     && tables[7].Height == 0;
+            }
+        );
+
+        yield return Scenario(
+            "a slow drift isn't followed, and menus and tables each keep one view",
+            () =>
+            {
+                using var lua = Start(ZenScripts.CameraScriptText(new ZenCamera(), false));
+                Do(
+                    lua,
+                    """
+                    check(view(500) == 500, "start")
+                    for i = 1, 8 do check(view(500 + 10 * i) == 500, "followed a slow drift") end
+                    view(900) view(900)
+                    check(view(900) == 900, "a real move isn't taken")
+
+                    VRTM_in_menu = true
+                    for i = 1, 5 do view(900) end
+                    view(1500) view(1500)
+                    check(view(1500) == 900, "the menu view moved")
+                    press(0x4000)
+                    check(view(1500) == 1500, "recenter doesn't take the view again")
+
+                    VRTM_in_menu, VRTM_table_id = false, 3
+                    view(100) view(100)
+                    check(view(100) == 100, "the table's opening move isn't followed")
+                    for i = 1, 10 do view(100) end
+                    view(700) view(700)
+                    check(view(700) == 100, "the table view moved")
+
+                    -- Right of straight ahead is +y; the triggers move, and the game doesn't see them.
+                    for _, fn in ipairs(CALLBACKS.pad) do
+                        local state = { Gamepad = { wButtons = 0x0020, bLeftTrigger = 0, bRightTrigger = 255 } }
+                        fn(0, 0, state)
+                        check(state.Gamepad.bRightTrigger == 0, "the game saw the trigger")
+                    end
+                    view(700)
+                    check(math.abs(LAST.y - 10) < 0.01 and math.abs(LAST.x) < 0.01, "not moved right")
+                    """
+                );
+                var table = ZenCamera.TablesFromLog(Log(lua));
+                return table[3].Side == 10;
             }
         );
 

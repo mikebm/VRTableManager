@@ -8,13 +8,16 @@
 --   D-pad up / down   raise / lower yourself
 --   D-pad left/right  turn
 --   LB / RB           move back / forward
+--   LT / RT           move left / right
 --   X                 recenter on where your head is facing
 --   B                 undo your height, turn and move
 --
 -- With the keyboard turned on in Setup (Num Lock on): keypad 8 / 2 raise and lower, 4 / 6 turn,
--- 9 / 3 move forward and back, 5 recenters, 0 undoes, 7 changes the mode.
+-- 9 / 3 move forward and back, keypad / and * move left and right, 5 recenters, 0 undoes, 7 changes the mode.
 --
---   cuts    hold the view while the game's camera is moving, then jump to where it stops
+--   cuts    hold the view while the game's camera is moving, then jump to where it stops. A slow
+--           drift isn't followed. With table detection on, one view is then kept for as long as
+--           you stay in the menus, or on a table; Back + X takes the game's current view again.
 --   locked  hold the view as it is now
 --   off     the game's own camera
 -- This runs before UEVR adds your head movement, so looking around always works.
@@ -28,17 +31,22 @@ local MOVE_SPEED = 25.0 -- game units (about cm) per second that count as the ca
 local TURN_SPEED = 10.0 -- degrees per second that count as turning
 local SETTLE = 0.35 -- seconds still before jumping to the new view
 local SAMPLE = 0.05 -- seconds between speed measurements
+local FAR_MOVE, FAR_TURN = 200.0, 30.0 -- this different from the held view is a new place, however slowly reached
+local MENU_HOLD = 3.0 -- seconds in the menus before their view is kept
+local TABLE_HOLD = 8.0 -- seconds on a table, past its opening camera move, before its view is kept
 local STEP_MOVE = 10.0 -- game units per press
 local STEP_TURN = 15.0 -- degrees per press
 
 local UP, DOWN, LEFT, RIGHT = 0x0001, 0x0002, 0x0004, 0x0008
 local BACK, LB, RB, B, X, Y = 0x0020, 0x0100, 0x0200, 0x2000, 0x4000, 0x8000
+local LT, RT = 0x10000, 0x20000 -- the triggers, which XInput doesn't give as buttons
+local TRIGGER = 100 -- out of 255: a trigger pulled
 
--- UEVR 1.05 gives scripts no json or file access. The app writes your saved placement into the two
+-- UEVR 1.05 gives scripts no json or file access. The app writes your saved placement into the
 -- lines below before each launch, and reads changes back from the log lines this script writes.
-local START_MODE, START_HEIGHT, START_TURN, START_FORWARD = "cuts", 0, 0, 0
+local START_MODE, START_HEIGHT, START_TURN, START_FORWARD, START_SIDE = "cuts", 0, 0, 0, 0
 local KEYBOARD = false
--- Saved positions by table id, as { mode, height, turn, forward }.
+-- Saved positions by table id, as { mode, height, turn, forward, side }.
 local TABLE_PLACES = {}
 
 local mode = 1
@@ -47,16 +55,19 @@ for index, name in ipairs(MODES) do
         mode = index
     end
 end
-local height, turn, forward = START_HEIGHT, START_TURN, START_FORWARD
+local height, turn, forward, side = START_HEIGHT, START_TURN, START_FORWARD, START_SIDE
 
 local shown, sample, sample_at, moved_at
+local changed = false -- the game's camera has made a move since the held view was taken
+-- With table detection: the menus or table being looked at, since when, and whether its view is kept.
+local scene, scene_since, kept
 
 -- Positions by table id, with 0 for no table.
-local places = { [0] = { mode, height, turn, forward } }
+local places = { [0] = { mode, height, turn, forward, side } }
 for id, place in pairs(TABLE_PLACES) do
     for index, name in ipairs(MODES) do
         if name == place[1] then
-            places[id] = { index, place[2], place[3], place[4] }
+            places[id] = { index, place[2], place[3], place[4], place[5] or 0 }
         end
     end
 end
@@ -73,7 +84,7 @@ local function follow_table()
     if place[1] ~= mode then
         shown = nil
     end
-    mode, height, turn, forward = place[1], place[2], place[3], place[4]
+    mode, height, turn, forward, side = place[1], place[2], place[3], place[4], place[5]
 end
 
 local function log(text)
@@ -90,6 +101,45 @@ local function is_moving(now_at, before, seconds)
     return math.sqrt(dx * dx + dy * dy + dz * dz) / seconds > MOVE_SPEED or angle / seconds > TURN_SPEED
 end
 
+local function is_far(now_at, held)
+    local dx, dy, dz = now_at[1] - held[1], now_at[2] - held[2], now_at[3] - held[3]
+    local angle = math.max(turned(now_at[4], held[4]), turned(now_at[5], held[5]))
+    return math.sqrt(dx * dx + dy * dy + dz * dz) > FAR_MOVE or angle > FAR_TURN
+end
+
+-- "menus" or a table id, from vrtm_table.lua; nil when it isn't installed or can't tell.
+local function scene_now()
+    if rawget(_G, "VRTM_in_menu") == true then
+        return "menus"
+    end
+    return rawget(_G, "VRTM_table_id")
+end
+
+-- Which view to show, from the game's, in cuts mode.
+local function cut_to(game, now)
+    local here = scene_now()
+    if here ~= scene then
+        scene, scene_since, kept = here, now, false
+    end
+    if kept then
+        return
+    end
+
+    local settled = now - moved_at >= SETTLE
+    if settled and (changed or is_far(game, shown)) then
+        shown, changed = game, false
+    end
+    if here == "menus" and now - scene_since >= MENU_HOLD then
+        -- A menu camera that never stops is taken where it has got to, unless a view was already held.
+        if changed and not settled then
+            shown, changed = game, false
+        end
+        kept = true
+    elseif here and here ~= "menus" and now - scene_since >= TABLE_HOLD and settled then
+        kept = true
+    end
+end
+
 uevr.sdk.callbacks.on_early_calculate_stereo_view_offset(
     function(device, view_index, world_to_meters, position, rotation, is_double)
         follow_table()
@@ -99,27 +149,28 @@ uevr.sdk.callbacks.on_early_calculate_stereo_view_offset(
 
         -- position x, y, z (z is up), then the direction looked: pitch, yaw
         local now = os.clock()
-        local current = { position.x, position.y, position.z, rotation.x, rotation.y }
+        local game = { position.x, position.y, position.z, rotation.x, rotation.y }
         if not shown then
-            shown, sample, sample_at, moved_at = current, current, now, now
+            shown, sample, sample_at, moved_at, changed, kept = game, game, now, now, false, false
         end
 
         -- Measured over a short span, not per call: this runs once for each eye.
         if now - sample_at >= SAMPLE then
-            if is_moving(current, sample, now - sample_at) then
-                moved_at = now
+            if is_moving(game, sample, now - sample_at) then
+                moved_at, changed = now, true
             end
-            sample, sample_at = current, now
+            sample, sample_at = game, now
         end
 
-        if MODES[mode] == "cuts" and now - moved_at >= SETTLE then
-            shown = current
+        if MODES[mode] == "cuts" then
+            cut_to(game, now)
         end
 
         local yaw = shown[5] + turn
         local heading = math.rad(yaw)
-        position.x = shown[1] + math.cos(heading) * forward
-        position.y = shown[2] + math.sin(heading) * forward
+        -- Right of the way you face is a quarter turn on from it.
+        position.x = shown[1] + math.cos(heading) * forward - math.sin(heading) * side
+        position.y = shown[2] + math.sin(heading) * forward + math.cos(heading) * side
         position.z = shown[3] + height
         -- Level: the game's tilt and roll would tip the room and the menus.
         rotation.x, rotation.y, rotation.z = 0.0, yaw, 0.0
@@ -143,22 +194,27 @@ local function press(button)
         forward = forward + STEP_MOVE
     elseif button == LB then
         forward = forward - STEP_MOVE
+    elseif button == LT then
+        side = side - STEP_MOVE
+    elseif button == RT then
+        side = side + STEP_MOVE
     elseif button == B then
-        height, turn, forward = 0.0, 0.0, 0.0
+        height, turn, forward, side = 0.0, 0.0, 0.0, 0.0
     elseif button == X then
         uevr.params.vr.recenter_view()
+        shown = nil -- and take the game's view as it is now
         -- Nothing to save, and saving would pin this table to the position it happens to have now.
         if current then
             return
         end
     end
-    log(string.format("%s, height %.0f, turn %.0f, forward %.0f%s", MODES[mode], height, turn, forward,
+    log(string.format("%s, height %.0f, turn %.0f, forward %.0f, side %.0f%s", MODES[mode], height, turn, forward, side,
         current and string.format(", table %d", current) or ""))
     -- A table has its own position only once something was changed on it.
-    places[current or 0] = { mode, height, turn, forward }
+    places[current or 0] = { mode, height, turn, forward, side }
 end
 
-local BUTTONS = { UP, DOWN, LEFT, RIGHT, LB, RB, B, X, Y }
+local BUTTONS = { UP, DOWN, LEFT, RIGHT, LB, RB, B, X, Y, LT, RT }
 local ALL = UP | DOWN | LEFT | RIGHT | LB | RB | B | X | Y
 local held = 0
 uevr.sdk.callbacks.on_xinput_get_state(function(retval, user_index, state)
@@ -172,6 +228,15 @@ uevr.sdk.callbacks.on_xinput_get_state(function(retval, user_index, state)
         now_held = buttons & ALL
         -- The game mustn't act on a button that's placing you.
         state.Gamepad.wButtons = buttons & ~ALL
+        for trigger, bit in pairs({ bLeftTrigger = LT, bRightTrigger = RT }) do
+            local pulled = state.Gamepad[trigger]
+            if pulled then
+                if pulled > TRIGGER then
+                    now_held = now_held | bit
+                end
+                state.Gamepad[trigger] = 0
+            end
+        end
     end
 
     for _, button in ipairs(BUTTONS) do
@@ -194,6 +259,8 @@ local KEYS = {
     { "NumPadThree", LB },
     { "NumPadFive", X },
     { "NumPadZero", B },
+    { "Divide", LT },
+    { "Multiply", RT },
 }
 
 if KEYBOARD then

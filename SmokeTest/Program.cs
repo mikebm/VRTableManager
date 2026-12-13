@@ -2920,11 +2920,12 @@ Console.WriteLine(
             Height = -20,
             Turn = 30,
             Forward = 40,
+            Side = -10,
         };
         var text = ZenScripts.CameraScriptText(placed, true);
         Check(
             ZenScripts.CameraScriptText(new ZenCamera(), false) == ZenScripts.CameraScriptText()
-                && text.Contains("START_FORWARD = \"locked\", -20, 30, 40")
+                && text.Contains("START_SIDE = \"locked\", -20, 30, 40, -10")
                 && text.Contains("local KEYBOARD = true"),
             "the saved placement and the keyboard choice are written into the camera script"
         );
@@ -2944,7 +2945,7 @@ Console.WriteLine(
                 line
                     + "cuts, height 10, turn 0, forward 0\r\n"
                     + line
-                    + "locked, height -20, turn 390, forward 40\r\n"
+                    + "locked, height -20, turn 390, forward 40, side -10\r\n"
                     + line
                     + "loaded in cuts mode\r\nsomething else\r\n"
             ) == placed
@@ -2957,7 +2958,7 @@ Console.WriteLine(
         var cameraSettings = AppSettings.LoadFrom(settingsPath);
         File.WriteAllText(
             Path.Combine(cameraDir, "log.txt"),
-            line + "locked, height -20, turn 30, forward 40\n"
+            line + "locked, height -20, turn 30, forward 40, side -10\n"
         );
         ZenCameraStore.ImportFromLog(cameraSettings, ZenGames.PinballFx, cameraDir);
         var imported = ZenCameraStore.Get(AppSettings.LoadFrom(settingsPath), ZenGames.PinballFx);

@@ -30,11 +30,12 @@ Hold **Back** on a gamepad and press:
 | D-pad up / down | 8 / 2 | Raise / lower yourself |
 | D-pad left / right | 4 / 6 | Turn |
 | LB / RB | 3 / 9 | Move back / forward |
+| LT / RT | keypad / and * | Move left / right |
 | X | 5 | Recenter on where your head is facing |
 | B | 0 | Undo your height, turn and move |
 | Y | 7 | Change the camera: cuts, locked, off |
 
-- **Cuts** holds the view while the game's camera moves, then jumps to where it stops.
+- **Cuts** holds the view while the game's camera moves, then jumps to where it stops. A slow drift is not followed.
 - **Locked** holds the view it has.
 - **Off** is the game's own camera. Your height, turn and move don't apply.
 
@@ -42,7 +43,7 @@ While Back is held, those buttons should not reach the game.
 
 ### Your position is remembered
 
-Each game keeps its own camera setting, height, turn and forward offset, used for all its tables (unless table detection is on, below). The script writes each change to UEVR's log, and the app reads it when the game exits, or before the next launch if it missed that. **Setup → Pinball FX & M** shows them for each game, where you can edit them or press **RESET POSITION**. Height and forward are in game units (about a centimetre), turn in degrees.
+Each game keeps its own camera setting, height, turn, forward and sideways offset, used for all its tables (unless table detection is on, below). The script writes each change to UEVR's log, and the app reads it when the game exits, or before the next launch if it missed that. **Setup → Pinball FX & M** shows them for each game, where you can edit them or press **RESET POSITION**. Height, forward and side are in game units (about a centimetre), turn in degrees.
 
 ### Number pad (experimental)
 
@@ -52,7 +53,7 @@ UEVR 1.05 gives scripts no key presses, so the script asks the game which keys a
 
 ### Per-table positions (experimental)
 
-Off unless you tick **Detect the loaded table, and keep a camera position for each**. A second script, `vrtm_table.lua`, then asks the game once a second which table is active and writes it to UEVR's log. What you change with Back held while a table is loaded is saved for that table; what you change in the menus is the game's position, used by every table without its own. **Setup** lists the saved tables, with **FORGET TABLE POSITIONS** to drop them.
+Off unless you tick **Detect the loaded table, and keep a camera position for each**. A second script, `vrtm_table.lua`, then asks the game once a second which table is active and writes it to UEVR's log. What you change with Back held while a table is loaded is saved for that table; what you change in the menus is the game's position, used by every table without its own. It also keeps one view for as long as you stay in the menus (taken after about 3 seconds) or on a table (after about 8, once the opening camera move has stopped). **Back + X** takes the game's current view again. This relies on the game saying whether a table is loaded, which has not been tried yet. **Setup** lists the saved tables, with **FORGET TABLE POSITIONS** to drop them.
 
 The names the script asks for were read from the games' own program files, but it hasn't been run in a game. It looks inside the game's objects, so it can bring on the startup crash below.
 

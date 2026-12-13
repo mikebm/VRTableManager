@@ -26,6 +26,9 @@ public sealed partial class ZenCameraViewModel(Func<AppSettings> settings, ZenGa
     public partial decimal? Forward { get; set; }
 
     [ObservableProperty]
+    public partial decimal? Side { get; set; }
+
+    [ObservableProperty]
     public partial string Problem { get; set; } = "";
 
     /// <summary>The tables with a position of their own, one a line.</summary>
@@ -39,6 +42,8 @@ public sealed partial class ZenCameraViewModel(Func<AppSettings> settings, ZenGa
     partial void OnTurnChanged(decimal? value) => Save();
 
     partial void OnForwardChanged(decimal? value) => Save();
+
+    partial void OnSideChanged(decimal? value) => Save();
 
     /// <summary>Takes in what was set up in the game since, then shows the saved placement.</summary>
     internal void Refresh()
@@ -66,7 +71,7 @@ public sealed partial class ZenCameraViewModel(Func<AppSettings> settings, ZenGa
                 .Tables(s, game)
                 .OrderBy(t => t.Key)
                 .Select(t =>
-                    $"Table {t.Key} {names.GetValueOrDefault(t.Key)}: {t.Value.Mode}, height {t.Value.Height}, turn {t.Value.Turn}, forward {t.Value.Forward}"
+                    $"Table {t.Key} {names.GetValueOrDefault(t.Key)}: {t.Value.Mode}, height {t.Value.Height}, turn {t.Value.Turn}, forward {t.Value.Forward}, side {t.Value.Side}"
                 )
         );
     }
@@ -94,6 +99,7 @@ public sealed partial class ZenCameraViewModel(Func<AppSettings> settings, ZenGa
         Height = camera.Height;
         Turn = camera.Turn;
         Forward = camera.Forward;
+        Side = camera.Side;
         _showing = false;
     }
 
@@ -106,6 +112,7 @@ public sealed partial class ZenCameraViewModel(Func<AppSettings> settings, ZenGa
             || Height is not { } height
             || Turn is not { } turn
             || Forward is not { } forward
+            || Side is not { } side
         )
         {
             return;
@@ -118,6 +125,7 @@ public sealed partial class ZenCameraViewModel(Func<AppSettings> settings, ZenGa
                 Height = (int)height,
                 Turn = (int)turn,
                 Forward = (int)forward,
+                Side = (int)side,
             }
         );
     }

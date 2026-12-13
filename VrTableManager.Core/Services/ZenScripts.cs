@@ -60,7 +60,7 @@ public static class ZenScripts
                 .Select(t =>
                     string.Create(
                         CultureInfo.InvariantCulture,
-                        $" [{t.Key}] = {{ \"{t.Place.Mode}\", {t.Place.Height}, {t.Place.Turn}, {t.Place.Forward} }},"
+                        $" [{t.Key}] = {{ \"{t.Place.Mode}\", {t.Place.Height}, {t.Place.Turn}, {t.Place.Forward}, {t.Place.Side} }},"
                     )
                 )
         );
@@ -68,7 +68,7 @@ public static class ZenScripts
             script,
             string.Create(
                 CultureInfo.InvariantCulture,
-                $"local START_MODE, START_HEIGHT, START_TURN, START_FORWARD = \"{camera.Mode}\", {camera.Height}, {camera.Turn}, {camera.Forward}"
+                $"local START_MODE, START_HEIGHT, START_TURN, START_FORWARD, START_SIDE = \"{camera.Mode}\", {camera.Height}, {camera.Turn}, {camera.Forward}, {camera.Side}"
             )
         );
         script = TablesLine.Replace(
