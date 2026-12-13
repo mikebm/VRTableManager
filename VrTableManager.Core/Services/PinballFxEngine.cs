@@ -408,7 +408,7 @@ public class ZenUevrEngine(ZenGame game) : IPinballEngine
             {
                 try
                 {
-                    UevrPinballProfile.Apply(Game);
+                    UevrPinballProfile.Apply(Game, s.ZenSteadyCamera);
                 }
                 catch
                 { /* a locked or unreadable profile shouldn't stop the game */

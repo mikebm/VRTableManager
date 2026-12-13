@@ -2800,13 +2800,13 @@ Console.WriteLine(
     var after = File.ReadAllLines(cfg)
         .Where(l => l.Contains('='))
         .ToDictionary(l => l[..l.IndexOf('=')], l => l[(l.IndexOf('=') + 1)..]);
-    var ours = UevrPinballProfile.Settings.Select(s => s.Key).ToHashSet();
+    var ours = UevrPinballProfile.SettingsFor(true).Select(s => s.Key).ToHashSet();
     Check(
         r1.BackedUp && File.ReadAllLines(bak).Where(l => l.Contains('=')).Count() == before.Count,
         "first apply backs up the original profile"
     );
     Check(
-        UevrPinballProfile.Settings.All(s => after[s.Key] == s.Value),
+        UevrPinballProfile.SettingsFor(true).All(s => after[s.Key] == s.Value),
         "all pinball settings written"
     );
     Check(
@@ -2976,9 +2976,28 @@ Console.WriteLine(
         );
     }
     Check(
-        UevrPinballProfile.Settings.Any(s => s.Key == "UI_FollowView" && s.Value == "false"),
+        UevrPinballProfile
+            .SettingsFor(true)
+            .Any(s => s.Key == "UI_FollowView" && s.Value == "false"),
         "menus are placed in the room, not pinned to the head"
     );
+    {
+        static string Skip(bool steady) =>
+            UevrPinballProfile
+                .SettingsFor(steady)
+                .Single(s => s.Key == UevrPinballProfile.SkipScanKey)
+                .Value;
+        var scanCfg = Path.Combine(Path.GetDirectoryName(cfg)!, "scan", "config.txt");
+        var scanBak = scanCfg + ".bak";
+        UevrPinballProfile.ApplyTo(scanCfg, scanBak, steadyCamera: false);
+        var off = File.ReadAllLines(scanCfg).Contains($"{UevrPinballProfile.SkipScanKey}=true");
+        UevrPinballProfile.ApplyTo(scanCfg, scanBak, steadyCamera: true);
+        var on = File.ReadAllLines(scanCfg).Contains($"{UevrPinballProfile.SkipScanKey}=false");
+        Check(
+            Skip(true) == "false" && Skip(false) == "true" && off && on,
+            "UEVR's object scan is skipped only with the steady camera off"
+        );
+    }
     Console.WriteLine(
         $"   pinball settings changed {r1.Changed.Count} of {ours.Count} keys: {string.Join(", ", r1.Changed)}"
     );
