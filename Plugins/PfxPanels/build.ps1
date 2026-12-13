@@ -24,7 +24,8 @@ function Invoke-Cl([string]$arguments) {
 Invoke-Cl "/LD plugin.cpp panels.cpp painter.cpp /Fo:bin\obj\ /Fe:bin\pfx_panels.dll /link /IMPLIB:bin\obj\pfx_panels.lib $libs"
 if (-not $SkipTests) {
     Invoke-Cl "test.cpp panels.cpp painter.cpp /Fo:bin\obj\ /Fe:bin\obj\test.exe /link $libs"
-    & "$here\bin\obj\test.exe"
+    Push-Location $here
+    try { & "$here\bin\obj\test.exe" } finally { Pop-Location }
     if ($LASTEXITCODE -ne 0) { throw 'plugin tests failed' }
 }
 Write-Host "Built $here\bin\pfx_panels.dll"

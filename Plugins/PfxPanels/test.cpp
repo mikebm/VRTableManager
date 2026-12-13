@@ -297,6 +297,10 @@ static void Plugin(Gpu& gpu) {
     run();
     Check(shown(), "they are still drawn after the device is reset");
     DestroyWindow(backglass);
+    run();
+    const auto alone = gpu.Read(ui.Get());
+    Check(alone[static_cast<int>(0.08f * Gpu::Height) * Gpu::Width + Gpu::Width / 2] == 0xFF00FF00,
+          "a DMD without a backglass moves to the top");
     DestroyWindow(dmd);
     run();
     Check(host::log.find("off:") == std::string::npos, "closing the windows leaves the plugin running");

@@ -70,9 +70,11 @@ The log is `log.txt` in the game's UEVR profile folder (**OPEN PROFILE FOLDER**)
 
 ## The DMD and backglass (experimental)
 
-Tick **Show the DMD and backglass in VR** under **Setup → Pinball FX & M**. It is off by default, and it has not been tried with the game or in a headset yet.
+Tick **Show the DMD and backglass in VR** under **Setup → Pinball FX & M**. It is off by default. The game does open the two windows, but nothing has been seen in a headset yet.
 
 The game has a cabinet mode that draws the DMD and backglass in windows of their own. For a VR launch, the app turns that mode on in the game's `Mods\Cabinet\Settings.ini`, and a plugin (`pfx_panels.dll`, in the game's UEVR profile) copies the two windows onto the screen UEVR shows menus on: the backglass at the top, the DMD under it.
+
+The game has no backglass pictures of its own for this mode. It shows ones you put beside `Settings.ini`: `PFX.png` for all tables, or `Table_<id>.png` for one. With no `.png` there, the app turns on the DMD only.
 
 Your own `Settings.ini`, including a real cabinet's setup, is kept as `Settings.ini.vrtm-original` and put back when the game exits. If the app was closed first, it is put back at the next launch from the app, or when you untick the option. Until then, starting the game from Steam shows the cabinet windows.
 

@@ -105,7 +105,11 @@ DWORD WINAPI CaptureLoop(LPVOID) {
                 panels::Capture(chosen[i], picture);
             }
             if (!picture.empty()) {
-                panel.box = panels::Fit(g_settings.place[i], width, height, picture.width, picture.height);
+                panels::Rect place = g_settings.place[i];
+                if (i == 1 && !chosen[0] && !g_settings.testPattern) {
+                    place.y = g_settings.place[0].y; // no backglass: the DMD takes the top
+                }
+                panel.box = panels::Fit(place, width, height, picture.width, picture.height);
                 panel.image = panels::Scale(picture, panel.box.w, panel.box.h);
             }
             std::lock_guard<std::mutex> hold(g_lock);

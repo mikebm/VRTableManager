@@ -2991,6 +2991,7 @@ Console.WriteLine(
         File.WriteAllText(shipped, "dll");
         var original = "; a real cabinet\r\n[General]\r\nCabinetEnabled=False\r\n";
         File.WriteAllText(cabIni, original);
+        File.WriteAllText(Path.Combine(Path.GetDirectoryName(cabIni)!, "PFX.png"), "art");
         PinballCabinet.SetUp(cabIni, profile, shipped);
         PinballCabinet.SetUp(cabIni, profile, shipped);
         var on = IniFile.Read(cabIni);
@@ -3008,6 +3009,14 @@ Console.WriteLine(
                 && !File.Exists(UevrPlugins.Installed(profile, UevrPlugins.Panels)),
             "cabinet mode is on for a VR launch, and the player's settings come back byte for byte"
         );
+        File.Delete(Path.Combine(Path.GetDirectoryName(cabIni)!, "PFX.png"));
+        PinballCabinet.TurnOn(cabIni);
+        var noArt = IniFile.Read(cabIni);
+        Check(
+            noArt[("BackglassWindow", "Enabled")] == "False" && noArt[("DotMatrixWindow", "Enabled")] == "True",
+            "without a backglass picture only the DMD window is turned on"
+        );
+        PinballCabinet.Restore(cabIni);
         File.Delete(cabIni);
         PinballCabinet.TurnOn(cabIni);
         PinballCabinet.Restore(cabIni);
