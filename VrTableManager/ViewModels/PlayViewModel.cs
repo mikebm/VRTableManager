@@ -140,6 +140,11 @@ public sealed partial class PlayViewModel(MainViewModel app) : ChildViewModel(ap
                                 );
                             }
                             running.Dispose();
+                            if (ZenGames.For(engine.Id) != null)
+                            {
+                                // Setup shows where the player put themselves.
+                                Avalonia.Threading.Dispatcher.UIThread.Post(App.RefreshSetupStatus);
+                            }
                         },
                         TaskScheduler.Default
                     );
@@ -152,6 +157,10 @@ public sealed partial class PlayViewModel(MainViewModel app) : ChildViewModel(ap
             item.ApplyStats(App.Library._stats);
             App.Library.PlayStatus = $"Finished {item.Title}. Pick your next table.";
             Ui.ShowAfterPlay();
+            if (ZenGames.For(engine.Id) != null)
+            {
+                App.RefreshSetupStatus(); // Setup shows where the player put themselves
+            }
             if (item.Table.IsVpx)
             {
                 // Save what VPX changed now, not on the background wait, so the panel and card show it.

@@ -21,7 +21,27 @@ public sealed record UevrApplyResult(bool BackedUp, List<string> Changed);
 /// </summary>
 public static class UevrPinballProfile
 {
-    public static readonly IReadOnlyList<UevrSetting> Settings =
+    /// <summary>
+    /// The settings for a launch. <paramref name="steadyCamera"/> is Setup's camera script toggle, which
+    /// decides how UEVR starts up as well as whether the script is installed.
+    /// </summary>
+    public static IReadOnlyList<UevrSetting> SettingsFor(bool steadyCamera) =>
+        [
+            .. Common,
+            // UEVR 1.05 can crash in its object scan as the game starts. The skip only avoids it when no
+            // script hooks the view, and the camera script both hooks it and needs the scan's results.
+            steadyCamera
+                ? new(SkipScanKey, "false", "UEVR's default, which the steady camera script needs.")
+                : new(
+                    SkipScanKey,
+                    "true",
+                    "May avoid a crash as the game starts. Only with the steady camera off."
+                ),
+        ];
+
+    public const string SkipScanKey = "VR_Compatibility_SkipUObjectArrayInit";
+
+    static readonly IReadOnlyList<UevrSetting> Common =
     [
         new(
             "VR_DecoupledPitch",
@@ -39,8 +59,8 @@ public static class UevrPinballProfile
             "false",
             "Menus stay put in the room instead of pinned to your head, so you can look at them and read them. Recenter your view to bring them back in front of you."
         ),
-        new("UI_Distance", "2.000000", "Menus 2 m away, UEVR's default distance."),
-        new("UI_Size", "2.500000", "Menus larger than UEVR's default so the text is readable."),
+        new("UI_Distance", "3.500000", "Menus 3.5 m away, so they aren't in your face."),
+        new("UI_Size", "3.500000", "Menus sized up to stay readable at that distance."),
         new(
             "VR_ControllersAllowed",
             "false",
@@ -70,9 +90,14 @@ public static class UevrPinballProfile
         Path.Combine(PfxSetup.ProfileDirFor(g), "config.vrtm-original.txt");
 
     /// <summary>Writes the pinball settings into the game's UEVR profile (creating it if UEVR hasn't yet).</summary>
-    public static UevrApplyResult Apply(ZenGame g) => ApplyTo(ConfigPath(g), BackupPath(g));
+    public static UevrApplyResult Apply(ZenGame g, bool steadyCamera) =>
+        ApplyTo(ConfigPath(g), BackupPath(g), steadyCamera);
 
-    public static UevrApplyResult ApplyTo(string configPath, string backupPath)
+    public static UevrApplyResult ApplyTo(
+        string configPath,
+        string backupPath,
+        bool steadyCamera = true
+    )
     {
         Directory.CreateDirectory(Path.GetDirectoryName(configPath)!);
         var backedUp = false;
@@ -84,7 +109,7 @@ public static class UevrPinballProfile
 
         var lines = File.Exists(configPath) ? File.ReadAllLines(configPath).ToList() : [];
         var changed = new List<string>();
-        foreach (var s in Settings)
+        foreach (var s in SettingsFor(steadyCamera))
         {
             var i = lines.FindIndex(l =>
                 KeyOf(l).Equals(s.Key, StringComparison.OrdinalIgnoreCase)
@@ -140,7 +165,7 @@ public static class UevrPinballProfile
     }
 
     /// <summary>True when every pinball setting is currently in the profile.</summary>
-    public static bool IsApplied(ZenGame g)
+    public static bool IsApplied(ZenGame g, bool steadyCamera)
     {
         var path = ConfigPath(g);
         if (!File.Exists(path))
@@ -152,10 +177,11 @@ public static class UevrPinballProfile
             .Where(l => l.Contains('='))
             .GroupBy(KeyOf)
             .ToDictionary(x => x.Key, x => ValueOf(x.Last()));
-        return Settings.All(s =>
-            kv.TryGetValue(s.Key, out var v)
-            && v.Equals(s.Value, StringComparison.OrdinalIgnoreCase)
-        );
+        return SettingsFor(steadyCamera)
+            .All(s =>
+                kv.TryGetValue(s.Key, out var v)
+                && v.Equals(s.Value, StringComparison.OrdinalIgnoreCase)
+            );
     }
 
     /// <summary>

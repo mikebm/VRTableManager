@@ -87,6 +87,15 @@ public sealed class AppSettings
     /// <summary>Runtime UEVR injects with for Pinball FX / M: "OpenXR", "OpenVR", or "Ask" (leave it to UEVR's own window).</summary>
     public string ZenRuntime { get; set; } = "OpenXR";
 
+    /// <summary>Install the script that stops Pinball FX / M's camera flying about in the headset.</summary>
+    public bool ZenSteadyCamera { get; set; } = true;
+
+    /// <summary>Where the player stands in Pinball FX / M, by engine id (<see cref="ZenCameraStore"/>).</summary>
+    public Dictionary<string, ZenCamera> ZenCameras { get; set; } = [];
+
+    /// <summary>Let the keyboard move the camera too. It asks the game which keys are down, so it's opt-in.</summary>
+    public bool ZenCameraKeys { get; set; }
+
     /// <summary>Close SteamVR when Pinball FX / M exits, if this app started it for the launch.</summary>
     public bool CloseSteamVrOnZenExit { get; set; } = true;
 

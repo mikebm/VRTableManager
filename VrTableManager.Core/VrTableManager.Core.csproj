@@ -9,6 +9,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Lua\vrtm_camera.lua" LogicalName="vrtm_camera.lua" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="OpenMcdf" Version="3.3.0" />
     <PackageReference Include="SevenZipExtractor" Version="1.0.19" />
     <PackageReference Include="SharpCompress" Version="0.50.5" />
