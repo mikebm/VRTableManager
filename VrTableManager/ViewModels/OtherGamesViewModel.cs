@@ -126,6 +126,15 @@ public sealed partial class OtherGamesViewModel(MainViewModel app) : ChildViewMo
     partial void OnZenSteadyCameraChanged(bool value) =>
         SaveSetting(s => s.ZenSteadyCamera = value);
 
+    partial void OnZenCameraKeysChanged(bool value) => SaveSetting(s => s.ZenCameraKeys = value);
+
+    ZenCameraViewModel? _pfxCamera,
+        _pmCamera;
+
+    public ZenCameraViewModel PfxCamera => _pfxCamera ??= new(() => Settings, ZenGames.PinballFx);
+
+    public ZenCameraViewModel PmCamera => _pmCamera ??= new(() => Settings, ZenGames.PinballM);
+
     partial void OnCloseSteamVrOnZenExitChanged(bool value) =>
         SaveSetting(s => s.CloseSteamVrOnZenExit = value);
 
@@ -147,6 +156,9 @@ public sealed partial class OtherGamesViewModel(MainViewModel app) : ChildViewMo
         ShowZenReminder = s.ShowZenReminder;
         CloseSteamVrOnZenExit = s.CloseSteamVrOnZenExit;
         ZenSteadyCamera = s.ZenSteadyCamera;
+        ZenCameraKeys = s.ZenCameraKeys;
+        // ReloadSettings (after a restore) passes a fresh copy; the manager's own must match it.
+        Settings.ZenCameras = s.ZenCameras;
         ZenRuntimeIndex = Math.Max(0, Array.IndexOf(ZenRuntimeValues, s.ZenRuntime));
     }
 
@@ -200,6 +212,8 @@ public sealed partial class OtherGamesViewModel(MainViewModel app) : ChildViewMo
         PmProfileStatus = DescribeUevrProfile(ZenGames.PinballM);
         PfxHasUevrBackup = UevrPinballProfile.HasBackup(ZenGames.PinballFx);
         PmHasUevrBackup = UevrPinballProfile.HasBackup(ZenGames.PinballM);
+        PfxCamera.Refresh();
+        PmCamera.Refresh();
     }
 
     [ObservableProperty]
@@ -225,6 +239,9 @@ public sealed partial class OtherGamesViewModel(MainViewModel app) : ChildViewMo
 
     [ObservableProperty]
     public partial bool ZenSteadyCamera { get; set; }
+
+    [ObservableProperty]
+    public partial bool ZenCameraKeys { get; set; }
 
     [ObservableProperty]
     public partial int ZenRuntimeIndex { get; set; }
