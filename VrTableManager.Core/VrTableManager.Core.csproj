@@ -10,6 +10,8 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Lua\vrtm_camera.lua" LogicalName="vrtm_camera.lua" />
+    <EmbeddedResource Include="Lua\vrtm_table.lua" LogicalName="vrtm_table.lua" />
+    <EmbeddedResource Include="Lua\vrtm_inventory.lua" LogicalName="vrtm_inventory.lua" />
   </ItemGroup>
 
   <ItemGroup>

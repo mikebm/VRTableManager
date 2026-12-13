@@ -30,6 +30,10 @@
           <Button Classes="small" Content="RESET POSITION" Margin="0,0,0,8" Command="{Binding ResetCommand}" />
         </WrapPanel>
         <TextBlock Classes="body" Foreground="{StaticResource Lamp}" TextWrapping="Wrap" Text="{Binding Problem}" IsVisible="{Binding Problem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <StackPanel Spacing="4" IsVisible="{Binding Tables, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+          <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Tables}" />
+          <Button Classes="small" Content="FORGET TABLE POSITIONS" HorizontalAlignment="Left" Command="{Binding ForgetTablesCommand}" />
+        </StackPanel>
       </StackPanel>
     </DataTemplate>
   </UserControl.Resources>
@@ -79,6 +83,10 @@
                 <TextBlock Classes="muted" TextWrapping="Wrap"
                            Text="For a VR launch, turns on the game's cabinet mode so it draws them in their own windows, and shows those in the headset. Your cabinet settings are put back when you quit." />
                 <TextBlock Classes="body" Foreground="{StaticResource Lamp}" TextWrapping="Wrap" Text="{Binding ZenVrPanelsProblem}" IsVisible="{Binding ZenVrPanelsProblem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                <CheckBox Content="Detect the loaded table, and keep a camera position for each (experimental)" IsChecked="{Binding ZenTableDetection}" />
+                <CheckBox Content="Diagnostics: list what the game has loaded, to look for missing cabinet parts" IsChecked="{Binding ZenTableInventory}" />
+                <TextBlock Classes="muted" TextWrapping="Wrap"
+                           Text="Neither has been tried in the game yet. With detection on, what you change with Back held while a table is loaded is saved for that table. With diagnostics on, hold Back and press Start to write the list to UEVR's log, click the right stick to show the next hidden part, or the left stick to show them all." />
                 <CheckBox Content="Close SteamVR when the game exits, if this app started it" IsChecked="{Binding CloseSteamVrOnZenExit}" />
                 <Expander Header="What gets set, and why" Padding="0,8,0,0">
                   <TextBlock Classes="mono" FontSize="11.5" TextWrapping="Wrap" LineHeight="19" Text="{Binding PinballProfileSummary}" />

@@ -3520,6 +3520,11 @@ foreach (var (ok, name) in VrBackglassChecks.Run(root))
     Check(ok, name);
 }
 
+foreach (var (ok, name) in ZenScriptChecks.Run(root))
+{
+    Check(ok, name);
+}
+
 foreach (var (ok, name) in VrRoomSwitchChecks.Run(root))
 {
     Check(ok, name);

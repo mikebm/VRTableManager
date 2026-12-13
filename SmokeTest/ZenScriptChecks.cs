@@ -1,0 +1,397 @@
+using VrTableManager.Services;
+
+/// <summary>
+/// The Pinball FX / M Lua scripts, run in a real Lua 5.4 against a stand-in for what UEVR 1.05 gives a
+/// script. This checks the scripts' own logic; it can't show that the game's objects answer as expected.
+/// </summary>
+static class ZenScriptChecks
+{
+    // A pretend game: a table list, a running game, a few mesh components, and the callbacks UEVR calls.
+    const string FakeUevr = """
+        T, LOG, CALLBACKS = 0, {}, { view = {}, pad = {}, tick = {} }
+        os = { clock = function() return T end }
+        function check(ok, what) if not ok then error(what, 2) end end
+
+        local next_address = 0
+        local function fname(text) return { to_string = function() return text end } end
+        function new(class, full, props, outer)
+            next_address = next_address + 1
+            local address = next_address
+            local object = props or {}
+            object.get_address = function() return address end
+            object.get_full_name = function() return full end
+            object.get_fname = function() return fname(full:match("[^ .:]+$") or full) end
+            object.get_outer = function() return outer end
+            object.get_class = function() return class end
+            object.is_a = function(_, other) return class == other end
+            return object
+        end
+        local function class(name)
+            local c = { get_fname = function() return fname(name) end }
+            local address = -#name - math.random(1000000)
+            c.get_address = function() return address end
+            c.get_super_struct = function() return nil end
+            return c
+        end
+
+        STATIC, SKINNED = class("StaticMeshComponent"), class("SkinnedMeshComponent")
+        local MANAGER, MESH = class("PFXPlayRoomCabinetManager"), class("StaticMesh")
+
+        local function component(name, visible, hidden, actor_hidden)
+            local actor = new(class("Actor"), "Actor /Game/Map.Map:Level." .. name .. "Actor", { bHidden = actor_hidden })
+            actor.SetActorHiddenInGame = function(self, value) self.bHidden = value end
+            local mesh = new(MESH, "StaticMesh /Game/Meshes/" .. name .. "." .. name)
+            mesh.GetBounds = function() return { Origin = { x = 0, y = 0, z = 1 }, BoxExtent = { x = 2, y = 3, z = 4 } } end
+            local c = new(STATIC, "StaticMeshComponent /Game/Map.Map:Level." .. name,
+                { StaticMesh = mesh, bVisible = visible, bHiddenInGame = hidden }, actor)
+            c.SetVisibility = function(self, value) self.bVisible = value end
+            c.SetHiddenInGame = function(self, value) self.bHiddenInGame = value end
+            c.K2_GetComponentLocation = function() return { x = 10, y = 20, z = 30 } end
+            c.K2_GetComponentScale = function() return { x = 1, y = 1, z = 1 } end
+            return c
+        end
+
+        PLAYFIELD = component("Playfield", true, false, false)
+        LEGS = component("CabinetLegs", false, false, false)
+        RAMP = component("Ramp", true, true, true)
+        OBJECTS = { PLAYFIELD, LEGS, RAMP,
+            new(MANAGER, "PFXPlayRoomCabinetManager /Game/PlayRoom.Manager", { DefaultCabinet = LEGS }) }
+
+        local function info(id, short) return { PITId = id, ShortName = fname(short), Name = fname(short .. " 100% table") } end
+        ACTIVE, HAS_TABLE, LEVEL = info(53, "Dino"), true, "DinoMap"
+        local tables = { info(1, "First"), ACTIVE }
+        local holder = {
+            GetTablesNum = function() return #tables end,
+            GetTableInfoByIndex = function(_, i) return tables[i + 1] end,
+            GetActiveTable = function() return ACTIVE end,
+            GetActiveTableCtxID = function() return ACTIVE.PITId end,
+        }
+        local handler = { HasTable = function() return HAS_TABLE end }
+        ENGINE = { GameInstance = { m_TableInfoHolder = holder, m_GameHandler = handler } }
+
+        local world = { get_fname = function() return fname(LEVEL) end }
+        local level = { get_outer = function() return world end }
+        local controller = {
+            get_outer = function() return level end,
+            PlayerCameraManager = { GetCameraLocation = function() return { x = 1, y = 2, z = 3 } end },
+        }
+
+        local function add(list) return function(fn) list[#list + 1] = fn end end
+        uevr = {
+            params = {
+                functions = { log_info = function(text)
+                    -- Like UEVR, treat it as a format string.
+                    check(not text:gsub("%%%%", ""):find("%%"), "unescaped % in: " .. text)
+                    LOG[#LOG + 1] = text:gsub("%%%%", "%%")
+                end },
+                vr = { recenter_view = function() end },
+            },
+            sdk = { callbacks = {
+                on_early_calculate_stereo_view_offset = add(CALLBACKS.view),
+                on_xinput_get_state = add(CALLBACKS.pad),
+                on_pre_engine_tick = add(CALLBACKS.tick),
+            } },
+            api = {
+                get_engine = function() return ENGINE end,
+                get_player_controller = function() return controller end,
+                find_uobject = function(_, name)
+                    return ({ ["Class /Script/Engine.StaticMeshComponent"] = STATIC,
+                        ["Class /Script/Engine.SkinnedMeshComponent"] = SKINNED })[name]
+                end,
+                get_uobject_array = function()
+                    return {
+                        get_object_count = function() return #OBJECTS end,
+                        get_object = function(_, i) return OBJECTS[i + 1] end,
+                    }
+                end,
+            },
+        }
+
+        function tick(seconds)
+            T = T + (seconds or 0.02)
+            for _, fn in ipairs(CALLBACKS.tick) do fn() end
+        end
+
+        -- The view the headset would get when the game's camera is at height 500.
+        function view()
+            T = T + 1
+            local position, rotation = { x = 0, y = 0, z = 500 }, { x = 0, y = 0, z = 0 }
+            for _, fn in ipairs(CALLBACKS.view) do fn(nil, 0, 100, position, rotation, false) end
+            return position.z
+        end
+
+        -- Holds Back and presses a button, then lets go. Returns what the game still saw.
+        function press(button)
+            local state = { Gamepad = { wButtons = 0x0020 | button } }
+            for _, fn in ipairs(CALLBACKS.pad) do fn(0, 0, state) end
+            local seen = state.Gamepad.wButtons
+            for _, fn in ipairs(CALLBACKS.pad) do fn(0, 0, { Gamepad = { wButtons = 0 } }) end
+            return seen
+        end
+
+        function logged(text, from)
+            for i = from or 1, #LOG do
+                if LOG[i]:find(text, 1, true) then return true end
+            end
+            return false
+        end
+        """;
+
+    static KeraLua.Lua Start(params string[] scripts)
+    {
+        var lua = new KeraLua.Lua { Encoding = System.Text.Encoding.UTF8 };
+        Do(lua, FakeUevr);
+        foreach (var script in scripts)
+        {
+            lua.PushString(script);
+            lua.SetGlobal("SCRIPT");
+            Do(lua, "assert(load(SCRIPT))()");
+        }
+
+        return lua;
+    }
+
+    static void Do(KeraLua.Lua lua, string code)
+    {
+        if (lua.DoString(code))
+        {
+            throw new InvalidOperationException(lua.ToString(-1));
+        }
+    }
+
+    static string Log(KeraLua.Lua lua)
+    {
+        // As UEVR writes it to log.txt.
+        Do(
+            lua,
+            "ALL = '' for _, l in ipairs(LOG) do ALL = ALL .. '[info] [Plugin] ' .. l .. '\\r\\n' end"
+        );
+        lua.GetGlobal("ALL");
+        var text = lua.ToString(-1);
+        lua.Pop(1);
+        return text;
+    }
+
+    static (bool, string) Scenario(string name, Func<bool> run)
+    {
+        try
+        {
+            return (run(), name);
+        }
+        catch (Exception e)
+        {
+            return (false, $"{name}: {e.Message}");
+        }
+    }
+
+    public static IEnumerable<(bool, string)> Run(string root)
+    {
+        var table = ZenScripts.ScriptText(ZenScripts.TableScript);
+        var inventory = ZenScripts.ScriptText(ZenScripts.InventoryScript);
+        var camera = ZenScripts.CameraScriptText(
+            new ZenCamera { Height = 10 },
+            false,
+            new Dictionary<int, ZenCamera> { [53] = new() { Height = 100 } }
+        );
+
+        yield return Scenario(
+            "the table script logs the loaded table and the game's table list",
+            () =>
+            {
+                using var lua = Start(table);
+                Do(
+                    lua,
+                    """
+                    tick(2) tick(2)
+                    check(logged("VRTM table: 53 Dino | has=true ctx=53 level=DinoMap name=Dino 100% table"), "table line")
+                    check(logged("VRTM tables: 1 First") and logged("VRTM tables: 53 Dino"), "list")
+                    check(VRTM_table_id == 53, "id")
+                    local lines = #LOG
+                    tick(2)
+                    check(#LOG == lines, "logs again with nothing changed")
+                    HAS_TABLE, LEVEL = false, "PlayRoom"
+                    tick(2)
+                    check(logged("VRTM table: none | has=false ctx=53 level=PlayRoom"), "menu")
+                    check(VRTM_table_id == nil, "id kept in the menu")
+                    ENGINE = nil
+                    for i = 1, 40 do tick(2) end
+                    check(logged("no table list found"), "missing game objects aren't reported")
+                    """
+                );
+                var names = ZenCamera.TableNamesFromLog(Log(lua));
+                return names.Count == 2 && names[53] == "Dino" && names[1] == "First";
+            }
+        );
+
+        yield return Scenario(
+            "the camera follows the table: each keeps its own position, and the menus keep the game's",
+            () =>
+            {
+                using var lua = Start(camera, table);
+                Do(
+                    lua,
+                    """
+                    check(view() == 510, "menu height")
+                    tick(2)
+                    check(view() == 600, "table 53's height")
+                    press(0x0001) -- up
+                    check(view() == 610, "moved on the table")
+                    press(0x4000) -- X only recenters
+                    HAS_TABLE = false tick(2)
+                    check(view() == 510, "back to the menu height")
+                    press(0x0002) -- down
+                    check(view() == 500, "moved in the menu")
+                    HAS_TABLE = true tick(2)
+                    check(view() == 610, "the table kept its change")
+                    ACTIVE = { PITId = 7, ShortName = ACTIVE.ShortName, Name = ACTIVE.Name } tick(2)
+                    check(view() == 500, "a table without its own uses the game's")
+                    HAS_TABLE = false tick(2)
+                    press(0x0001)
+                    HAS_TABLE = true tick(2)
+                    check(view() == 510, "a table only visited keeps following the game's")
+                    press(0x0002) HAS_TABLE = false tick(2)
+                    check(view() == 510, "a table's change leaked into the menus")
+                    press(0x0002)
+                    """
+                );
+                var log = Log(lua);
+                var tables = ZenCamera.TablesFromLog(log);
+                return ZenCamera.FromLog(log)!.Height == 0
+                    && tables.Count == 2
+                    && tables[53].Height == 110
+                    && tables[7].Height == 0;
+            }
+        );
+
+        yield return Scenario(
+            "without the table script the camera behaves as before",
+            () =>
+            {
+                using var lua = Start(camera);
+                Do(
+                    lua,
+                    "check(view() == 510, 'height') press(0x0001) check(view() == 520, 'moved')"
+                );
+                var log = Log(lua);
+                return ZenCamera.FromLog(log)!.Height == 20
+                    && ZenCamera.TablesFromLog(log).Count == 0;
+            }
+        );
+
+        yield return Scenario(
+            "the inventory script does nothing until asked, then lists the meshes and cabinet objects",
+            () =>
+            {
+                using var lua = Start(inventory);
+                Do(
+                    lua,
+                    """
+                    local lines = #LOG
+                    tick() tick()
+                    check(#LOG == lines, "did something unasked")
+                    check(press(0x0010) == 0x0020, "the game saw Start")
+                    for i = 1, 5 do tick() end
+                    check(logged("start, level=DinoMap table=nil nil objects=4"), "header")
+                    check(logged("camera at (1, 2, 3)"), "camera")
+                    check(logged("component StaticMeshComponent /Game/Map.Map:Level.CabinetLegs"), "component")
+                    check(logged("visible=false hiddenInGame=false"), "visibility")
+                    check(logged("at (10, 20, 30) scale (1.00, 1.00, 1.00) mesh box (2, 3, 4)"), "bounds")
+                    check(logged("object PFXPlayRoomCabinetManager"), "manager")
+                    check(logged("DefaultCabinet = StaticMeshComponent"), "manager's cabinet")
+                    check(logged("done, 3 mesh components (2 hidden), 1 cabinet or playroom objects"), "summary")
+                    """
+                );
+                return true;
+            }
+        );
+
+        yield return Scenario(
+            "hidden parts are shown one at a time or all at once, and put back as they were",
+            () =>
+            {
+                using var lua = Start(inventory);
+                Do(
+                    lua,
+                    """
+                    local function as_before()
+                        return LEGS.bVisible == false and LEGS.bHiddenInGame == false
+                            and RAMP.bVisible == true and RAMP.bHiddenInGame == true
+                            and RAMP:get_outer().bHidden == true
+                    end
+                    local function ticks() for i = 1, 4 do tick() end end
+                    press(0x0080) ticks()
+                    check(logged("1/2 showing StaticMeshComponent /Game/Map.Map:Level.CabinetLegs"), "cabinet parts first")
+                    check(LEGS.bVisible == true, "legs shown")
+                    press(0x0080) ticks()
+                    check(LEGS.bVisible == false and RAMP.bHiddenInGame == false and RAMP:get_outer().bHidden == false, "next")
+                    press(0x0040) ticks()
+                    check(as_before(), "restore one")
+                    press(0x0040) ticks()
+                    check(LEGS.bVisible and not RAMP.bHiddenInGame, "show all")
+                    press(0x0040) ticks()
+                    check(as_before(), "restore all")
+
+                    -- A part destroyed since the scan must be left alone.
+                    local gone = OBJECTS[2]
+                    OBJECTS[2] = OBJECTS[1]
+                    press(0x0040) ticks()
+                    check(gone.bVisible == false, "touched a destroyed part")
+                    press(0x0040) ticks()
+
+                    -- On another map the old scan is thrown away.
+                    OBJECTS[2], LEVEL = gone, "Other"
+                    local from = #LOG + 1
+                    press(0x0080) ticks() ticks()
+                    check(logged("2 hidden parts found", from), "rescan")
+                    """
+                );
+                return true;
+            }
+        );
+
+        var profile = Path.Combine(root, "zen-table-scripts");
+        var scripts = Path.Combine(profile, "scripts");
+        ZenScripts.ApplyFixed(profile, ZenScripts.TableScript, true);
+        var installed = File.ReadAllText(Path.Combine(scripts, ZenScripts.TableScript)) == table;
+        ZenScripts.ApplyFixed(profile, ZenScripts.TableScript, false);
+        ZenScripts.Apply(
+            profile,
+            true,
+            tables: new Dictionary<int, ZenCamera> { [3] = new() { Turn = 15 } }
+        );
+        ZenScripts.Apply(profile, true);
+        yield return (
+            installed
+                && !File.Exists(Path.Combine(scripts, ZenScripts.TableScript))
+                && !Directory.EnumerateFiles(scripts, "*.bak").Any(),
+            "the table script is installed and removed, and changed table positions leave no .bak"
+        );
+
+        var settingsPath = Path.Combine(profile, "settings.json");
+        var settings = AppSettings.LoadFrom(settingsPath);
+        var logPath = Path.Combine(profile, "log.txt");
+        File.WriteAllText(
+            logPath,
+            "[Plugin] VRTM tables: 53 Dino\r\n[Plugin] VRTM camera: cuts, height 40, turn 0, forward 0, table 53\r\n"
+        );
+        ZenCameraStore.ImportFromLog(settings, ZenGames.PinballFx, profile);
+        var loaded = AppSettings.LoadFrom(settingsPath);
+        var kept =
+            ZenCameraStore.Tables(loaded, ZenGames.PinballFx)[53].Height == 40
+            && ZenCameraStore.TableNames(loaded, ZenGames.PinballFx)[53] == "Dino"
+            && ZenCameraStore.Get(loaded, ZenGames.PinballFx).Height == 0;
+        ZenCameraStore.ForgetTables(settings, ZenGames.PinballFx);
+        File.SetLastWriteTimeUtc(logPath, DateTime.UtcNow.AddMinutes(-1));
+        ZenCameraStore.ImportFromLog(settings, ZenGames.PinballFx, profile);
+        yield return (
+            kept
+                && ZenCameraStore.Tables(settings, ZenGames.PinballFx).Count == 0
+                && ZenCameraStore
+                    .Tables(AppSettings.LoadFrom(settingsPath), ZenGames.PinballFx)
+                    .Count == 0
+                && !settings.ZenTableDetection
+                && !settings.ZenTableInventory,
+            "table positions are saved from the log, forgotten for good, and detection is off by default"
+        );
+    }
+}

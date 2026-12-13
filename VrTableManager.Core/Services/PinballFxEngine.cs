@@ -432,15 +432,22 @@ public class ZenUevrEngine(ZenGame game) : IPinballEngine
             ImportCamera(s);
             try
             {
+                var profile = PfxSetup.ProfileDirFor(Game);
                 ZenScripts.Apply(
-                    PfxSetup.ProfileDirFor(Game),
+                    profile,
                     s.ZenSteadyCamera,
                     ZenCameraStore.Get(s, Game),
-                    s.ZenCameraKeys
+                    s.ZenCameraKeys,
+                    // With detection off the script never learns the table, so these wouldn't be used.
+                    s.ZenTableDetection
+                        ? ZenCameraStore.Tables(s, Game)
+                        : null
                 );
+                ZenScripts.ApplyFixed(profile, ZenScripts.TableScript, s.ZenTableDetection);
+                ZenScripts.ApplyFixed(profile, ZenScripts.InventoryScript, s.ZenTableInventory);
             }
             catch
-            { /* the game plays without it */
+            { /* the game plays without them */
             }
 
             // Set the runtime from Setup, so UEVR's own window isn't needed every launch.

@@ -28,6 +28,10 @@ public sealed partial class ZenCameraViewModel(Func<AppSettings> settings, ZenGa
     [ObservableProperty]
     public partial string Problem { get; set; } = "";
 
+    /// <summary>The tables with a position of their own, one a line.</summary>
+    [ObservableProperty]
+    public partial string Tables { get; set; } = "";
+
     partial void OnModeIndexChanged(int value) => Save();
 
     partial void OnHeightChanged(decimal? value) => Save();
@@ -50,6 +54,37 @@ public sealed partial class ZenCameraViewModel(Func<AppSettings> settings, ZenGa
         }
 
         Show(ZenCameraStore.Get(s, game));
+        ShowTables(s);
+    }
+
+    void ShowTables(AppSettings s)
+    {
+        var names = ZenCameraStore.TableNames(s, game);
+        Tables = string.Join(
+            "\n",
+            ZenCameraStore
+                .Tables(s, game)
+                .OrderBy(t => t.Key)
+                .Select(t =>
+                    $"Table {t.Key} {names.GetValueOrDefault(t.Key)}: {t.Value.Mode}, height {t.Value.Height}, turn {t.Value.Turn}, forward {t.Value.Forward}"
+                )
+        );
+    }
+
+    [RelayCommand]
+    void ForgetTables()
+    {
+        try
+        {
+            ZenCameraStore.ForgetTables(settings(), game);
+            Problem = "";
+        }
+        catch (Exception e)
+        {
+            Problem = "Couldn't forget the tables' positions: " + e.Message;
+        }
+
+        ShowTables(settings());
     }
 
     void Show(ZenCamera camera)

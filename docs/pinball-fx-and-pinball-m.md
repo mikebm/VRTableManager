@@ -42,7 +42,7 @@ While Back is held, those buttons should not reach the game.
 
 ### Your position is remembered
 
-Each game keeps its own camera setting, height, turn and forward offset, used for all its tables. The script writes each change to UEVR's log, and the app reads it when the game exits, or before the next launch if it missed that. **Setup → Pinball FX & M** shows them for each game, where you can edit them or press **RESET POSITION**. Height and forward are in game units (about a centimetre), turn in degrees.
+Each game keeps its own camera setting, height, turn and forward offset, used for all its tables (unless table detection is on, below). The script writes each change to UEVR's log, and the app reads it when the game exits, or before the next launch if it missed that. **Setup → Pinball FX & M** shows them for each game, where you can edit them or press **RESET POSITION**. Height and forward are in game units (about a centimetre), turn in degrees.
 
 ### Number pad (experimental)
 
@@ -50,9 +50,23 @@ Off unless you tick **Also place myself with the number pad**. It works without 
 
 UEVR 1.05 gives scripts no key presses, so the script asks the game which keys are down. That should work during play, but it may not in menus, the game also sees the keys, and looking inside the game this way may make it less stable. Untick it if the game misbehaves.
 
-### Per-table positions
+### Per-table positions (experimental)
 
-There aren't any. UEVR 1.05 gives a script no way to ask which table is loaded. It could only be found by searching the game's internal objects, and which of them names the table isn't known. That search is also what the startup crash below is in.
+Off unless you tick **Detect the loaded table, and keep a camera position for each**. A second script, `vrtm_table.lua`, then asks the game once a second which table is active and writes it to UEVR's log. What you change with Back held while a table is loaded is saved for that table; what you change in the menus is the game's position, used by every table without its own. **Setup** lists the saved tables, with **FORGET TABLE POSITIONS** to drop them.
+
+The names the script asks for were read from the games' own program files, but it hasn't been run in a game. It looks inside the game's objects, so it can bring on the startup crash below.
+
+## Missing legs, cabinet and backbox
+
+Tables in these games are built to be seen by their own camera, and in a headset parts are missing. The app can't add them yet. **Diagnostics: list what the game has loaded** installs `vrtm_inventory.lua`, to find out what there is to work with. Nothing happens until you hold **Back** on a gamepad and press:
+
+| Button | What it does |
+|---|---|
+| Start | Write the list of loaded meshes and cabinet objects to UEVR's log (lines starting `VRTM inventory:`) |
+| Right stick click | Show the next hidden part, and hide the one before |
+| Left stick click | Show every hidden part, or hide them all again |
+
+The log is `log.txt` in the game's UEVR profile folder (**OPEN PROFILE FOLDER**); the next launch moves a copy into `vrtm-logs`. Like table detection, it hasn't been run in a game and can bring on the startup crash. Untick it when you're done.
 
 ## The DMD and backglass (experimental)
 

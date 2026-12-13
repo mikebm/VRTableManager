@@ -4,55 +4,111 @@ using System.Text.RegularExpressions;
 namespace VrTableManager.Services;
 
 /// <summary>
-/// The app's own UEVR Lua script for Zen's games. It manages that one file in the game's UEVR
+/// The app's own UEVR Lua scripts for Zen's games. It manages those files in the game's UEVR
 /// scripts folder and leaves any other script alone.
 /// </summary>
 public static class ZenScripts
 {
     public const string CameraScript = "vrtm_camera.lua";
 
+    /// <summary>Finds the loaded table and logs it; the camera script follows it.</summary>
+    public const string TableScript = "vrtm_table.lua";
+
+    /// <summary>Diagnostics: lists what the game has loaded, and shows hidden parts.</summary>
+    public const string InventoryScript = "vrtm_inventory.lua";
+
     static readonly Regex StartLine = new(@"^local START_MODE, [^\r\n]*", RegexOptions.Multiline);
     static readonly Regex KeyboardLine = new(@"^local KEYBOARD = [^\r\n]*", RegexOptions.Multiline);
+    static readonly Regex TablesLine = new(
+        @"^local TABLE_PLACES = [^\r\n]*",
+        RegexOptions.Multiline
+    );
 
-    public static string CameraScriptText()
+    /// <summary>A script as it is built into the app.</summary>
+    public static string ScriptText(string name)
     {
         using var stream =
-            typeof(ZenScripts).Assembly.GetManifestResourceStream(CameraScript)
-            ?? throw new InvalidOperationException($"{CameraScript} isn't built into the app.");
+            typeof(ZenScripts).Assembly.GetManifestResourceStream(name)
+            ?? throw new InvalidOperationException($"{name} isn't built into the app.");
         using var reader = new StreamReader(stream);
         return reader.ReadToEnd();
     }
 
-    /// <summary>The script with the player's placement, and the keyboard on or off, written into it.</summary>
-    public static string CameraScriptText(ZenCamera camera, bool keyboard) =>
-        Fill(CameraScriptText(), camera.Normalized(), keyboard);
+    public static string CameraScriptText() => ScriptText(CameraScript);
 
-    static string Fill(string script, ZenCamera camera, bool keyboard) =>
-        KeyboardLine.Replace(
-            StartLine.Replace(
-                script,
-                string.Create(
-                    CultureInfo.InvariantCulture,
-                    $"local START_MODE, START_HEIGHT, START_TURN, START_FORWARD = \"{camera.Mode}\", {camera.Height}, {camera.Turn}, {camera.Forward}"
+    /// <summary>
+    /// The camera script with the player's placement, the positions of single tables, and the keyboard
+    /// on or off, written into it.
+    /// </summary>
+    public static string CameraScriptText(
+        ZenCamera camera,
+        bool keyboard,
+        IReadOnlyDictionary<int, ZenCamera>? tables = null
+    ) => Fill(CameraScriptText(), camera.Normalized(), keyboard, tables);
+
+    static string Fill(
+        string script,
+        ZenCamera camera,
+        bool keyboard,
+        IReadOnlyDictionary<int, ZenCamera>? tables
+    )
+    {
+        var places = string.Concat(
+            (tables ?? new Dictionary<int, ZenCamera>())
+                .OrderBy(t => t.Key)
+                .Select(t => (t.Key, Place: t.Value.Normalized()))
+                .Select(t =>
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $" [{t.Key}] = {{ \"{t.Place.Mode}\", {t.Place.Height}, {t.Place.Turn}, {t.Place.Forward} }},"
+                    )
                 )
-            ),
-            "local KEYBOARD = " + (keyboard ? "true" : "false")
         );
+        script = StartLine.Replace(
+            script,
+            string.Create(
+                CultureInfo.InvariantCulture,
+                $"local START_MODE, START_HEIGHT, START_TURN, START_FORWARD = \"{camera.Mode}\", {camera.Height}, {camera.Turn}, {camera.Forward}"
+            )
+        );
+        script = TablesLine.Replace(
+            script,
+            "local TABLE_PLACES = {" + places + (places == "" ? "}" : " }")
+        );
+        return KeyboardLine.Replace(script, "local KEYBOARD = " + (keyboard ? "true" : "false"));
+    }
 
     /// <summary>
     /// Puts the camera script into <paramref name="profileDir"/>'s scripts folder, or takes it out
     /// when <paramref name="wanted"/> is false. A copy that was edited, or is from another version of
-    /// the app, is kept as .bak; one that only holds another placement is not.
+    /// the app, is kept as .bak; one that only holds other placements is not.
     /// </summary>
     public static void Apply(
         string profileDir,
         bool wanted,
         ZenCamera? camera = null,
-        bool keyboard = false
-    )
+        bool keyboard = false,
+        IReadOnlyDictionary<int, ZenCamera>? tables = null
+    ) =>
+        Install(
+            profileDir,
+            CameraScript,
+            wanted ? CameraScriptText(camera ?? new ZenCamera(), keyboard, tables) : null,
+            existing => Fill(existing, new ZenCamera(), false, null) == CameraScriptText()
+        );
+
+    /// <summary>The same for a script with nothing written into it.</summary>
+    public static void ApplyFixed(string profileDir, string name, bool wanted) =>
+        Install(
+            profileDir,
+            name,
+            wanted ? ScriptText(name) : null,
+            existing => existing == ScriptText(name)
+        );
+
+    static void Install(string profileDir, string name, string? text, Func<string, bool> unedited)
     {
-        var path = Path.Combine(profileDir, "scripts", CameraScript);
-        var text = wanted ? CameraScriptText(camera ?? new ZenCamera(), keyboard) : null;
+        var path = Path.Combine(profileDir, "scripts", name);
         if (File.Exists(path))
         {
             var existing = File.ReadAllText(path);
@@ -61,7 +117,7 @@ public static class ZenScripts
                 return;
             }
 
-            if (Fill(existing, new ZenCamera(), false) != CameraScriptText())
+            if (!unedited(existing))
             {
                 File.Copy(path, path + ".bak", overwrite: true);
             }

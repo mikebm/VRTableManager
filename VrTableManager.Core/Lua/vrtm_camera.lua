@@ -18,6 +18,9 @@
 --   locked  hold the view as it is now
 --   off     the game's own camera
 -- This runs before UEVR adds your head movement, so looking around always works.
+--
+-- With table detection turned on in Setup (vrtm_table.lua), each table keeps its own position: what
+-- you change while a table is loaded is that table's, what you change in the menus is everywhere else.
 
 local MODES = { "cuts", "locked", "off" }
 
@@ -35,6 +38,8 @@ local BACK, LB, RB, B, X, Y = 0x0020, 0x0100, 0x0200, 0x2000, 0x4000, 0x8000
 -- lines below before each launch, and reads changes back from the log lines this script writes.
 local START_MODE, START_HEIGHT, START_TURN, START_FORWARD = "cuts", 0, 0, 0
 local KEYBOARD = false
+-- Saved positions by table id, as { mode, height, turn, forward }.
+local TABLE_PLACES = {}
 
 local mode = 1
 for index, name in ipairs(MODES) do
@@ -45,6 +50,31 @@ end
 local height, turn, forward = START_HEIGHT, START_TURN, START_FORWARD
 
 local shown, sample, sample_at, moved_at
+
+-- Positions by table id, with 0 for no table.
+local places = { [0] = { mode, height, turn, forward } }
+for id, place in pairs(TABLE_PLACES) do
+    for index, name in ipairs(MODES) do
+        if name == place[1] then
+            places[id] = { index, place[2], place[3], place[4] }
+        end
+    end
+end
+local current -- the table whose position is in use, or nil
+
+-- vrtm_table.lua sets VRTM_table_id while a table is loaded.
+local function follow_table()
+    local id = rawget(_G, "VRTM_table_id")
+    if id == current then
+        return
+    end
+    current = id
+    local place = places[id or 0] or places[0]
+    if place[1] ~= mode then
+        shown = nil
+    end
+    mode, height, turn, forward = place[1], place[2], place[3], place[4]
+end
 
 local function log(text)
     uevr.params.functions.log_info("VRTM camera: " .. text)
@@ -62,6 +92,7 @@ end
 
 uevr.sdk.callbacks.on_early_calculate_stereo_view_offset(
     function(device, view_index, world_to_meters, position, rotation, is_double)
+        follow_table()
         if MODES[mode] == "off" then
             return
         end
@@ -96,6 +127,7 @@ uevr.sdk.callbacks.on_early_calculate_stereo_view_offset(
 )
 
 local function press(button)
+    follow_table()
     if button == Y then
         mode = mode % #MODES + 1
         shown = nil
@@ -115,8 +147,15 @@ local function press(button)
         height, turn, forward = 0.0, 0.0, 0.0
     elseif button == X then
         uevr.params.vr.recenter_view()
+        -- Nothing to save, and saving would pin this table to the position it happens to have now.
+        if current then
+            return
+        end
     end
-    log(string.format("%s, height %.0f, turn %.0f, forward %.0f", MODES[mode], height, turn, forward))
+    log(string.format("%s, height %.0f, turn %.0f, forward %.0f%s", MODES[mode], height, turn, forward,
+        current and string.format(", table %d", current) or ""))
+    -- A table has its own position only once something was changed on it.
+    places[current or 0] = { mode, height, turn, forward }
 end
 
 local BUTTONS = { UP, DOWN, LEFT, RIGHT, LB, RB, B, X, Y }
