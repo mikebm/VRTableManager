@@ -81,5 +81,4 @@ PINemHi install; an account is only needed to upload your scores.
   for "Disney TRON Legacy") counts only when the ROM agrees. A table that doesn't match says so.
 - The tab names the game it's showing. A retheme that plays another machine's ROM shows that machine's scores,
   because that's where its scores go.
-- There's no official API, so a change to the site can stop this working. Ask PINemHi (info@pinemhi.com) before
-  it's released.
+- There's no official API, so a change to the site can stop this working.
