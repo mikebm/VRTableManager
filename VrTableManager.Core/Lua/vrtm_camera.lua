@@ -129,11 +129,8 @@ local function cut_to(game, now)
     if settled and (changed or is_far(game, shown)) then
         shown, changed = game, false
     end
-    if here == "menus" and now - scene_since >= MENU_HOLD then
-        -- A menu camera that never stops is taken where it has got to, unless a view was already held.
-        if changed and not settled then
-            shown, changed = game, false
-        end
+    -- Only a settled view is kept: a camera still moving (leaving a table, say) is never taken mid-move.
+    if here == "menus" and now - scene_since >= MENU_HOLD and settled then
         kept = true
     elseif here and here ~= "menus" and now - scene_since >= TABLE_HOLD and settled then
         kept = true
