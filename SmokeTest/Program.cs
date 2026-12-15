@@ -3014,8 +3014,8 @@ Console.WriteLine(
         PinballCabinet.TurnOn(cabIni);
         var noArt = IniFile.Read(cabIni);
         Check(
-            noArt[("BackglassWindow", "Enabled")] == "False" && noArt[("DotMatrixWindow", "Enabled")] == "True",
-            "without a backglass picture only the DMD window is turned on"
+            noArt[("BackglassWindow", "Enabled")] == "True" && noArt[("DotMatrixWindow", "Enabled")] == "True",
+            "without a backglass picture both windows are still turned on"
         );
         PinballCabinet.Restore(cabIni);
         File.Delete(cabIni);

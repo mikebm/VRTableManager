@@ -29,7 +29,8 @@ end
 
 local function text_of(name)
     return name and try(function()
-        return (name:to_string():gsub("[|\r\n]", " "))
+        -- The game's names can end in "_" and a number that differs from one read to the next.
+        return (name:to_string():gsub("[|\r\n]", " "):gsub("_%-?%d+$", ""))
     end)
 end
 

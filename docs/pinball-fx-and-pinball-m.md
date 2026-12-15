@@ -53,9 +53,9 @@ UEVR 1.05 gives scripts no key presses, so the script asks the game which keys a
 
 ### Per-table positions (experimental)
 
-Off unless you tick **Detect the loaded table, and keep a camera position for each**. A second script, `vrtm_table.lua`, then asks the game once a second which table is active and writes it to UEVR's log. What you change with Back held while a table is loaded is saved for that table; what you change in the menus is the game's position, used by every table without its own. It also keeps one view for as long as you stay in the menus (taken after about 3 seconds) or on a table (after about 8, once the opening camera move has stopped). **Back + X** takes the game's current view again. This relies on the game saying whether a table is loaded, which has not been tried yet. **Setup** lists the saved tables, with **FORGET TABLE POSITIONS** to drop them.
+Off unless you tick **Detect the loaded table, and keep a camera position for each**. A second script, `vrtm_table.lua`, then asks the game once a second which table is active and writes it to UEVR's log. What you change with Back held while a table is loaded is saved for that table; what you change in the menus is the game's position, used by every table without its own. It also keeps one view for as long as you stay in the menus (taken after about 3 seconds) or on a table (after about 8, once the opening camera move has stopped). **Back + X** takes the game's current view again. Detection has found a table in Pinball FX (Deadpool); it only chooses the camera position, and does not change the table or the room around it. **Setup** lists the saved tables, with **FORGET TABLE POSITIONS** to drop them.
 
-The names the script asks for were read from the games' own program files, but it hasn't been run in a game. It looks inside the game's objects, so it can bring on the startup crash below.
+The script looks inside the game's objects, which can bring on the startup crash below on a UEVR the fix does not know.
 
 ## Missing legs, cabinet and backbox
 
@@ -75,7 +75,7 @@ Tick **Show the DMD and backglass in VR** under **Setup → Pinball FX & M**. It
 
 The game has a cabinet mode that draws the DMD and backglass in windows of their own. For a VR launch, the app turns that mode on in the game's `Mods\Cabinet\Settings.ini`, and a plugin (`pfx_panels.dll`, in the game's UEVR profile) copies the two windows onto the screen UEVR shows menus on: the backglass at the top, the DMD under it.
 
-The game has no backglass pictures of its own for this mode. It shows ones you put beside `Settings.ini`: `PFX.png` for all tables, or `Table_<id>.png` for one. With no `.png` there, the app turns on the DMD only.
+The game has no backglass pictures of its own for this mode. It shows ones you put beside `Settings.ini`: `PFX.png` for all tables, or `Table_<id>.png` for one. Both windows are turned on even with no `.png` there; the backglass may then show only the missing file's path, at least in menus.
 
 Your own `Settings.ini`, including a real cabinet's setup, is kept as `Settings.ini.vrtm-original` and put back when the game exits. If the app was closed first, it is put back at the next launch from the app, or when you untick the option. Until then, starting the game from Steam shows the cabinet windows.
 
