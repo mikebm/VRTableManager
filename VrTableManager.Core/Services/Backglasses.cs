@@ -12,7 +12,9 @@ public static class Backglasses
     public const string Ext = ".directb2s";
 
     /// <summary>Where the table's backglass goes: its .vpx with the .directb2s extension.</summary>
-    public static string PathFor(InstalledTable t) => Path.ChangeExtension(t.TablePath, Ext);
+    public static string PathFor(InstalledTable t) => PathFor(t.TablePath);
+
+    public static string PathFor(string vpx) => Path.ChangeExtension(vpx, Ext);
 
     /// <summary>The catalog's backglasses that can be downloaded, newest first.</summary>
     public static List<VpsFile> SourcesFor(VpsGame game) =>

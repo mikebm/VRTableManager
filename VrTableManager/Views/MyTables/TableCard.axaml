@@ -28,9 +28,9 @@
             <MenuItem Header="{Binding FileMenuHeader}" IsVisible="{Binding CanAddFile}" Command="{Binding Item.Owner.Addons.InstallAddonFileCommand}" CommandParameter="{Binding}" />
             <MenuItem Header="Open folder" IsVisible="{Binding IsInstalled}" Command="{Binding Item.Owner.Addons.OpenAddonFolderCommand}" CommandParameter="{Binding}" />
             <MenuItem Header="Remove" IsVisible="{Binding IsInstalled}" Command="{Binding Item.Owner.Addons.RemoveAddonCommand}" CommandParameter="{Binding}" />
-            <!-- The PuP display fix changes what PuP and the backglass show, so both their menus have it too. -->
-            <MenuItem Header="Fix the PuP displays for VR" Command="{Binding Item.Owner.Play.ApplyDmdFixCommand}" CommandParameter="{Binding Item}"
-                      ToolTip.Tip="Shows the PuP pack&apos;s DMD and backglass on the VR cabinet in VPX 10.9 (the original table file is kept)">
+            <!-- The VR display fix changes what PuP and the backglass show, so both their menus have it too. -->
+            <MenuItem Header="Fix the VR cabinet's displays" Command="{Binding Item.Owner.Play.ApplyDmdFixCommand}" CommandParameter="{Binding Item}"
+                      ToolTip.Tip="Shows the DMD and backglass on the VR cabinet in VPX 10.9 (the original table file is kept)">
               <MenuItem.IsVisible>
                 <MultiBinding Converter="{x:Static BoolConverters.And}">
                   <Binding Path="ShowsDisplayFix" />
@@ -38,7 +38,7 @@
                 </MultiBinding>
               </MenuItem.IsVisible>
             </MenuItem>
-            <MenuItem Header="Undo the PuP display fix (put the original table back)" Command="{Binding Item.Owner.Play.UndoDmdFixCommand}" CommandParameter="{Binding Item}"
+            <MenuItem Header="Undo the VR display fix (put the original table back)" Command="{Binding Item.Owner.Play.UndoDmdFixCommand}" CommandParameter="{Binding Item}"
                       ToolTip.Tip="Restores the table file saved before its VR displays were fixed">
               <MenuItem.IsVisible>
                 <MultiBinding Converter="{x:Static BoolConverters.And}">
@@ -272,10 +272,10 @@
                     <MenuItem Header="Open folder" IsVisible="{Binding Backglass.IsInstalled}" Command="{Binding Owner.Addons.OpenAddonFolderCommand}" CommandParameter="{Binding Backglass}" />
                     <MenuItem Header="Remove" IsVisible="{Binding Backglass.IsInstalled}" Command="{Binding Owner.Addons.RemoveAddonCommand}" CommandParameter="{Binding Backglass}" />
                   </MenuItem>
-                  <MenuItem Header="Fix the PuP displays for VR" IsVisible="{Binding CanApplyDmdFix}"
-                            ToolTip.Tip="Shows the PuP pack&apos;s DMD and backglass on the VR cabinet in VPX 10.9 (the table&apos;s PuP DMD shows VPX&apos;s Score View, its backglass screen VPX&apos;s Backglass; the original file is kept)"
+                  <MenuItem Header="Fix the VR cabinet's displays" IsVisible="{Binding CanApplyDmdFix}"
+                            ToolTip.Tip="Shows the DMD and backglass on the VR cabinet in VPX 10.9 (a PuP DMD shows VPX&apos;s Score View, the backglass screen VPX&apos;s Backglass; the original file is kept)"
                             Command="{Binding Owner.Play.ApplyDmdFixCommand}" CommandParameter="{Binding}" />
-                  <MenuItem Header="Undo the PuP display fix (put the original table back)" IsVisible="{Binding HasDmdFix}"
+                  <MenuItem Header="Undo the VR display fix (put the original table back)" IsVisible="{Binding HasDmdFix}"
                             ToolTip.Tip="Restores the table file saved before its VR displays were fixed"
                             Command="{Binding Owner.Play.UndoDmdFixCommand}" CommandParameter="{Binding}" />
                 </MenuItem>

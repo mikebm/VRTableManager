@@ -16,9 +16,10 @@ namespace VrTableManager.Services;
 /// doesn't cover GameItem streams, so the patched table loads without a warning.
 /// </para>
 /// <para>
-/// The same fix, backup and undo cover a VR cabinet's backglass screen that VPX 10.9 leaves dark: its GameItem is
+/// The same fix, backup and undo cover a VR cabinet's backglass screen that no longer works in VPX 10.9: its GameItem is
 /// replaced with a backglass display of its size (<see cref="VrBackglass.FindScreen"/>). The item count, which
-/// GameData holds under the hash, doesn't change.
+/// GameData holds under the hash, doesn't change. That screen shows a PuP pack's backglass or the table's
+/// .directb2s.
 /// </para>
 /// </summary>
 public static class VrDmdFix
@@ -47,15 +48,21 @@ public static class VrDmdFix
     /// "VRI_DMD" (Dark Princess) is the exception: a FlexDMD fallback in the script doesn't make it the table's own.
     /// <para>
     /// After them, with <paramref name="backglass"/>, the cabinet's backglass screen when it needs the fix too
-    /// (<see cref="VrBackglass.FindScreen"/>).
+    /// (<see cref="VrBackglass.FindScreen"/>, which <paramref name="backglassFile"/> goes to). Without
+    /// <paramref name="dmds"/> no DMD flasher is listed: nothing would draw on it.
     /// </para>
     /// </summary>
-    public static IReadOnlyList<Flasher> Find(string vpx, bool backglass = true)
+    public static IReadOnlyList<Flasher> Find(
+        string vpx,
+        bool backglass = true,
+        bool dmds = true,
+        bool backglassFile = true
+    )
     {
-        var dmds = FindDmds(vpx);
-        return backglass && VrBackglass.FindScreen(vpx) is { } screen
-            ? [.. dmds, new Flasher(screen.Item, screen.Name, Backglass: true)]
-            : dmds;
+        var found = dmds ? FindDmds(vpx) : [];
+        return backglass && VrBackglass.FindScreen(vpx, backglassFile) is { } screen
+            ? [.. found, new Flasher(screen.Item, screen.Name, Backglass: true)]
+            : found;
     }
 
     static IReadOnlyList<Flasher> FindDmds(string vpx)
@@ -99,21 +106,25 @@ public static class VrDmdFix
     }
 
     /// <summary>
-    /// Backs the table up and patches the flashers. A file that still needs the fix is unpatched, so it replaces
-    /// any older backup (a table update brings a new original), unless it's only the backglass screen left and
-    /// the backup is this file before its DMD fix (<see cref="BackupIsOriginal"/>). Works on a copy that replaces
-    /// the table only when every write went through.
+    /// Backs the table up and patches what <see cref="Find"/> lists with the same <paramref name="dmds"/> and
+    /// <paramref name="backglassFile"/>. A backup of this table from before an earlier fix is kept
+    /// (<see cref="BackupIsOriginal"/>); any other is replaced (a table update brings a new original). Works on a
+    /// copy that replaces the table only when every write went through.
     /// </summary>
-    public static IReadOnlyList<Flasher> Apply(string vpx)
+    public static IReadOnlyList<Flasher> Apply(
+        string vpx,
+        bool dmds = true,
+        bool backglassFile = true
+    )
     {
-        var flashers = Find(vpx);
+        var flashers = Find(vpx, dmds: dmds, backglassFile: backglassFile);
         if (flashers.Count == 0)
         {
             return flashers;
         }
 
         // The backup is written only once the patched copy checks out: a fix that fails leaves no backup behind.
-        var keepBackup = BackupIsOriginal(vpx, flashers);
+        var keepBackup = BackupIsOriginal(vpx);
         var tmp = vpx + ".dmdfix.tmp";
         File.Copy(vpx, tmp, overwrite: true);
         try
@@ -137,7 +148,7 @@ public static class VrDmdFix
                 }
                 root.Flush();
             }
-            if (Find(tmp, backglass: false).Count != 0)
+            if (FindDmds(tmp).Any(left => flashers.Any(f => f.Item == left.Item)))
             {
                 throw new InvalidOperationException(
                     "the patched table still has the old DMD setting"
@@ -168,17 +179,63 @@ public static class VrDmdFix
     public static void Undo(string vpx) => File.Move(BackupPath(vpx), vpx, overwrite: true);
 
     /// <summary>
-    /// Whether the backup is this table's original although the table still needs a fix: its DMD was fixed before
-    /// this app fixed backglass screens too, so only the screen is left (<paramref name="needed"/>, from
-    /// <see cref="Find"/>), and the backup still has the old DMD setting. Otherwise a table that needs a fix and
-    /// has a backup was updated since, and the backup is an older version, not its original.
+    /// Whether the backup is this table's original: the same version of the table (GameData), differing from it
+    /// only in parts this fix changed, at least one. Then a part still to be fixed was left alone at the time, and
+    /// the backup is what Undo puts back. Otherwise the table was updated since, and the backup is an older version.
     /// </summary>
-    public static bool BackupIsOriginal(string vpx, IReadOnlyList<Flasher> needed) =>
-        needed.Count > 0
-        && needed.All(f => f.Backglass)
-        && HasBackup(vpx)
-        && FindDmds(BackupPath(vpx)).Count > 0
-        && SameGameData(vpx, BackupPath(vpx));
+    public static bool BackupIsOriginal(string vpx) =>
+        HasBackup(vpx)
+        && SameGameData(vpx, BackupPath(vpx))
+        && DiffersOnlyByFix(BackupPath(vpx), vpx);
+
+    static bool DiffersOnlyByFix(string original, string vpx)
+    {
+        try
+        {
+            using var before = RootStorage.OpenRead(original);
+            using var after = RootStorage.OpenRead(vpx);
+            var a = before.OpenStorage("GameStg");
+            var b = after.OpenStorage("GameStg");
+            var changed = false;
+            for (var i = 0; ; i++)
+            {
+                var was = Item(a, i);
+                var now = Item(b, i);
+                if (was == null || now == null)
+                {
+                    return changed && was == null && now == null;
+                }
+                if (was.AsSpan().SequenceEqual(now))
+                {
+                    continue;
+                }
+                var fix = IsOldDmd(was, out _)
+                    ? now.AsSpan().SequenceEqual(Patch(was))
+                    : VrBackglass.IsScreenFix(was, now);
+                if (!fix)
+                {
+                    return false;
+                }
+                changed = true;
+            }
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+
+        static byte[]? Item(Storage game, int i)
+        {
+            if (!game.TryOpenStream("GameItem" + i, out var s) || s == null)
+            {
+                return null;
+            }
+            using (s)
+            {
+                return ReadAll(s);
+            }
+        }
+    }
 
     /// <summary>
     /// Whether two table files have the same GameData (the script and the table's settings): the same version of
