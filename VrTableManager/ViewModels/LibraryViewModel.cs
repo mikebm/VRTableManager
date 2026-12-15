@@ -240,10 +240,6 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
             return;
         }
 
-        foreach (var item in _allInstalled.Where(i => linked.Contains(i.Table)))
-        {
-            item.RefreshUserArtwork(); // re-reads ImgUrl
-        }
         ShowInstalled(); // add-ons, rules and the type / theme filters now know the game
     }
 
@@ -282,6 +278,10 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
     /// <summary>Fills the My Tables grid from the scan, and refreshes what each table has waiting (updates, add-ons, rules).</summary>
     internal void ShowInstalled()
     {
+        foreach (var item in _allInstalled)
+        {
+            item.PictureChanged(); // the catalog may have loaded or changed since the card was made
+        }
         FilterInstalled();
         ApplyTableUpdates();
     }
