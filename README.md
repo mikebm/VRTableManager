@@ -8,6 +8,16 @@
 
 It's built for Meta Quest (Link, Air Link or Virtual Desktop) with the official Visual Pinball X 10.9 VR build (currently in beta). Future Pinball, Pinball FX and Pinball M work too. VPX has to be version 10.9 or later.
 
+## 10.8 tables on VPX 10.9
+
+**Many VR tables were made for VPX 10.8, and some of them have a DMD or backglass that no longer works in 10.9, because VPX changed how flashers and backglass screens show a picture. VR Table Manager offers to patch those tables.** With the patch and the other VR fixes the app applies, most 10.8 tables should work in 10.9.
+
+- When you play a table that needs the patch, the app asks first. Choose **FIX AND PLAY**, or **PLAY AS IS** to leave the table alone.
+- The original table file is kept, and **Undo the VR display fix** puts it back.
+- Smaller problems, such as a VR room that's switched off or a PuP pack in the wrong folder, are fixed when you play in VR.
+
+See [Fixes made for VR](docs/installing-tables.md#fixes-made-for-vr).
+
 ## Features
 
 ### Getting tables

@@ -152,7 +152,7 @@ Some tables need changes to work in the headset with VPX 10.9. The app does thes
 - A PuP pack in the wrong folder is moved to the folder name the table's script opens.
 - VPX's ScoreView plugin is left off in VR, since VPX closes while loading it.
 
-The backglass or PuP DMD screen on some older VR tables stays dark. The app offers to fix that one instead of doing it automatically, see [PuP packs](#pup-packs).
+The backglass or PuP DMD screen on some older VR tables no longer works, because VPX changed how flashers and backglass screens show a picture. The app offers to fix that one instead of doing it automatically, see [PuP packs](#pup-packs).
 
 ## Turning the plugins on
 
