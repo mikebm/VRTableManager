@@ -586,6 +586,12 @@ public static class VpxSetup
         CancellationToken ct
     )
     {
+        // Unzipping over an older install would change it.
+        if (WhyNotInstallInto(s.VpxDir) is { } why)
+        {
+            throw new InvalidOperationException(why);
+        }
+
         var tmp = Path.Combine(Path.GetTempPath(), rel.AssetName);
         status($"Downloading {rel.AssetName} ({rel.Size / 1_048_576} MB)…");
         try
@@ -636,6 +642,77 @@ public static class VpxSetup
         EnsureVrIni(s);
     }
 
+    /// <summary>
+    /// The version ("10.8.1") of a folder whose VPX is all older than 10.9, else null: no VPX there, a 10.9 or later
+    /// one, one whose version can't be read, or one this app installed (that one can be updated).
+    /// </summary>
+    public static string? OldVersion(string dir, Func<string, string?>? productVersion = null)
+    {
+        if (string.IsNullOrWhiteSpace(dir) || !Directory.Exists(dir))
+        {
+            return null;
+        }
+
+        productVersion ??= f => FileVersionInfo.GetVersionInfo(f).ProductVersion;
+        var needed = new Version(10, 9);
+        try
+        {
+            // Written by this app's install.
+            if (File.Exists(Path.Combine(dir, VersionFile)))
+            {
+                return null;
+            }
+
+            var versions = Executables(
+                    dir,
+                    new EnumerationOptions
+                    {
+                        RecurseSubdirectories = true,
+                        MaxRecursionDepth = 2,
+                        IgnoreInaccessible = true,
+                    }
+                )
+                .Select(f => Parse(productVersion(f)))
+                .OfType<Version>()
+                .ToList();
+            return versions.Count > 0 && versions.All(v => v < needed)
+                ? versions.Max()!.ToString(3)
+                : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+
+        // "10.8.1.5436.af26b2d93", "10, 7, 0, 0" or a tag such as "v10.9.0-7328-01908a0fb".
+        static Version? Parse(string? text)
+        {
+            var parts = (text ?? "").Trim().TrimStart('v').Split('-')[0].Split('.', ',');
+            return
+                parts.Length >= 3
+                && int.TryParse(parts[0], out var major)
+                && int.TryParse(parts[1], out var minor)
+                && int.TryParse(parts[2], out var patch)
+                ? new Version(major, minor, patch)
+                : null;
+        }
+    }
+
+    /// <summary>Why VPX isn't installed or updated into <paramref name="dir"/>, or null.</summary>
+    public static string? WhyNotInstallInto(string dir) =>
+        OldVersion(dir) is { } old
+            ? $"The VPX install folder has VPX {old}. Choose an empty or new folder for VPX 10.9, so that install stays as it is."
+            : null;
+
+    static IEnumerable<string> Executables(string dir, EnumerationOptions options) =>
+        Directory
+            .EnumerateFiles(dir, "VPinballX*", options)
+            .Where(f =>
+                OperatingSystem.IsWindows()
+                    ? f.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
+                    : Path.GetExtension(f) == ""
+            );
+
     public static string? FindExe(AppSettings s)
     {
         if (!Directory.Exists(s.VpxDir))
@@ -643,12 +720,15 @@ public static class VpxSetup
             return null;
         }
 
-        var files = Directory
-            .EnumerateFiles(s.VpxDir, "VPinballX*", SearchOption.AllDirectories)
-            .Where(f =>
-                OperatingSystem.IsWindows()
-                    ? f.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
-                    : Path.GetExtension(f) == ""
+        var files = Executables(
+                s.VpxDir,
+                new EnumerationOptions
+                {
+                    RecurseSubdirectories = true,
+                    MatchType = MatchType.Win32,
+                    AttributesToSkip = 0,
+                    IgnoreInaccessible = false,
+                }
             )
             .ToList();
         return files.FirstOrDefault(f =>

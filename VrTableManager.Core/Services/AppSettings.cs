@@ -404,6 +404,19 @@ public sealed class AppSettings
     /// <summary>Tables (by path) the user said to stop warning about a missing ROM for (e.g. they use a different ROM set).</summary>
     public List<string> MissingRomIgnored { get; set; } = [];
 
+    /// <summary>A table was copied to a new path: the choices made for it go along.</summary>
+    public void MoveTablePaths(string from, string to)
+    {
+        foreach (var list in new[] { LobbyGenericCabinetTables, DmdFixDeclined, MissingRomIgnored })
+        {
+            var i = list.FindIndex(p => string.Equals(p, from, StringComparison.OrdinalIgnoreCase));
+            if (i >= 0)
+            {
+                list[i] = to;
+            }
+        }
+    }
+
     /// <summary>After a VPX table closes, show its log's errors when it crashed or ended within seconds.</summary>
     public bool ExplainFailedLaunches { get; set; } = true;
 

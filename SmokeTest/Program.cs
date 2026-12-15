@@ -3430,6 +3430,11 @@ foreach (var (ok, name) in UserArtworkChecks.Run(root))
     Check(ok, name);
 }
 
+foreach (var (ok, name) in FolderRuleChecks.Run(root))
+{
+    Check(ok, name);
+}
+
 foreach (var (ok, name) in TableFolderChecks.Run(root))
 {
     Check(ok, name);

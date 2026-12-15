@@ -544,6 +544,11 @@ public static class Backup
         {
             foreach (var folder in Directory.EnumerateDirectories(tablesDir))
             {
+                if (TableImport.IsPartial(folder))
+                {
+                    continue;
+                }
+
                 var name = Path.GetFileName(folder);
                 foreach (var f in Directory.EnumerateFiles(folder))
                 {

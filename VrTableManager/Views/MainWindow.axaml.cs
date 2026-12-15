@@ -39,7 +39,7 @@ public partial class MainWindow : Window, IUiHost
                     running == 1
                         ? "A download is still running"
                         : $"{running} downloads are still running",
-                    "If you close now they stop, and VR Table Manager offers to start them again the next time you open it.",
+                    "If you close now they stop, and VR Table Manager offers to start downloads again the next time you open it. A table copy you have to start again yourself.",
                     ["KEEP OPEN", "CLOSE ANYWAY"]
                 );
                 if (pick == 1)
@@ -48,6 +48,14 @@ public partial class MainWindow : Window, IUiHost
                     Close();
                 }
                 return;
+            }
+            // The VPX folder box saves when it is left: closing while still in it saves it too.
+            if (
+                FocusManager?.GetFocusedElement()
+                is TextBox { Name: "VpxDirBox", DataContext: ViewModels.VpxViewModel vpx } box
+            )
+            {
+                vpx.VpxDir = box.Text ?? "";
             }
             SavePlacement();
             _vm.Controls.CancelKeyCapture();

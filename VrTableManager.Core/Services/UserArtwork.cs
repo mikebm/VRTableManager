@@ -44,11 +44,17 @@ public static class UserArtwork
             return Path.Combine(t.Folder, FolderName);
         }
 
+        return DataFolderFor(t.TablePath);
+    }
+
+    /// <summary>Where a table without a folder made by this app keeps its pictures.</summary>
+    public static string DataFolderFor(string tablePath)
+    {
         var hash = Convert.ToHexString(
-            SHA1.HashData(Encoding.UTF8.GetBytes(t.TablePath.ToLowerInvariant()))
+            SHA1.HashData(Encoding.UTF8.GetBytes(tablePath.ToLowerInvariant()))
         )[..10];
         var name = new string(
-            Path.GetFileNameWithoutExtension(t.TablePath)
+            Path.GetFileNameWithoutExtension(tablePath)
                 .Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c)
                 .ToArray()
         );

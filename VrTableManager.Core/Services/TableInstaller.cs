@@ -1237,6 +1237,11 @@ public static class TableInstaller
         {
             foreach (var folder in Directory.EnumerateDirectories(tablesDir))
             {
+                if (TableImport.IsPartial(folder))
+                {
+                    continue;
+                }
+
                 var m = ReadManifest(Path.Combine(folder, ManifestName));
                 var vpx =
                     m != null && File.Exists(Path.Combine(folder, m.VpxFile))

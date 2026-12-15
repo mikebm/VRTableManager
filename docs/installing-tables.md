@@ -43,6 +43,14 @@ You can follow every install under **Setup → Downloads**. If you close the app
 - **A whole existing VPX setup:** **Setup → Visual Pinball X → COPY TABLES FROM ANOTHER VPX INSTALL…** copies its tables, with their ROMs, NVRAM, AltSound, colour DMDs, PuP packs (also from a PinUP Player inside a VPX folder, or the one registered with Windows) and the music their scripts play from a shared Music folder, into the per-table layout above. Anything expected but not found is listed when the copy ends. The other install isn't touched.
 - **Tables somewhere else:** **ADD TABLE FOLDER…** on the same page adds another folder, such as one on a second drive. My Tables and the VR lobby show the tables in all your folders. New installs go into the one marked **INSTALLS HERE**.
 
+### Coming from VPX 10.8
+
+VR Table Manager needs VPX 10.9 or later, with a separate folder for each table.
+
+- **VPX install folder:** a folder with an older VPX in it shouldn't be accepted, because installing 10.9 there would change that install. Choose an empty or new folder, then copy the tables over. A VPX that VR Table Manager installed can be updated where it is.
+- **Table folders:** a folder with `.vpx` files loose in it can't be added. The app offers to copy them into table folders instead. The originals are kept, so this needs the disk space for a second copy. The app checks there's room before it starts.
+- **Already set up this way:** your tables should still show. **Setup → Visual Pinball X** has a warning and a button to copy them. When everything in the folder has been copied, the folder comes off the list. Nothing in it is deleted.
+
 If the app matched a table to the wrong catalog entry, or didn't match it, use **Fix table match…** in its **⋯** menu. That only changes which catalog table it's linked to, so it gets the right ROM, add-ons, picture and updates. The table's files stay as they are.
 
 ## VPU Remixes

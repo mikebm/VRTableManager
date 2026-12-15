@@ -23,8 +23,36 @@ public sealed partial class VpxViewModel(MainViewModel app) : ChildViewModel(app
     [ObservableProperty]
     public partial string VpxStatus { get; set; } = "";
 
+    /// <summary>Why the VPX install folder can't be used, or "".</summary>
+    [ObservableProperty]
+    public partial string VpxDirWarning { get; set; } = "";
+
+    [ObservableProperty]
+    public partial bool CanCopyFromOldVpx { get; set; }
+
+    string _oldVpxDir = "";
+
+    /// <summary>Says when <paramref name="dir"/> holds VPX older than 10.9, and offers to copy its tables.</summary>
+    string? WarnIfOldVpx(string dir)
+    {
+        var old = VpxSetup.OldVersion(dir);
+        _oldVpxDir = old == null ? "" : dir;
+        CanCopyFromOldVpx = old != null && TableImport.FindTablesDir(dir) != null;
+        VpxDirWarning =
+            old == null
+                ? ""
+                : $"{dir} has VPX {old}. VR Table Manager needs 10.9 or later. Choose an empty or new folder, so that install stays as it is.";
+        return old;
+    }
+
     partial void OnVpxDirChanged(string value)
     {
+        // A newly chosen old install isn't saved. One saved before stays, with the warning.
+        if (WarnIfOldVpx(value) != null && value != Settings.VpxDir)
+        {
+            VpxDirWarning += $" Not saved: still using {Settings.VpxDir}.";
+            return;
+        }
         SaveSetting(s => s.VpxDir = value);
         App.Graphics.LoadGraphics();
         App.RefreshSetupStatus();
@@ -54,10 +82,18 @@ public sealed partial class VpxViewModel(MainViewModel app) : ChildViewModel(app
                     d,
                     IsInstallFolder: TableFolders.Count == 0,
                     Missing: !Directory.Exists(d),
-                    CanRemove: s.AllTablesDirs.Count > 1
+                    CanRemove: s.AllTablesDirs.Count > 1,
+                    Loose: TableImport.LooseTables(d).Count
                 )
             );
         }
+    }
+
+    /// <summary>Looks at the folders again, after you've changed them outside the app.</summary>
+    internal void RefreshFolderWarnings()
+    {
+        WarnIfOldVpx(Settings.VpxDir);
+        ShowTableFolders(Settings);
     }
 
     partial void OnVpxUseNightlyBuildsChanged(bool value) =>
@@ -98,7 +134,9 @@ public sealed partial class VpxViewModel(MainViewModel app) : ChildViewModel(app
                 VpxSetup.InstalledVersion(Settings),
                 Settings.VpxKeptBuild
             );
-            LatestVpx = hasUpdate ? $"{text} ({releases.Latest!.Size / 1_048_576} MB)" : text;
+            LatestVpx =
+                VpxSetup.WhyNotInstallInto(Settings.VpxDir)
+                ?? (hasUpdate ? $"{text} ({releases.Latest!.Size / 1_048_576} MB)" : text);
         }
         catch (Exception e)
         {
@@ -335,11 +373,28 @@ public sealed partial class VpxViewModel(MainViewModel app) : ChildViewModel(app
     [RelayCommand]
     async Task BrowseVpxDirAsync()
     {
-        if (await Ui.PickFolderAsync("VPX install folder") is { } d)
+        if (await Ui.PickFolderAsync("VPX install folder") is not { } d)
         {
-            VpxDir = d;
+            return;
+        }
+
+        VpxDir = d;
+        if (
+            _oldVpxDir == d
+            && CanCopyFromOldVpx
+            && await Ui.ConfirmAsync(
+                "That's an older VPX",
+                $"{VpxDirWarning}\n\nIts tables can be copied into {Settings.TablesDir}, one folder each. {d} isn't changed.",
+                "Copy tables"
+            )
+        )
+        {
+            await CopyTablesAsync(d);
         }
     }
+
+    [RelayCommand]
+    Task CopyFromOldVpxAsync() => CopyTablesAsync(_oldVpxDir);
 
     [ObservableProperty]
     public partial string TableFoldersStatus { get; set; } = "";
@@ -354,20 +409,66 @@ public sealed partial class VpxViewModel(MainViewModel app) : ChildViewModel(app
         }
 
         var s = Settings;
-        if (s.IsTablesRoot(d))
+        if (WhyNotAFolder(d) is { } why)
         {
-            TableFoldersStatus = "That folder is already in the list.";
+            TableFoldersStatus = why;
             return;
         }
-        // A folder inside another (or around one) would list its tables twice, or a table folder as a table.
-        if (s.AllTablesDirs.FirstOrDefault(t => Inside(d, t) || Inside(t, d)) is { } clash)
+
+        // Loose tables in the folder itself, or in its Tables folder when it's a VPX install.
+        var found = TableImport.FindTablesDir(d) ?? d;
+        var tables = TableImport.LooseTables(d).Count > 0 ? d : found;
+        var loose = TableImport.LooseTables(tables);
+        if (loose.Count > 0)
         {
             TableFoldersStatus =
-                $"That folder is inside {clash}, or holds it. Pick a folder of its own, beside the others.";
+                $"Not added: {(loose.Count == 1 ? "1 table is" : $"{loose.Count} tables are")} loose in that folder.";
+            var names =
+                string.Join("\n", loose.Take(8).Select(f => "• " + f))
+                + (loose.Count > 8 ? $"\n• …and {loose.Count - 8} more" : "");
+            if (
+                await Ui.ConfirmAsync(
+                    "One folder per table",
+                    $"These tables are loose in {tables}:\n\n{names}\n\nVR Table Manager needs a separate folder for each table. It can copy them into {s.TablesDir}, one folder each. {tables} isn't changed.\n\nOr move each table into a folder yourself and add this folder again.",
+                    "Copy tables"
+                )
+            )
+            {
+                TableFoldersStatus = "";
+                await CopyTablesAsync(tables, exact: true);
+            }
             return;
         }
-        TableFoldersStatus = "";
+
+        var added = "";
+        // A VPX install folder with its tables in Tables: that's the folder to list.
+        if (found != d && TableImport.TableFolders(d).Count == 0)
+        {
+            d = found;
+            if (WhyNotAFolder(d) is { } whyNot)
+            {
+                TableFoldersStatus = whyNot;
+                return;
+            }
+            added = $"Added {d}, where the tables are.";
+        }
+
+        TableFoldersStatus = added;
         SaveTableFolders(s.TablesDir, [.. s.OtherTablesDirs, d]);
+    }
+
+    /// <summary>Why a picked folder can't join the table folders, or null.</summary>
+    string? WhyNotAFolder(string d)
+    {
+        if (Settings.IsTablesRoot(d))
+        {
+            return "That folder is already in the list.";
+        }
+
+        // A folder inside another (or around one) would list its tables twice, or a table folder as a table.
+        return Settings.AllTablesDirs.FirstOrDefault(t => Inside(d, t) || Inside(t, d)) is { } clash
+            ? $"That folder is inside {clash}, or holds it. Pick a folder beside the others."
+            : null;
 
         static bool Inside(string folder, string root) =>
             Path.GetFullPath(folder)
@@ -383,6 +484,13 @@ public sealed partial class VpxViewModel(MainViewModel app) : ChildViewModel(app
     void MakeInstallFolder(TableFolderRow row)
     {
         var s = Settings;
+        if (TableImport.LooseTables(row.Path).Count > 0)
+        {
+            TableFoldersStatus =
+                "That folder has loose tables. Copy them into table folders first.";
+            ShowTableFolders(s);
+            return;
+        }
         TableFoldersStatus = "";
         SaveTableFolders(
             row.Path,
@@ -407,7 +515,8 @@ public sealed partial class VpxViewModel(MainViewModel app) : ChildViewModel(app
         }
         // Taking the install folder off: new tables go into the first other folder that's there right now.
         var install = row.IsInstallFolder
-            ? rest.FirstOrDefault(Directory.Exists)
+            ? rest.FirstOrDefault(d => Directory.Exists(d) && TableImport.LooseTables(d).Count == 0)
+                ?? rest.FirstOrDefault(Directory.Exists)
             : Settings.TablesDir;
         if (install == null)
         {
@@ -433,26 +542,139 @@ public sealed partial class VpxViewModel(MainViewModel app) : ChildViewModel(app
     [RelayCommand]
     async Task ImportTablesAsync()
     {
-        if (await Ui.PickFolderAsync("Another VPX install, or its Tables folder") is not { } src)
+        if (await Ui.PickFolderAsync("Another VPX install, or its Tables folder") is { } src)
         {
+            await CopyTablesAsync(src);
+        }
+    }
+
+    /// <summary>A listed folder's loose tables, copied into folders of their own.</summary>
+    [RelayCommand]
+    Task CopyLooseTablesAsync(TableFolderRow row) => CopyTablesAsync(row.Path, exact: true);
+
+    static bool SamePath(string a, string b) =>
+        string.Equals(
+            Path.GetFullPath(a).TrimEnd('\\', '/'),
+            Path.GetFullPath(b).TrimEnd('\\', '/'),
+            StringComparison.OrdinalIgnoreCase
+        );
+
+    /// <summary>
+    /// A listed folder is copied whole and comes off the list, so say so when it also has tables that are fine.
+    /// False when there's nothing to copy or the answer is no.
+    /// </summary>
+    async Task<bool> ConfirmCopyListedAsync(string tables)
+    {
+        var loose = TableImport.LooseTables(tables).Count;
+        if (loose == 0)
+        {
+            ImportStatus = "Those tables are already in My Tables, one folder each.";
+            return false;
+        }
+
+        var foldered = TableImport.TableFolders(tables).Count;
+        return foldered == 0
+            || await Ui.ConfirmAsync(
+                "Copy the whole folder?",
+                $"{tables} has {loose} loose and {foldered} in table folders. All of them are copied, and then this folder comes off the list. Nothing in it is deleted.\n\nIf only a few are loose, it's quicker to move those into folders yourself.",
+                "Copy all"
+            );
+    }
+
+    /// <summary>For copying out of the install folder itself. False when nothing usable was picked.</summary>
+    async Task<bool> ChooseNewInstallFolderAsync(string old)
+    {
+        if (
+            !await Ui.ConfirmAsync(
+                "Choose a new table folder",
+                $"Tables install into {old}, so they can't be copied into it. Choose a new or empty folder. The copies go there, and so do new installs.",
+                "Choose folder"
+            ) || await Ui.PickFolderAsync("New folder for VPX tables") is not { } d
+        )
+        {
+            return false;
+        }
+
+        // Another folder already in the list will do too.
+        var listed = Settings.IsTablesRoot(d) && !SamePath(d, old);
+        if (!listed && WhyNotAFolder(d) is { } why)
+        {
+            ImportStatus = why;
+            return false;
+        }
+        if (TableImport.LooseTables(d).Count > 0)
+        {
+            ImportStatus = "That folder has loose tables too. Choose a new or empty one.";
+            return false;
+        }
+        SaveTableFolders(d, Settings.AllTablesDirs.Where(t => !SamePath(t, d)).ToList());
+        return true;
+    }
+
+    bool _copying;
+
+    /// <summary>One copy at a time: two could write the same table.</summary>
+    async Task CopyTablesAsync(string src, bool exact = false)
+    {
+        if (_copying)
+        {
+            ImportStatus = "Tables are already being copied.";
             return;
         }
 
-        if (TableImport.FindTablesDir(src) == null)
+        _copying = true;
+        var copied = 0;
+        try
+        {
+            copied = await CopyAsync(src, exact);
+        }
+        finally
+        {
+            _copying = false;
+        }
+        await OfferToLinkAsync(copied);
+    }
+
+    /// <summary>Copies them and returns how many; 0 also when you said no or it failed.</summary>
+    async Task<int> CopyAsync(string src, bool exact)
+    {
+        // A listed folder with loose tables is the one meant, not a Tables folder inside it.
+        exact |= Settings.IsTablesRoot(src) && TableImport.LooseTables(src).Count > 0;
+        if ((exact ? src : TableImport.FindTablesDir(src)) is not { } tables)
         {
             ImportStatus = "No .vpx tables in that folder or its Tables folder.";
-            return;
+            return 0;
         }
+        if (Settings.IsTablesRoot(tables) && !await ConfirmCopyListedAsync(tables))
+        {
+            return 0;
+        }
+        // Tables can't be copied into the folder they're in: a new install folder first.
+        var before = (Install: Settings.TablesDir, Others: Settings.OtherTablesDirs.ToList());
+        var newFolder = SamePath(tables, Settings.TablesDir);
+        if (newFolder && !await ChooseNewInstallFolderAsync(tables))
+        {
+            return 0;
+        }
+        var listed = Settings.IsTablesRoot(tables);
         var job = new JobItem(
             "Copy tables from " + Path.GetFileName(src.TrimEnd(Path.DirectorySeparatorChar))
         );
         App.Downloads.Jobs.Insert(0, job);
         ImportStatus = "Copying tables…";
         var copied = 0;
+        var moves = new List<(string From, string To)>();
         try
         {
             var r = await Task.Run(() =>
-                TableImport.Import(src, Settings, job.Report, job.Cts.Token)
+                TableImport.Import(
+                    tables,
+                    Settings,
+                    job.Report,
+                    job.Cts.Token,
+                    exact: true,
+                    moved: (from, to) => moves.Add((from, to))
+                )
             );
             copied = r.Copied.Count;
             var text =
@@ -460,6 +682,21 @@ public sealed partial class VpxViewModel(MainViewModel app) : ChildViewModel(app
                 + (r.Skipped.Count > 0 ? $" {r.Skipped.Count} already here, left as they are." : "")
                 + (r.Failed.Count > 0 ? $" Couldn't copy: {string.Join("; ", r.Failed)}" : "")
                 + (r.Notes.Count > 0 ? $" Check: {string.Join(" ", r.Notes)}" : "");
+            if (r.NotCopied.Count > 0)
+            {
+                text +=
+                    $" Not copied, because a different table has that folder name: {string.Join(", ", r.NotCopied)}."
+                    + (listed ? $" {tables} stays on the list." : "");
+            }
+            // Every table is in a folder now. The old folder comes off the list, or they'd show twice.
+            if (listed && r.Failed.Count == 0 && r.NotCopied.Count == 0)
+            {
+                SaveTableFolders(
+                    Settings.TablesDir,
+                    Settings.OtherTablesDirs.Where(d => !SamePath(d, tables)).ToList()
+                );
+                text += $" {tables} is off the list now. Nothing in it was deleted.";
+            }
             job.Finish(text, error: r.Copied.Count == 0 && r.Failed.Count > 0);
             ImportStatus = text;
         }
@@ -475,9 +712,29 @@ public sealed partial class VpxViewModel(MainViewModel app) : ChildViewModel(app
         }
         finally
         {
+            if (moves.Count > 0)
+            {
+                SaveSetting(s =>
+                {
+                    foreach (var (from, to) in moves)
+                    {
+                        s.MoveTablePaths(from, to);
+                    }
+                });
+            }
+            // Nothing went into the new install folder: back to the one before.
+            if (newFolder && moves.Count == 0)
+            {
+                SaveTableFolders(before.Install, before.Others);
+                ImportStatus += $" Tables still install into {before.Install}.";
+            }
             App.Library.RefreshInstalled();
         }
+        return copied;
+    }
 
+    async Task OfferToLinkAsync(int copied)
+    {
         // Copied tables have no catalog version, so no update checks: offer to link them.
         if (
             copied > 0
@@ -548,9 +805,21 @@ public sealed partial class VpxViewModel(MainViewModel app) : ChildViewModel(app
 /// A row in Setup's table folder list: where it is, whether new tables install into it, whether it's there right now
 /// (a drive that isn't plugged in), and whether it can be taken off the list (not the only one).
 /// </summary>
-public sealed record TableFolderRow(string Path, bool IsInstallFolder, bool Missing, bool CanRemove)
+public sealed record TableFolderRow(
+    string Path,
+    bool IsInstallFolder,
+    bool Missing,
+    bool CanRemove,
+    int Loose
+)
 {
-    public bool CanMakeInstallFolder => !IsInstallFolder && !Missing;
+    public bool CanMakeInstallFolder => !IsInstallFolder && !Missing && Loose == 0;
+
+    public bool HasLooseTables => Loose > 0;
+
+    public string LooseWarning =>
+        (Loose == 1 ? "1 table is" : $"{Loose} tables are")
+        + " loose in this folder. VR Table Manager needs a folder for each table.";
 
     /// <summary>The install folder is made on the first install, so only another missing folder says NOT FOUND.</summary>
     public bool ShowNotFound => !IsInstallFolder && Missing;
