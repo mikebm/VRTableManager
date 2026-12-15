@@ -86,11 +86,19 @@ public sealed partial class PlayViewModel(MainViewModel app) : ChildViewModel(ap
     [RelayCommand]
     Task PlayDesktop(InstalledItem item) => PlayAsync(item, vr: false);
 
+    bool _starting; // a launch is on its way; Play in VR and on desktop are separate commands
+
     async Task PlayAsync(InstalledItem item, bool vr)
     {
+        if (_starting)
+        {
+            return;
+        }
+
         var engine = Engines.For(item.Table.Manifest.Engine);
         System.Diagnostics.Process? proc = null;
         var waitsInBackground = false; // the background wait disposes it, once the table has closed
+        _starting = true;
         try
         {
             if (vr && !await PreflightAsync(item, engine))
@@ -109,7 +117,22 @@ public sealed partial class PlayViewModel(MainViewModel app) : ChildViewModel(ap
                 return;
             }
             App.Library.PlayStatus = $"Starting {item.Title}…";
-            proc = await engine.LaunchAsync(Settings, item.Table, vr, CancellationToken.None);
+            // Busy while the launch prepares it: an update, removal or change of the table now would be undone or
+            // half applied.
+            var held = App.Library.TryBeginBusy(item.Table.TablePath);
+            try
+            {
+                proc = await engine.LaunchAsync(Settings, item.Table, vr, CancellationToken.None);
+            }
+            finally
+            {
+                if (held)
+                {
+                    App.Library.EndBusy(item.Table.TablePath);
+                }
+            }
+
+            _starting = false;
             if (item.Table.Manifest.Engine == TableManifest.FuturePinball)
             {
                 App.RefreshSetupStatus();
@@ -171,6 +194,7 @@ public sealed partial class PlayViewModel(MainViewModel app) : ChildViewModel(ap
         }
         finally
         {
+            _starting = false;
             if (!waitsInBackground)
             {
                 proc?.Dispose();

@@ -35,6 +35,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     public OtherGamesViewModel OtherGames { get; }
     public UpdatesViewModel Updates { get; }
     public MaintenanceViewModel Maintenance { get; }
+    public LeaderboardsViewModel Leaderboards { get; }
 
     readonly ChildViewModel[] _children;
 
@@ -71,6 +72,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
             OtherGames = new(this),
             Updates = new(this),
             Maintenance = new(this),
+            Leaderboards = new(this),
         ];
         foreach (var c in _children)
         {

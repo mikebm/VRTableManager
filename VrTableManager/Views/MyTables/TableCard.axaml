@@ -84,6 +84,7 @@
           <Border Classes="chip" IsVisible="{Binding Colour.IsInstalled}" ToolTip.Tip="{Binding Colour.Status}"><TextBlock Text="COLOUR" /></Border>
           <Border Classes="chip" IsVisible="{Binding Sound.IsInstalled}" ToolTip.Tip="{Binding Sound.Status}"><TextBlock Text="ALTSOUND" /></Border>
           <Border Classes="chip" IsVisible="{Binding Backglass.IsInstalled}" ToolTip.Tip="{Binding Backglass.Status}"><TextBlock Text="B2S" /></Border>
+          <Border Classes="chip" Classes.green="{Binding PinemhiShown}" IsVisible="{Binding PinemhiOn}" ToolTip.Tip="{Binding PinemhiTip}"><TextBlock Text="{Binding PinemhiBadge}" /></Border>
         </StackPanel>
       </Grid>
       </Border>
@@ -146,6 +147,11 @@
                   </Flyout>
                 </Button.Flyout>
               </Button>
+            </Panel>
+            <Panel IsVisible="{Binding !Compact}">
+              <Button Classes="small" Content="SCORES" Margin="0,0,6,6" IsVisible="{Binding IsVpx}"
+                      ToolTip.Tip="This table&apos;s high scores"
+                      Command="{Binding Owner.Leaderboards.ShowCommand}" CommandParameter="{Binding}" />
             </Panel>
             <Panel IsVisible="{Binding !Compact}">
               <Button Classes="small" Content="FOLDER" Margin="0,0,6,6"
@@ -415,7 +421,19 @@
                   <MenuItem Header="Open the artwork folder" Command="{Binding Owner.Media.OpenArtworkFolderCommand}" CommandParameter="{Binding}" />
                   <MenuItem Header="Remove my pictures" IsVisible="{Binding HasUserArtwork}" Command="{Binding Owner.Media.RemoveUserArtworkCommand}" CommandParameter="{Binding}" />
                 </MenuItem>
+                <MenuItem Header="High scores…" IsVisible="{Binding IsVpx}" Command="{Binding Owner.Leaderboards.ShowCommand}" CommandParameter="{Binding}" />
                 <MenuItem Header="Table settings" IsVisible="{Binding IsVpx}">
+                  <MenuItem Header="{Binding PinemhiMenuHeader}" IsVisible="{Binding PinemhiAvailable}" ItemsSource="{Binding PinemhiChoices}" ToolTip.Tip="{Binding PinemhiTip}">
+                    <MenuItem.ItemTemplate>
+                      <DataTemplate x:DataType="vm:PinemhiChoice"><TextBlock Text="{Binding Label}" /></DataTemplate>
+                    </MenuItem.ItemTemplate>
+                    <MenuItem.Styles>
+                      <Style Selector="MenuItem > MenuItem" x:DataType="vm:PinemhiChoice">
+                        <Setter Property="Command" Value="{Binding Item.Owner.Leaderboards.SetTableCommand}" />
+                        <Setter Property="CommandParameter" Value="{Binding}" />
+                      </Style>
+                    </MenuItem.Styles>
+                  </MenuItem>
                   <MenuItem Header="{Binding ScaleMenuHeader}" ItemsSource="{Binding ScaleChoices}">
                     <MenuItem.ItemTemplate>
                       <DataTemplate x:DataType="vm:TableScaleChoice">
@@ -512,6 +530,7 @@
             <Border Classes="chip" Margin="0,0,5,4" IsVisible="{Binding Colour.IsInstalled}" ToolTip.Tip="{Binding Colour.Status}"><TextBlock Text="COLOUR" /></Border>
             <Border Classes="chip" Margin="0,0,5,4" IsVisible="{Binding Sound.IsInstalled}" ToolTip.Tip="{Binding Sound.Status}"><TextBlock Text="ALTSOUND" /></Border>
             <Border Classes="chip" Margin="0,0,5,4" IsVisible="{Binding Backglass.IsInstalled}" ToolTip.Tip="{Binding Backglass.Status}"><TextBlock Text="B2S" /></Border>
+            <Border Classes="chip" Classes.green="{Binding PinemhiShown}" Margin="0,0,5,4" IsVisible="{Binding PinemhiOn}" ToolTip.Tip="{Binding PinemhiTip}"><TextBlock Text="{Binding PinemhiBadge}" /></Border>
           </WrapPanel>
           <TextBlock Classes="mono" Text="{Binding Subtitle}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding TablePathTip}" />
           <!-- Which ROM it loads: tells apart copies of one game installed in different folders. -->

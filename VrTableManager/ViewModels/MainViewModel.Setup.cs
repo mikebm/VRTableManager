@@ -21,6 +21,7 @@ public sealed partial class MainViewModel
         "games",
         "fp-controls",
         "uevr",
+        "leaderboards",
     ];
 
     [ObservableProperty]

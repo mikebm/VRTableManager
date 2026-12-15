@@ -120,14 +120,15 @@ public static partial class VrRoomSwitch
         bool vr,
         bool enabled,
         bool fixPupRoot = true,
-        VrBackglass.Placement? backglass = null
+        VrBackglass.Placement? backglass = null,
+        PinemhiPanel.Spec? scorePanel = null
     )
     {
         lock (LaunchGate)
         {
             try
             {
-                return PrepareCore(vpx, vr, enabled, fixPupRoot, backglass);
+                return PrepareCore(vpx, vr, enabled, fixPupRoot, backglass, scorePanel: scorePanel);
             }
             catch (Exception e)
             {
@@ -142,7 +143,9 @@ public static partial class VrRoomSwitch
         bool vr,
         bool enabled,
         bool fixPupRoot = true,
-        VrBackglass.Placement? backglass = null
+        VrBackglass.Placement? backglass = null,
+        PinemhiPanel.Spec? scorePanel = null,
+        PinemhiRomless.Snippet? romlessCode = null
     )
     {
         lock (LaunchGate)
@@ -153,7 +156,15 @@ public static partial class VrRoomSwitch
             string? changed;
             try
             {
-                changed = PrepareCore(vpx, vr, enabled, fixPupRoot, backglass);
+                changed = PrepareCore(
+                    vpx,
+                    vr,
+                    enabled,
+                    fixPupRoot,
+                    backglass,
+                    scorePanel: scorePanel,
+                    romlessCode: romlessCode
+                );
             }
             catch (Exception e)
             {
@@ -275,7 +286,9 @@ public static partial class VrRoomSwitch
         bool enabled,
         bool fixPupRoot,
         VrBackglass.Placement? backglass,
-        bool restoreSnapshot = false
+        bool restoreSnapshot = false,
+        PinemhiPanel.Spec? scorePanel = null,
+        PinemhiRomless.Snippet? romlessCode = null
     )
     {
         var sidecar = ScriptPath(vpx);
@@ -342,7 +355,10 @@ public static partial class VrRoomSwitch
             VrBackglass.ReportPath(vpx)
         );
         var backglassMoved = backglass != null && vr && withBackglass != current;
-        wanted = withBackglass;
+        // VR only, like the backglass block: the PINemHi panel's drawing.
+        var withScores = PinemhiPanel.WithScript(withBackglass, vr ? scorePanel : null);
+        var scoresAdded = scorePanel != null && vr && withScores != current;
+        wanted = PinemhiRomless.TryWithScript(withScores, romlessCode, out var codeMissing);
         if (vr && backglass != null)
         {
             // Overwritten by the block when it runs; logged after the table closes.
@@ -366,6 +382,20 @@ public static partial class VrRoomSwitch
         {
             lines.Add(
                 $"VPX's VR backglass moved onto the cabinet's \"{backglass!.Panel}\", PuP picture padded {backglass.PadX} left and right, {backglass.PadY} top and bottom"
+            );
+        }
+
+        if (scoresAdded)
+        {
+            lines.Add("PINemHi leaderboard panel added to the script");
+        }
+
+        if (romlessCode != null)
+        {
+            lines.Add(
+                codeMissing == null
+                    ? "PINemHi's code for a table without a ROM added to the script"
+                    : $"PINemHi's code wasn't added: the script has no line \"{codeMissing}\""
             );
         }
 
@@ -402,7 +432,10 @@ public static partial class VrRoomSwitch
     /// </summary>
     static bool AppMade(string current, string builtIn)
     {
-        var bare = VrBackglass.WithScript(current, null);
+        var bare = VrBackglass.WithScript(
+            PinemhiPanel.WithScript(PinemhiRomless.Without(current), null),
+            null
+        );
         var sw = Find(builtIn);
         IEnumerable<string> bases =
             sw == null

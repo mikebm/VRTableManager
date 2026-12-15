@@ -68,7 +68,6 @@ public partial class Main : Node3D
         _flash = new(),
         _scores = new();
     readonly MeshInstance3D _scoresPanel = new(); // dark DMD glass behind the high scores
-    readonly Dictionary<string, IReadOnlyList<string>> _scoreLines = []; // per table id; .nv files only change while a table runs (StartPlaying drops that table's lines)
     readonly Dictionary<string, double> _held = new() { ["x"] = 0, ["jump"] = 0 };
     readonly Dictionary<string, double> _cool = new() { ["x"] = 0, ["jump"] = 0 };
 
@@ -764,10 +763,10 @@ public partial class Main : Node3D
         _hint.Text =
             _onCabinet ? buttons
             : _vr
-                ? "Stick ← → browse  ·  ↑ ↓ jump A–Z  ·  Trigger or A: play  ·  Y: random  ·  B: filter  ·  Right grip: favourite  ·  Right stick click: table list  ·  hold Menu: quit\n"
+                ? "Stick ← → browse  ·  ↑ ↓ jump A–Z  ·  Trigger or A: play  ·  Y: random  ·  B: filter  ·  Right grip: favourite  ·  Right stick click: table list  ·  Left stick click: next scores  ·  hold Menu: quit\n"
                     + "Height: hold left grip + left stick ↑ ↓  ·  left grip + click left stick: reset\n"
                     + buttons
-            : "← → browse  ·  ↑ ↓ / PgUp PgDn / type a letter: jump  ·  Enter: play  ·  Ctrl+R or ?: random  ·  Tab: filter  ·  F: favourite  ·  Backspace: table list  ·  Esc: quit\n"
+            : "← → browse  ·  ↑ ↓ / PgUp PgDn / type a letter: jump  ·  Enter: play  ·  Ctrl+R or ?: random  ·  Tab: filter  ·  F: favourite  ·  Ctrl+L: next scores  ·  Backspace: table list  ·  Esc: quit\n"
                 + "Height: + / −  ·  Home: reset";
         BuildList();
         _flash.Font = _dmdFont;
@@ -1618,89 +1617,6 @@ public partial class Main : Node3D
 
     // ---- High scores ------------------------------------------------------------------
 
-    /// <summary>
-    /// Grand Champion and the top four from the table's PinMAME .nv file, under the stats. Read off
-    /// the main thread (a map plus up to 128 KB of NVRAM) and remembered per table; nothing is shown
-    /// for tables without a ROM, an .nv file or a known memory map.
-    /// </summary>
-    void ShowScores(LobbyTable t)
-    {
-        _scores.Text = "";
-        _scoresPanel.Visible = false;
-        if (!Settings.LobbyShowTableDetails)
-        {
-            return;
-        }
-
-        if (t.Engine != VrTableManager.Models.TableManifest.Vpx)
-        {
-            return;
-        }
-
-        if (_scoreLines.TryGetValue(t.Id, out var lines))
-        {
-            PlaceScores(lines);
-            return;
-        }
-        var id = t.Id;
-        Task.Run(() => LobbyText.HighScoreLines(HighScores.Read(t.Source)))
-            .ContinueWith(task =>
-            {
-                if (!IsInstanceValid(this))
-                {
-                    return;
-                }
-
-                var result = task.IsCompletedSuccessfully ? task.Result : [];
-                Callable
-                    .From(() =>
-                    {
-                        _scoreLines[id] = result;
-                        if (Shown.Count > 0 && Shown[Selected].Id == id)
-                        {
-                            PlaceScores(result);
-                        }
-                    })
-                    .CallDeferred();
-            });
-    }
-
-    void PlaceScores(IReadOnlyList<string> lines)
-    {
-        if (!Settings.LobbyShowTableDetails)
-        {
-            _scores.Text = "";
-            _scoresPanel.Visible = false;
-            return;
-        }
-
-        _scores.Text = string.Join("\n", lines);
-        _scoresPanel.Visible = lines.Count > 0;
-        if (lines.Count == 0)
-        {
-            return;
-        }
-        // Just under however many lines the stats text wrapped to, on a dark DMD-glass panel so the
-        // lamps on the far wall don't run through the dots.
-        var statusSize = (_status.Font ?? ThemeDB.FallbackFont).GetMultilineStringSize(
-            _status.Text,
-            HorizontalAlignment.Center,
-            _status.Width,
-            _status.FontSize
-        );
-        _scores.Position =
-            _status.Position + Vector3.Down * (statusSize.Y * _status.PixelSize + 0.035f);
-        var size =
-            (_scores.Font ?? ThemeDB.FallbackFont).GetMultilineStringSize(
-                _scores.Text,
-                HorizontalAlignment.Center,
-                -1,
-                _scores.FontSize
-            ) * _scores.PixelSize;
-        ((QuadMesh)_scoresPanel.Mesh).Size = size + new Vector2(0.06f, 0.025f);
-        _scoresPanel.Position = _scores.Position + new Vector3(0, -size.Y / 2, -0.004f);
-    }
-
     /// <summary>Fetches the community NVRAM maps once a month, in the background; re-reads scores if they just arrived.</summary>
     void RefreshHighScoreMaps()
     {
@@ -1717,7 +1633,7 @@ public partial class Main : Node3D
                 Callable
                     .From(() =>
                     {
-                        _scoreLines.Clear();
+                        _scorePages.Clear();
                         if (Shown.Count > 0)
                         {
                             ShowScores(Shown[Selected]);
@@ -2269,6 +2185,7 @@ public partial class Main : Node3D
 
     public override void _Process(double delta)
     {
+        TickScores(delta);
         if (_perfTrace)
         {
             PerfTrace(delta);
@@ -2702,6 +2619,9 @@ public partial class Main : Node3D
             case "primary_click" when controller == _left && _left!.GetFloat("grip") > 0.6f:
                 ResetHeight();
                 break;
+            case "primary_click" when controller == _left:
+                NextScorePage();
+                break;
             // Leaving takes a 1 s hold (see _Process): a single press, easy to make when reaching for a
             // VPX-style menu, used to close the lobby at once and looked like a crash.
             case "menu_button":
@@ -2867,6 +2787,9 @@ public partial class Main : Node3D
             // Plain letters jump through the alphabet, so random is Ctrl+R or "?".
             case Key.R when k.CtrlPressed:
                 SelectRandom();
+                break;
+            case Key.L when k.CtrlPressed:
+                NextScorePage();
                 break;
             case Key.Slash:
                 SelectRandom();
@@ -3352,7 +3275,7 @@ public partial class Main : Node3D
         }
 
         CabinetBehindTable(true);
-        _scoreLines.Remove(t.Id); // its high scores can change while it's played
+        _scorePages.Remove(t.Id); // its high scores can change while it's played
         GD.Print($"Lobby waiting behind {t.Title}");
     }
 

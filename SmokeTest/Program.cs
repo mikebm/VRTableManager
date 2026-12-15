@@ -3392,6 +3392,11 @@ foreach (var (ok, name) in VrDmdFixChecks.Run(root))
     Check(ok, name);
 }
 
+foreach (var (ok, name) in PinemhiChecks.Run(root))
+{
+    Check(ok, name);
+}
+
 foreach (var (ok, name) in VrBackglassChecks.Run(root))
 {
     Check(ok, name);

@@ -156,6 +156,16 @@
               </StackPanel>
             </Grid>
           </RadioButton>
+          <RadioButton Classes="setupNav" GroupName="setupNav"
+                       IsChecked="{Binding SetupSection, Converter={x:Static v:Converters.SectionIs}, ConverterParameter=leaderboards}">
+            <Grid ColumnDefinitions="30,*">
+              <TextBlock Classes="navNum" Text="13" />
+              <StackPanel Grid.Column="1">
+                <TextBlock Classes="navTitle" Text="Leaderboards" />
+                <TextBlock Classes="navSub" Text="Online scores, PINemHi" />
+              </StackPanel>
+            </Grid>
+          </RadioButton>
         </StackPanel>
       </ScrollViewer>
     </Border>
@@ -186,6 +196,8 @@
       <setup:FuturePinballControlsSection DataContext="{Binding Controls}" IsVisible="{Binding $parent.((vm:MainViewModel)DataContext).SetupSection, Converter={x:Static v:Converters.SectionIs}, ConverterParameter=fp-controls}" />
       <!-- 12 Pinball FX and M -->
       <setup:OtherGamesSection DataContext="{Binding OtherGames}" IsVisible="{Binding $parent.((vm:MainViewModel)DataContext).SetupSection, Converter={x:Static v:Converters.SectionIs}, ConverterParameter=uevr}" />
+      <!-- 13 Leaderboards -->
+      <setup:LeaderboardsSection DataContext="{Binding Leaderboards}" IsVisible="{Binding $parent.((vm:MainViewModel)DataContext).SetupSection, Converter={x:Static v:Converters.SectionIs}, ConverterParameter=leaderboards}" />
     </Panel>
   </Grid>
 </UserControl>

@@ -24,6 +24,7 @@ public partial class MainWindow : Window, IUiHost
         RestorePlacement();
         Opened += async (_, _) =>
         {
+            _ = Task.Run(Services.PinemhiSession.Sweep); // after a crash mid-game
             await _vm.WarnIfSettingsUnreadableAsync();
             await _vm.Catalog.LoadCatalogAsync();
         };
@@ -387,6 +388,9 @@ public partial class MainWindow : Window, IUiHost
         await dialog.ShowDialog(this);
         return result;
     }
+
+    public Task ShowScoresAsync(ScoresViewModel scores) =>
+        new Shared.ScoresWindow { DataContext = scores, Icon = Icon }.ShowDialog(this);
 
     public async Task<T?> PickAsync<T>(
         string title,

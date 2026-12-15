@@ -210,12 +210,20 @@ public static class TableInstaller
                 }
 
                 // A VR DMD fix's untouched backup is the source, but it's the table's name that means something.
-                static string Shown(string p) =>
-                    Path.GetFileName(
-                        p.EndsWith(VrDmdFix.BackupSuffix, StringComparison.OrdinalIgnoreCase)
-                            ? p[..^VrDmdFix.BackupSuffix.Length]
-                            : p
-                    );
+                static string Shown(string p)
+                {
+                    foreach (
+                        var suffix in new[] { VrDmdFix.BackupSuffix, PinemhiTable.BackupSuffix }
+                    )
+                    {
+                        if (p.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
+                        {
+                            return Path.GetFileName(p[..^suffix.Length]);
+                        }
+                    }
+
+                    return Path.GetFileName(p);
+                }
                 if (used == null || made == null)
                 {
                     // Its size says it all when the original was another table altogether (AC/DC's VR room mod for
@@ -312,6 +320,7 @@ public static class TableInstaller
                     () =>
                     {
                         File.Copy(from, into, overwrite: true);
+                        PinemhiTable.Keep(from, into, move: false);
                         if (VrDmdFix.HasBackup(from))
                         {
                             File.Copy(
@@ -362,6 +371,7 @@ public static class TableInstaller
                 GameId = game.Id,
                 TrackUpdates = replacing?.Manifest.TrackUpdates ?? true,
                 VrBackglass = replacing?.Manifest.VrBackglass,
+                Pinemhi = replacing?.Manifest.Pinemhi,
                 // An update keeps the name you gave the table.
                 GameName = name.Name,
                 OriginalName = name.Original,
@@ -439,6 +449,7 @@ public static class TableInstaller
             {
                 File.Delete(replacing.TablePath);
                 File.Delete(VrDmdFix.BackupPath(replacing.TablePath));
+                PinemhiTable.Forget(replacing.TablePath);
                 if (isFp && File.Exists(ManifestPathFor(replacing.TablePath, true)))
                 {
                     File.Delete(ManifestPathFor(replacing.TablePath, true));
@@ -485,6 +496,7 @@ public static class TableInstaller
             )
             {
                 File.Delete(VrDmdFix.BackupPath(installed.tablePath));
+                PinemhiTable.Forget(installed.tablePath);
             }
             return table;
         }
@@ -543,6 +555,7 @@ public static class TableInstaller
         m.PupPack = current.PupPack;
         m.AltColor = current.AltColor;
         m.AltSound = current.AltSound;
+        m.Pinemhi = current.Pinemhi;
         m.Backglass = KeptBackglass(remix, origPath);
         m.VpxFile = name;
         m.RemixOriginal = null;
@@ -551,6 +564,11 @@ public static class TableInstaller
         // The original first: if it can't move (the table is open in VPX), nothing has changed.
         var same = SamePath(origPath, remix.TablePath);
         File.Move(keptPath, origPath, overwrite: true);
+        if (!same)
+        {
+            PinemhiTable.Forget(remix.TablePath);
+        }
+        PinemhiTable.Keep(keptPath, origPath, move: true);
         if (File.Exists(VrDmdFix.BackupPath(keptPath)))
         {
             File.Move(
@@ -595,6 +613,7 @@ public static class TableInstaller
         try
         {
             File.Move(kept, tablePath, overwrite: true);
+            PinemhiTable.Keep(kept, tablePath, move: true);
             if (File.Exists(VrDmdFix.BackupPath(kept)))
             {
                 File.Move(
@@ -617,6 +636,7 @@ public static class TableInstaller
         {
             File.Delete(kept);
             File.Delete(VrDmdFix.BackupPath(kept));
+            PinemhiTable.Forget(kept);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
@@ -1302,6 +1322,15 @@ public static class TableInstaller
         return result.OrderBy(t => t.Manifest.GameName, StringComparer.OrdinalIgnoreCase).ToList();
     }
 
+    /// <summary>
+    /// Whether <see cref="Remove"/> takes a VPX table's whole folder: only one this app made for that table. A loose
+    /// table's folder is the tables folder itself, whatever vrtm.json may be lying in it.
+    /// </summary>
+    public static bool RemovesFolder(InstalledTable table) =>
+        table is { IsVpx: true, SharedFolder: false }
+        && File.Exists(Path.Combine(table.Folder, ManifestName))
+        && !table.Manifest.UserFolder;
+
     public static void Remove(InstalledTable table)
     {
         if (!Engines.For(table.Manifest.Engine).ManagesFiles)
@@ -1329,11 +1358,7 @@ public static class TableInstaller
 
         LobbyFiles.RemoveTableCaches(table);
 
-        if (
-            table.IsVpx
-            && File.Exists(Path.Combine(table.Folder, ManifestName))
-            && !table.Manifest.UserFolder
-        )
+        if (RemovesFolder(table))
         {
             Directory.Delete(table.Folder, recursive: true); // folder was created by this app
         }
@@ -1341,6 +1366,7 @@ public static class TableInstaller
         {
             File.Delete(table.TablePath);
             File.Delete(VrDmdFix.BackupPath(table.TablePath)); // no-op when there's none
+            PinemhiTable.Forget(table.TablePath);
             var manifest = ManifestPathFor(table.TablePath, !table.IsVpx);
             if (File.Exists(manifest))
             {

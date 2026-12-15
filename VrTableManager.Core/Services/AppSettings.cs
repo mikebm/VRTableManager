@@ -218,6 +218,21 @@ public sealed class AppSettings
     public bool AutoVrRoom { get; set; } = true;
 
     /// <summary>
+    /// PINemHi (pinemhi.com) takes part in launches (<see cref="Pinemhi"/>): for every table with
+    /// <see cref="PinemhiAllTables"/>, else those switched on themselves. Off: no table uses it.
+    /// </summary>
+    public bool PinemhiEnabled { get; set; }
+
+    /// <summary>The folder the player installed PINemHi in.</summary>
+    public string PinemhiDir { get; set; } = "";
+
+    /// <summary>Use PINemHi for every table, except those switched off themselves.</summary>
+    public bool PinemhiAllTables { get; set; }
+
+    /// <summary>The in-table leaderboard panel in VR: "Left" or "Right" of the table, or "Off".</summary>
+    public string PinemhiPanel { get; set; } = "Off";
+
+    /// <summary>
     /// The VR lobby's fallback for attract music: a ROM table you stop on that has no music yet (not generated ahead
     /// of time, <see cref="RomAudioBatch"/>) gets it recorded in the background, one table at a time, and it plays
     /// once it's ready if you're still there. Off: the lobby only plays music that's already there (a sound file, or

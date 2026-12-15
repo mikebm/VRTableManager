@@ -899,7 +899,9 @@ public sealed class VpxEngine : IPinballEngine
         InstalledTable table,
         bool vr,
         CancellationToken ct
-    ) => Task.FromResult(Launcher.StartVpx(s, table.TablePath, vr, table.Manifest));
+    ) =>
+        // Off the caller's thread: preparing can copy a large table and wait for PINemHi's monitor.
+        Task.Run(() => Launcher.StartVpx(s, table.TablePath, vr, table.Manifest));
 }
 
 public sealed class FuturePinballEngine : IPinballEngine
@@ -951,6 +953,8 @@ public static class Launcher
             WorkingDirectory = Path.GetDirectoryName(exe)!,
             UseShellExecute = false,
         };
+        // First, so everything after reads the table as it will be played.
+        var pinemhi = PinemhiLaunch.Prepare(s, tablePath, table, vr, PlaySession.Log);
         if (!s.ApplyVpxSettings)
         {
             foreach (var a in VpxArgs(null, tablePath))
@@ -958,8 +962,15 @@ public static class Launcher
                 psi.ArgumentList.Add(a);
             }
 
-            var roomSwitchLaunch = PrepareTableLaunch(tablePath, vr, s, cabinetBackglass: null);
-            return StartVpxProcess(psi, roomSwitchLaunch, s.UsePupPlugin);
+            var roomSwitchLaunch = PrepareTableLaunch(
+                tablePath,
+                vr,
+                s,
+                cabinetBackglass: null,
+                pinemhi?.Panel,
+                pinemhi?.Code
+            );
+            return StartVpxProcess(psi, roomSwitchLaunch, s.UsePupPlugin, pinemhi);
         }
 
         if (vr)
@@ -1058,8 +1069,8 @@ public static class Launcher
             psi.ArgumentList.Add(a);
         }
 
-        var launch = PrepareTableLaunch(tablePath, vr, s, cabinetBackglass);
-        var proc = StartVpxProcess(psi, launch, s.UsePupPlugin);
+        var launch = PrepareTableLaunch(tablePath, vr, s, cabinetBackglass, pinemhi?.Panel, pinemhi?.Code);
+        var proc = StartVpxProcess(psi, launch, s.UsePupPlugin, pinemhi);
         VpxIniLayers.SaveBackOnExit(proc, play, PlaySession.Log);
         return proc;
     }
@@ -1067,9 +1078,12 @@ public static class Launcher
     static Process StartVpxProcess(
         ProcessStartInfo psi,
         VrRoomSwitch.Launch roomSwitchLaunch,
-        bool fixPupRoot
+        bool fixPupRoot,
+        PinemhiLaunch? pinemhi
     )
     {
+        // Before VPX: its monitor reads the table's score as it was before the game.
+        var scores = pinemhi == null ? null : PinemhiSession.Begin(pinemhi, PlaySession.Log);
         Process proc;
         try
         {
@@ -1077,9 +1091,11 @@ public static class Launcher
         }
         catch
         {
+            scores?.Abort();
             LogRoomSwitchRestore(roomSwitchLaunch, fixPupRoot);
             throw;
         }
+        scores?.Watch(proc);
         VrRoomSwitch.RestoreOnExit(proc, roomSwitchLaunch, fixPupRoot, PlaySession.Log);
         return proc;
     }
@@ -1096,7 +1112,9 @@ public static class Launcher
         string tablePath,
         bool vr,
         AppSettings s,
-        VrBackglass.Placement? cabinetBackglass
+        VrBackglass.Placement? cabinetBackglass,
+        PinemhiPanel.Spec? scorePanel,
+        PinemhiRomless.Snippet? romlessCode
     )
     {
         var roomSwitchLaunch = VrRoomSwitch.PrepareForLaunch(
@@ -1104,7 +1122,9 @@ public static class Launcher
             vr,
             s.AutoVrRoom,
             s.UsePupPlugin,
-            cabinetBackglass
+            cabinetBackglass,
+            scorePanel,
+            romlessCode
         );
         try
         {
