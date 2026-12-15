@@ -85,6 +85,10 @@ If something doesn't show, UEVR's log (`log.txt` in the profile folder) lists th
 
 UEVR 1.05 has a bug that crashed Pinball FX a few seconds after injection, about half the time. Before each VR launch the app puts a small plugin, `pfx_fix.dll`, in the game's UEVR profile, which corrects that one step while the game runs. UEVR's own files are not changed. In testing without a headset, the game crashed in 3 of 6 launches without it and in none of 12 with it. A different version of UEVR is left alone, and its log then says so (`VRTM fix:`).
 
+## The crash on closing
+
+With Meta's OpenXR runtime, Pinball FX crashed as it closed, inside Meta's `RuntimeIPCServiceClient_64.dll`, after it had saved. The same plugin should stop that: when the game asks Windows to end it, it is ended at once, before anything unloads. Each time, a line goes into `pfx_quit.log` in the game's UEVR profile folder. This is tested on a small stand-in program, not yet in the game.
+
 The app keeps UEVR's last few logs in `vrtm-logs` in the game's UEVR profile folder (**OPEN PROFILE FOLDER**), to compare a launch that crashed with one that worked.
 
 ## Pinball settings for UEVR

@@ -21,10 +21,11 @@ function Invoke-Cl([string]$arguments) {
     if ($LASTEXITCODE -ne 0) { throw "cl failed ($LASTEXITCODE)" }
 }
 
-Invoke-Cl "/LD plugin.cpp fix.cpp /Fo:bin\obj\ /Fe:bin\pfx_fix.dll /link /IMPLIB:bin\obj\pfx_fix.lib"
+Invoke-Cl "/LD plugin.cpp fix.cpp quit.cpp /Fo:bin\obj\ /Fe:bin\pfx_fix.dll /link /IMPLIB:bin\obj\pfx_fix.lib"
 Invoke-Cl "/LD poke.cpp /Fo:bin\obj\ /Fe:bin\obj\pfx_poke.dll /link /IMPLIB:bin\obj\pfx_poke.lib"
 if (-not $SkipTests) {
-    Invoke-Cl "test.cpp fix.cpp /Fo:bin\obj\ /Fe:bin\obj\test.exe"
+    Invoke-Cl "/LD crashing.cpp /Fo:bin\obj\ /Fe:bin\obj\crashing.dll /link /IMPLIB:bin\obj\crashing.lib"
+    Invoke-Cl "test.cpp fix.cpp quit.cpp /Fo:bin\obj\ /Fe:bin\obj\test.exe"
     if (Test-Path $Backend) { & "$here\bin\obj\test.exe" $Backend } else { & "$here\bin\obj\test.exe" }
     if ($LASTEXITCODE -ne 0) { throw 'plugin tests failed' }
 }

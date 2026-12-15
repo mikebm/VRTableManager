@@ -1,8 +1,10 @@
-// VR Table Manager's UEVR plugin that stops Pinball FX crashing as it starts (fix.h).
+// VR Table Manager's UEVR plugin that stops Pinball FX crashing as it starts (fix.h) and as it
+// closes (quit.h).
 // UEVR loads plugins a couple of seconds before the code it corrects first runs. It uses UEVR's C
 // interface directly: the C++ wrapper registers every callback, including ones that run that code.
 
 #include "fix.h"
+#include "quit.h"
 
 #include <string>
 
@@ -22,6 +24,17 @@ void OnPresent() {
         said = true;
         Log("skipped the bad offset in UEVR's enum search");
     }
+}
+
+// Beside the profile's log.txt: <profile>\plugins\pfx_fix.dll -> <profile>\pfx_quit.log
+std::wstring QuitLog(HMODULE self) {
+    wchar_t path[MAX_PATH] = {};
+    GetModuleFileNameW(self, path, MAX_PATH);
+    std::wstring folder = path;
+    for (int i = 0; i < 2; i++) {
+        folder.erase(folder.find_last_of(L'\\'));
+    }
+    return folder + L"\\pfx_quit.log";
 }
 
 } // namespace
@@ -48,6 +61,8 @@ extern "C" __declspec(dllexport) bool uevr_plugin_initialize(const UEVR_PluginIn
         Log(result == pfxfix::Result::Applied    ? "startup crash fix applied"
             : result == pfxfix::Result::NotFound ? "this UEVR isn't the one the startup crash fix knows; nothing changed"
                                                  : "couldn't apply the startup crash fix");
+        Log(pfxfix::ApplyQuitFix(QuitLog(pinned).c_str()) ? "closing crash fix applied"
+                                                           : "couldn't apply the closing crash fix");
     }
     param->callbacks->on_present(OnPresent);
     return true;
