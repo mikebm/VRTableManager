@@ -18,13 +18,11 @@ A table that's on shows a **PINEMHI** badge. It works with Visual Pinball tables
 
 ## Tables without a ROM
 
-Originals and remakes without a ROM (Total Nuclear Annihilation, The Matrix, Batman 66 and others) report their scores through code in the table's script. Some tables come with it. For the others, the app fetches the code from [pinemhi.com's script page](https://www.pinemhi.com/code.php), for that one game, when you switch PINemHi on for the table or launch it, and keeps it for a week.
+Originals and remakes without a ROM (Total Nuclear Annihilation, The Matrix, Batman 66 and others) report their scores through code in the table's script. Some tables come with it. For the others, the app fetches the code from [pinemhi.com's script page](https://www.pinemhi.com/code.php), for that one game, when you switch PINemHi on for the table or launch it.
 
 The code is put into a copy of the table's script that sits beside the table (`<table>.vbs`), between marker lines, and the app's copy is taken out again when PINemHi is switched off. The table's `.vpx` is not changed. The copy is made for desktop and VR launches alike. If the table's script doesn't have the line the code goes after, nothing is added and the launch says so.
 
 For a table whose script calls `romsub`, the app copies `romsub.exe` from the PINemHi folder into the table's folder, points PINemHi at the folder the table writes its score to, and runs the monitor while you play. These tables don't get the panel in the headset.
-
-PINemHi's code is pinemhi.com's, not ours: the app doesn't bundle it. Like the world scores, this reads the site's pages, so ask PINemHi (info@pinemhi.com) before it's released.
 
 ## What happens when you play
 
@@ -78,7 +76,7 @@ The scores window has a **World top 10** tab, read from pinemhi.com's public sco
 PINemHi install; an account is only needed to upload your scores.
 
 - It asks only when you open a table's scores, and only about that table. The site gets the game's name.
-- Answers are kept for 6 hours (the list of games for 7 days) in `%APPDATA%\VrTableManager\world-scores`.
+- Responses are kept for 6 hours (the list of games for 7 days) in `%APPDATA%\VrTableManager\world-scores`.
 - The table is matched by its name, maker and year, and by its ROM when it has one. A shortened name ("TRON Legacy"
   for "Disney TRON Legacy") counts only when the ROM agrees. A table that doesn't match says so.
 - The tab names the game it's showing. A retheme that plays another machine's ROM shows that machine's scores,
