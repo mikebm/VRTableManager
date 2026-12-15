@@ -146,7 +146,7 @@ Every cabinet gets a glass sheet. On a VR cabinet it lies along the side rails' 
 
 ## 5. 3D toys (Setup: Playfield depth → 3D toys)
 
-An alternative to the height map (section 2), off by default (`AppSettings.LobbyTableToys`). Every cabinet in view shows the 3D primitives from its table standing on its playfield. Their lobby videos play flat, and no playfield gets a height map in this mode. Code: `VpxToys.cs` (Core), and `TableToys.cs`, `CabinetToys.cs` and `MainToys.cs` (lobby).
+An alternative to the height map (section 2), on by default (`AppSettings.LobbyTableToys`). Every cabinet in view shows the 3D primitives from its table standing on its playfield. Their lobby videos play flat, and no playfield gets a height map in this mode. Code: `VpxToys.cs` (Core), and `TableToys.cs`, `CabinetToys.cs` and `MainToys.cs` (lobby).
 
 ### Picking toys: `VpxCabinet.Toys`
 

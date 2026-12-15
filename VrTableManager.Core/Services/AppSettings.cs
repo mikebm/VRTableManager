@@ -259,11 +259,11 @@ public sealed class AppSettings
 
     /// <summary>
     /// The VR lobby's cabinets in view show their tables' own 3D toys (ramps, plastics, toys) on the playfield, the lobby
-    /// video lying flat under them, and no playfield gets parallax depth (Setup offers one or the other). Off by default
-    /// (parallax): a table's toys can be a million vertices and more, so tables over the
-    /// lobby's budget are left without, and older tables' toys, lit by VPX at play time, can look flat.
+    /// video lying flat under them, and no playfield gets parallax depth (Setup offers one or the other). On by
+    /// default. A table's toys can be a million vertices and more, so tables over the lobby's budget are left without,
+    /// and older tables' toys, lit by VPX at play time, can look flat.
     /// </summary>
-    public bool LobbyTableToys { get; set; }
+    public bool LobbyTableToys { get; set; } = true;
 
     /// <summary>
     /// Most the VR lobby's saved 3D toys may take on disk, in GB (<see cref="Lobby.ToyFiles"/>); 0, the default, is no
