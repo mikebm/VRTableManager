@@ -1,7 +1,7 @@
 # Third-party notices
 
 VR Table Manager is MIT licensed (see [LICENSE](LICENSE)). It is built with, includes or downloads the following
-third-party work, each under its own license.
+third-party work, each under a separate license.
 
 ## Libraries included in the release
 
@@ -49,5 +49,8 @@ also under the SIL Open Font License 1.1.
 
 Visual Pinball X (GPL-3.0), PinMAME and its plugins, UEVR (MIT) and the Godot engine (MIT) are downloaded from their
 official releases or found on your PC, and run as separate programs. They aren't included in this repository or the
-release, and their own licenses apply. DirectOutput (DOF, MIT) is used the same way: when the VR lobby's cabinet
+release, and their licenses apply. DirectOutput (DOF, MIT) is used the same way: when the VR lobby's cabinet
 feedback is on, the lobby's DofBridge helper loads the copy installed on your PC.
+
+PINemHi (https://www.pinemhi.com/) is only downloaded if you click **INSTALL PINEMHI**. It runs as a separate program
+and isn't included in this repository or the release. Its terms apply.

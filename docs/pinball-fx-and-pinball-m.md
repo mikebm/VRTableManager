@@ -12,12 +12,13 @@ That's all you need. If you have a community UEVR profile for the game, **IMPORT
 
 ## Playing
 
-**Play in VR** starts UEVR's injector, launches the game through Steam or Epic, and closes the injector when you quit. **Desktop** launches the game without UEVR. You pick the table inside the game, since Pinball FX can't be told which table to open.
+**Play in VR** starts UEVR's injector, launches the game through Steam or Epic, injects once the game has loaded, and closes the injector when you quit. **Desktop** launches the game without UEVR. You pick the table inside the game, since Pinball FX can't be told which table to open.
 
 A couple of things to know:
 
 - **Use a gamepad.** Players report crashes with VR controllers in Pinball FX under UEVR, so the app turns the Quest controllers off for the game.
-- **Use OpenXR.** UEVR's injector remembers whether you last picked OpenXR or OpenVR in its window, and the app can't change that. Players recommend OpenXR for these games. If your last run used OpenVR, the checklist before launching says so.
+- **VR runtime.** **Setup → Pinball FX & M → VR runtime** picks what UEVR uses: **OpenXR** (the default, and what players recommend for these games), **OpenVR (SteamVR)**, or **Choose in UEVR's window each time**. If UEVR has never run on this PC, pick the runtime in its window the first time.
+- **SteamVR.** When the game is going to use SteamVR, the app starts it first. It's closed again when the game exits, if the app started it. Untick **Close SteamVR when the game exits** to leave it running.
 
 ## Pinball settings for UEVR
 

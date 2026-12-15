@@ -33,9 +33,9 @@ The lobby uses `--status` and `--lobby-pid`. You won't usually need them.
 
 ## Play a table, then land in the VR lobby
 
-The lobby can't start a table from its own command line. Its `--select` option just picks that table in the ring. To go straight into a table and land in the lobby when you quit, have VR Table Manager play the table and start the lobby afterwards with `--return`. That's what the lobby itself does when you pick a table.
+The lobby can't start a table from the lobby's command line. Its `--select` option just picks that table in the ring. To go straight into a table and land in the lobby when you quit, have VR Table Manager play the table and start the lobby afterwards with `--return`. That's what the lobby itself does when you pick a table.
 
-The lobby is `VrLobby\bin\VrLobby.exe` (`VrLobby\VrLobby.exe` before version 0.12), in the folder you unzipped VR Table Manager to. Anything after a lone `--` goes to the lobby itself:
+The lobby is `VrLobby\bin\VrLobby.exe` (`VrLobby\VrLobby.exe` before version 0.12), in the folder you unzipped VR Table Manager to. Anything after a lone `--` is passed to the lobby:
 
 ```powershell
 VrTableManager.exe --play "C:\Tables\Medieval Madness.vpx" --vr `
@@ -43,7 +43,7 @@ VrTableManager.exe --play "C:\Tables\Medieval Madness.vpx" --vr `
   --return-arg -- --return-arg "--select=C:\Tables\Medieval Madness.vpx"
 ```
 
-Put in your own folder, and use `VrLobby.exe`, not `VrLobby.console.exe`. The `--select` at the end brings the lobby back on the table you just played.
+Put in your folder path, and use `VrLobby.exe`, not `VrLobby.console.exe`. The `--select` at the end brings the lobby back on the table you just played.
 
 ## Start the lobby
 
@@ -63,4 +63,4 @@ These go after `--` on the lobby's command line, for example `VrLobby.exe -- --s
 | `--cabinet` | The cabinet lobby (see [On a pinball cabinet](vr-lobby.md#on-a-pinball-cabinet)). Put `--xr-mode off` before the `--` with it, so no VR software is started. |
 | `--select=<table>` | Start with this table picked (its full path, as My Tables shows it). Without it, the lobby opens on the table you played last. |
 | `--settings=<file>` | Use a different VR Table Manager `settings.json`. |
-| `--state=<file>` | Use a different file for the lobby's own state (filter, height). |
+| `--state=<file>` | Use a different file for the lobby state (filter, height). |

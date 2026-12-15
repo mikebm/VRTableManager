@@ -51,7 +51,7 @@ public sealed partial class PlayViewModel
         if (dmds.Count > 0)
         {
             why.Add(
-                $"{item.Title}'s VR cabinet shows its PuP pack's DMD the way VPX 10.8.0 did it, which VPX 10.8.1 no longer "
+                $"{item.Title}'s VR cabinet shows its PuP pack's DMD the way older VPX versions did it, which VPX no longer "
                     + "supports, so the DMD stays dark. The fix changes one setting in the table file: the display "
                     + string.Join(", ", dmds.Select(f => $"\"{f.Name}\""))
                     + " shows VPX's Score View, where the PuP pack draws its DMD."
@@ -60,7 +60,7 @@ public sealed partial class PlayViewModel
         if (screen != null)
         {
             why.Add(
-                $"{item.Title}'s VR cabinet has a backglass screen made for VPX 10.8, which newer VPX leaves dark. The fix "
+                $"{item.Title}'s VR cabinet has a backglass screen made for an older VPX, which newer VPX leaves dark. The fix "
                     + $"turns the screen \"{screen.Name}\" into a display of the same size showing VPX's Backglass, where "
                     + "the PuP pack (or the table's backglass file) draws its backglass."
             );
@@ -167,7 +167,7 @@ public sealed partial class PlayViewModel
             if (fixedOnes.Count == 0)
             {
                 App.Library.PlayStatus =
-                    $"{item.Title} doesn't need the PuP display fix (no PuP DMD or backglass screen set up the VPX 10.8 way).";
+                    $"{item.Title} doesn't need the PuP display fix (no PuP DMD or backglass screen set up the old way).";
                 return;
             }
             item.HasDmdFix = true;

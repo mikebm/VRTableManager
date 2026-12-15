@@ -140,7 +140,7 @@ public sealed partial class LobbyViewModel(MainViewModel app) : ChildViewModel(a
     {
         if (VrTableManager.Lobby.LobbyDof.Find(s) is not { } dof)
         {
-            return "No DOF found: VPX 10.8.1 and later come with it (plugins\\dof), and there's no DirectOutput.dll registered or in C:\\DirectOutput.";
+            return "No DOF found: VPX comes with it (plugins\\dof), and there's no DirectOutput.dll registered or in C:\\DirectOutput.";
         }
 
         if (dof.LibDofConfigDir is { } dir && !VrTableManager.Lobby.LobbyDof.HasLibDofConfig(dir))

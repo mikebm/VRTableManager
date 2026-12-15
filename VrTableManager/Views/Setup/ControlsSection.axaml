@@ -19,7 +19,7 @@
 
         <Border Classes="panel" IsVisible="{Binding !ControlsSupported}">
           <TextBlock Classes="body" TextWrapping="Wrap"
-                     Text="Setting keys here needs VPX 10.8.1 or later. Install it under Visual Pinball X, or set keys in VPX's own options." />
+                     Text="Setting keys here needs VPX 10.9 or later. Install it under Visual Pinball X, or set keys in VPX's options." />
         </Border>
 
         <Border Classes="panel" IsVisible="{Binding ControlsSupported}">

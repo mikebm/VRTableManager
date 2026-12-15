@@ -182,7 +182,7 @@
             <TextBlock Classes="h2" Text="Cabinet feedback (DOF)" />
             <CheckBox IsChecked="{Binding LobbyDof}"
                       Content="Fire the cabinet's DOF effects in the VR lobby"
-                      ToolTip.Tip="The lobby runs your DOF the way PinUP Popper's menu does, with your usual DOF config: VPX's own DOF plugin (VPX 10.8.1 and later) when VPX has it switched on, else an installed DirectOutput, else VPX's plugin anyway. It lets go of DOF before a table starts, so the table's own DOF works as normal." />
+                      ToolTip.Tip="The lobby runs your DOF the way PinUP Popper's menu does, with your usual DOF config: VPX's DOF plugin when VPX has it switched on, else an installed DirectOutput, else VPX's plugin anyway. It lets go of DOF before a table starts, so the table's DOF works as normal." />
             <StackPanel Spacing="4">
               <TextBlock Text="Effects" FontWeight="SemiBold" />
               <RadioButton GroupName="LobbyDofEffects" IsChecked="{Binding DofEffectsAuto}"

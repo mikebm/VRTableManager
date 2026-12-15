@@ -1,6 +1,6 @@
 # The VR lobby
 
-The VR lobby is where you pick a table without taking your headset off. Your tables stand around you as pinball cabinets in an arcade, each with its real playfield and backglass. The one you've picked steps up in front of you under a spotlight. Pull the trigger and it plays. When you quit the table, you're back in the lobby on the same table.
+The VR lobby is where you pick a table without taking your headset off. Your tables are shown around you as pinball cabinets in an arcade, each with its playfield and backglass. The one you've picked moves in front of you under a spotlight. Pull the trigger to play it. When you quit the table, you're back in the lobby on the same table.
 
 Start it with **LAUNCH VR LOBBY** on My Tables. Without a headset it opens in a normal window, with keyboard controls.
 
@@ -15,7 +15,7 @@ Tick **Setup → VR lobby → Pinball cabinet**. Then:
 - **Turn the picture** if the lobby lies on its side. Leave it alone if Windows already shows the playfield screen as portrait.
 - **CREATE DESKTOP SHORTCUTS** makes one shortcut for the cabinet and one for VR. Put the cabinet one in your Startup folder (Win+R, `shell:startup`) to boot into the lobby.
 
-A table you pick plays the way VPX is set up for your cabinet, with its own backglass. The lobby stays open behind it and is back when the table closes. If a table never comes to the front, the lobby minimizes itself after 30 seconds. Should it ever be left waiting with no table on screen, press Exit.
+A table you pick plays the way VPX is set up for your cabinet, using the backglass that comes with the table. The lobby stays open behind it and is back when the table closes. If a table never comes to the front, the lobby minimizes itself after 30 seconds. Should it ever be left waiting with no table on screen, press Exit.
 
 ## Controls
 
@@ -30,6 +30,7 @@ A table you pick plays the way VPX is set up for your cabinet, with its own back
 | Y | Ctrl+R or ? | A random table |
 | B | Tab | Next filter |
 | Right grip | F | Favourite / unfavourite (a ★ shows over the cabinet) |
+| Click the left stick | Ctrl+L | The next [high scores](leaderboards.md), with PINemHi on |
 | Hold left grip, left stick up / down | + / − | Raise / lower yourself |
 | Hold left grip, click left stick | Home | Reset your height |
 | Click the right stick, or tap Menu | Backspace | Open or close the [table list](#the-table-list) |
@@ -39,7 +40,7 @@ You can also use your cabinet's flipper buttons or a game controller. See [Cabin
 
 ## The table list
 
-A plain list of your tables, over the ring, for when you'd rather read names than turn cabinets. Each installed table has its own row, so two versions of one game are both there, told apart by their version or file name.
+A list of your tables, shown over the ring, if you'd rather read names than turn through cabinets. Each installed table has a row, so two versions of one game are both there, told apart by their version or file name.
 
 Open it by clicking the right stick or tapping Menu (on a cabinet, tap Exit; on a keyboard, Backspace). The same again closes it. While it's up:
 
@@ -63,7 +64,7 @@ Empty letters are greyed out and skipped. Tables starting with "The" go under th
 
 ## Filters
 
-Press **B** (Tab on the keyboard) to go through them: All, VPX, Future Pinball, Pinball FX, Pinball M, Recently played, Most played, Favourites, Manufacturer and Decade. After those come your own collections and smart collections from VR Table Manager.
+Press **B** (Tab on the keyboard) to go through them: All, VPX, Future Pinball, Pinball FX, Pinball M, Recently played, Most played, Favourites, Manufacturer and Decade. After those come your collections and smart collections from VR Table Manager.
 
 - **Manufacturer** and **Decade** group the tables, and the rail shows Bally, Gottlieb, Stern… or 1970s, 1980s… instead of letters.
 - **Recently played** is the last 30 tables you launched. **Most played** is your top 30.
@@ -75,11 +76,11 @@ Favourites, play counts and play time are shared with VR Table Manager. Star a t
 
 ## The cabinets
 
-A VR-ready table usually has its own VR cabinet built into its file, with the real side art, backbox, lockdown bar, legs and coin door. The lobby stands the table in that cabinet. Tables without one (desktop-only tables, Future Pinball, Pinball FX and M) stand on a generic cabinet that wears the table's own art: its cabinet art, side walls, back panel and backglass where the table file has them.
+A VR-ready table usually comes with a VR cabinet built into the file, with the side art, backbox, lockdown bar, legs and coin door. The lobby shows the table in that cabinet. Tables without one (desktop-only tables, Future Pinball, Pinball FX and M) are shown on a generic cabinet with the table's art on it: cabinet art, side walls, back panel and backglass where the table file has them.
 
 **Setup → VR lobby** has the options:
 
-- **Cabinet style:** each table's own cabinet when it has one, or always the generic cabinet. If just one table's own cabinet looks wrong, its **⋯** menu → **My artwork** → **Use the generic cabinet in the VR lobby** does it for that table alone.
+- **Cabinet style:** the cabinet that comes with the table when there is one, or always the generic cabinet. If the cabinet for just one table looks wrong, its **⋯** menu → **My artwork** → **Use the generic cabinet in the VR lobby** does it for that table alone.
 - **Cabinet size:** 100% is a real machine. Smaller cabinets leave you more room.
 - **Cabinets in the ring:** the one you've picked and as many either side. More cabinets stand closer together round a bigger ring, and each one costs the headset a little frame rate.
 
@@ -101,7 +102,7 @@ The first time the lobby shows a table, it reads the table's file for its cabine
 Under **Setup → VR lobby → Playfield depth** you choose one of two ways for the playfield you've picked to stand up. The playfield videos keep playing either way.
 
 - **Parallax** (the default): the lobby video's ramps and toys rise as you move your head, worked out from a height map of the table's file. It works for every table with a lobby video, and the glass stays on.
-- **3D toys** (experimental): every cabinet in view shows its table's own ramps, plastics and toys, taken from its file, standing on its playfield. The lobby video lies flat under them, and those cabinets' glass is off, since some toys stand taller than it. No table gets parallax in this mode. A table whose toys are too heavy (over a million vertices), or that has none, shows a flat playfield. Toys look best on newer tables with baked lighting (VPW's); older tables' toys can look flat. Ramps, walls and rubbers that a table builds from curves rather than 3D models aren't shown.
+- **3D toys** (experimental): every cabinet in view shows the table's ramps, plastics and toys, taken from its file, standing on its playfield. The lobby video lies flat under them, and those cabinets' glass is off, since some toys stand taller than it. No table gets parallax in this mode. A table whose toys are too heavy (over a million vertices), or that has none, shows a flat playfield. Toys look best on newer tables with baked lighting (VPW's); older tables' toys can look flat. Ramps, walls and rubbers that a table builds from curves rather than 3D models aren't shown.
 
 The first time a table comes into view its toys are read from its file, which takes a second or two (the one you've picked first, then the others in view, one at a time), so they appear a moment after you arrive. After that they're saved and show at once. **PREPARE TABLES** reads every table's toys ahead of time when 3D toys is chosen. Saved toys can take tens of MB a table. **Space for 3D toys** sets how much they may take, unlimited by default. Over it, the tables you picked longest ago are dropped and read again when you next pick them. **CLEAR SAVED 3D TOYS** deletes them all, as does **Lobby 3D toys** under **Setup → Maintenance → Storage**, and **MORE → My artwork → Clear saved 3D toys** on My Tables deletes one table's.
 
@@ -118,13 +119,13 @@ Several ROMs are recorded at once, depending on how many processor cores your PC
 
 **Let the VR lobby record a table's music when it has none yet** is the fallback for tables you haven't recorded. When you stop on one, the lobby records it in the background, one table at a time, and plays it after about half a minute if you're still there. If you move on, it finishes the one it started and keeps it for next time. Turn it off if you only want music that's already there.
 
-[Custom artwork, videos and sounds](custom-artwork.md) covers getting these, and using your own.
+[Custom artwork, videos and sounds](custom-artwork.md) explains how to get these and how to change them.
 
 ## Starting a table
 
 When you pick a table, the lobby stays in the headset while it loads, showing the table's name and a timer, or its loading video if it has one. If the table fails to start, you're back in the ring with the reason.
 
-While you play, the lobby waits hidden behind the table, so when you quit, it's back straight away on the table you just played.
+While you play, the lobby waits hidden behind the table, so when you quit, it comes back right away on the table you just played.
 
 **Setup → VR lobby → Starting tables** has the switches:
 
@@ -140,4 +141,4 @@ If you start facing the wrong way or inside a cabinet, face where you want and r
 
 ## Cabinet feedback (DOF)
 
-If your cabinet has DOF set up (VPX's own DOF plugin or DirectOutput), the lobby can fire its effects as you browse, the same way PinUP Popper's menu does. Turn it on under **Setup → VR lobby → Cabinet feedback (DOF)**. See [Cabinet buttons and game controllers](cabinet-buttons.md#cabinet-feedback-dof) for the details.
+If your cabinet has DOF set up (VPX's DOF plugin or DirectOutput), the lobby can fire its effects as you browse, the same way PinUP Popper's menu does. Turn it on under **Setup → VR lobby → Cabinet feedback (DOF)**. See [Cabinet buttons and game controllers](cabinet-buttons.md#cabinet-feedback-dof) for the details.

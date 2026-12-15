@@ -174,7 +174,7 @@ public sealed partial class ControlsViewModel(MainViewModel app) : ChildViewMode
         if (desktop == null)
         {
             ControlsStatus =
-                "No desktop VPX controls found. Map them once in desktop VPX 10.8.1 (or in VR with the in-game menu); VR keeps them after that.";
+                "No desktop VPX controls found. Map them once in desktop VPX (or in VR with the in-game menu); VR keeps them after that.";
             return;
         }
         var pick = await Ui.ChoiceAsync(
