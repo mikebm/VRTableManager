@@ -47,6 +47,7 @@ The app copies your file into the table's `artwork` folder, so you can delete or
 - Any of `.png`, `.jpg`, `.jpeg`, `.webp` or `.bmp` works. If there are two (`card.png` and `card.jpg`), the newer one is used.
 - Press **RESCAN** in My Tables to see a card picture you added by hand.
 - Pictures for tables without a separate folder are kept in `%APPDATA%\VrTableManager\artwork\<table name>-<code>\` instead. That covers Future Pinball, Pinball FX and Pinball M, and a `.vpx` sitting loose in your Tables folder. The **Open the artwork folder** menu item always opens the right place.
+- A table you put in a folder yourself keeps the pictures you choose in the app in `%APPDATA%` too. A picture you put in its `artwork` folder by hand is also used.
 
 ### Picture tips
 

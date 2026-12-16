@@ -111,6 +111,7 @@ public static partial class VpxCabinet
             }
 
             ShowScriptShown(t, vpxPath);
+            DropVrHidden(t, vpxPath);
             var picked = Pick(t);
             const float cm = 1f / 100f / VpuToMetres;
             // Lit and unlit copies of a part, "…gioff" and "…gion" (Tales of the Arabian Nights's ramp, plastics, screws
@@ -259,6 +260,7 @@ public static partial class VpxCabinet
                 )
                 .ToList();
 
+            DropUnreadableLightmaps(toys, vpxPath);
             // Over budget: the lightmaps go first, biggest first, keeping every baked mesh (dark, but there).
             var total = toys.Sum(p => p.NumVerts);
             foreach (
@@ -357,9 +359,13 @@ public static partial class VpxCabinet
                         Positions = pos,
                         Normals = nrm,
                         Uvs = uv,
-                        Indices = skip.Any(s => s.Name == p.Name + "_BackBoard")
-                            ? WithoutBackBoard(p.Indices!, world, t)
-                            : (int[])p.Indices!.Clone(),
+                        Indices = WithoutSideWalls(
+                            skip.Any(s => s.Name == p.Name + "_BackBoard")
+                                ? WithoutBackBoard(p.Indices!, world, t)
+                                : (int[])p.Indices!.Clone(),
+                            world,
+                            t
+                        ),
                         Image = p.Image,
                         Material = MaterialOrDefault(p.Material, t),
                         SelfLit = Math.Clamp(p.SelfLit, 0f, 1f),
@@ -568,6 +574,69 @@ public static partial class VpxCabinet
     }
 
     /// <summary>
+    /// Takes out lightmaps whose picture the lobby can't read (OpenEXR, Iron Man's): they drew as a grey haze. Their
+    /// bakes count as having none, and are brightened.
+    /// </summary>
+    static void DropUnreadableLightmaps(List<Prim> toys, string vpxPath)
+    {
+        if (!toys.Any(p => GiLightmap.IsMatch(p.Name)))
+        {
+            return;
+        }
+        var images = VpxImages.ListImages(vpxPath);
+        var unreadable = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+        bool Unreadable(string name)
+        {
+            if (!unreadable.TryGetValue(name, out var bad))
+            {
+                var info = images.FirstOrDefault(i =>
+                    string.Equals(i.Name, name, StringComparison.OrdinalIgnoreCase)
+                );
+                var bytes = info == null ? null : VpxImages.ExtractImage(vpxPath, info.Index);
+                bad = bytes is [0x76, 0x2F, 0x31, 0x01, ..]; // OpenEXR
+                unreadable[name] = bad;
+            }
+            return bad;
+        }
+        toys.RemoveAll(p =>
+            GiLightmap.IsMatch(p.Name) && p.Image != null && Unreadable(p.Image)
+        );
+    }
+
+    /// <summary>
+    /// A baked mesh's side walls cut out: faces flat on the playfield's left or right edge (within 4 mm), facing
+    /// across, reaching 5 cm up and at least a tenth of the playfield's length (a ramp's or a figure's faces at the edge
+    /// are much shorter). The cabinet draws its side walls, and these showed through them as dark wedges (Iron Man's
+    /// "Parts_BM_Dark_Room").
+    /// </summary>
+    static int[] WithoutSideWalls(int[] indices, Vector3[] world, TableData t)
+    {
+        const float cm = 1f / 100f / VpuToMetres;
+        bool AtSide(Vector3 v) => v.X <= t.Left + 0.4f * cm || v.X >= t.Right - 0.4f * cm;
+        var kept = new List<int>(indices.Length);
+        for (var i = 0; i + 2 < indices.Length; i += 3)
+        {
+            Vector3 a = world[indices[i]],
+                b = world[indices[i + 1]],
+                c = world[indices[i + 2]];
+            var normal = Vector3.Cross(b - a, c - a);
+            var wall =
+                AtSide(a)
+                && AtSide(b)
+                && AtSide(c)
+                && MathF.Max(a.Z, MathF.Max(b.Z, c.Z)) >= 5 * cm
+                && MathF.Max(a.Y, MathF.Max(b.Y, c.Y)) - MathF.Min(a.Y, MathF.Min(b.Y, c.Y))
+                    >= (t.Bottom - t.Top) * 0.1f
+                && MathF.Abs(normal.X) > 0.8f * normal.Length();
+            if (!wall)
+            {
+                kept.AddRange([indices[i], indices[i + 1], indices[i + 2]]);
+            }
+        }
+        return kept.Count == indices.Length ? indices : [.. kept];
+    }
+
+    /// <summary>
     /// <summary>
     /// True when a part is only wall the lobby keeps on the default cabinet (RealCabinet.OwnWallsOn), by its numbers:
     /// at least 90% of its vertices in the playfield's outer eighth either side or its back eighth; a side's no more
@@ -594,6 +663,12 @@ public static partial class VpxCabinet
         var lo = new Vector3[3];
         var hi = new Vector3[3];
         var any = new bool[3];
+        // Each side's reach along the playfield (x) and highest point (y), back corners included: a flat wall of a few
+        // big triangles has vertices only at its ends (White Water's side walls), so without them it had no length,
+        // and a tapered one looked too low.
+        var along = new Vector2[2];
+        var top = new float[2];
+        Array.Fill(along, new Vector2(float.MaxValue, float.MinValue));
         var inner = 0;
         for (var i = 0; i < p.NumVerts; i++)
         {
@@ -602,6 +677,12 @@ public static partial class VpxCabinet
             bool left = v.X <= t.Left + w / 8,
                 right = v.X >= t.Right - w / 8,
                 back = v.Y <= t.Top + h / 8;
+            if (left || right)
+            {
+                ref var reach = ref along[left ? 0 : 1];
+                reach = new(MathF.Min(reach.X, v.Y), MathF.Max(reach.Y, v.Y));
+                top[left ? 0 : 1] = MathF.Max(top[left ? 0 : 1], v.Z);
+            }
             // The back corners are both: they count as wall but measure neither, or a side wall's back end made it
             // look 14 cm deep along, and a back board's ends as deep across.
             var band =
@@ -632,8 +713,8 @@ public static partial class VpxCabinet
                 any[s]
                 && (
                     hi[s].X - lo[s].X > 3 * cm
-                    || hi[s].Z - MathF.Max(lo[s].Z, 0) < 2 * cm
-                    || hi[s].Y - lo[s].Y < h * 0.7f
+                    || top[s] - MathF.Max(lo[s].Z, 0) < 2 * cm
+                    || along[s].Y - along[s].X < h * 0.7f
                 )
             )
             {

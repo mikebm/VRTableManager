@@ -13,7 +13,8 @@ namespace VrTableManager.Services;
 /// </list>
 /// They live in <c>&lt;table folder&gt;\artwork\</c> as card.png, playfield.jpg, … (any of png/jpg/jpeg/webp/bmp),
 /// so you can also drop files there by hand. Tables without a folder of their own (Future Pinball and store
-/// games, or a .vpx loose in the tables folder) keep theirs under the app's data folder instead.
+/// games, or a .vpx loose in the tables folder) keep theirs under the app's data folder instead. A table in a folder
+/// the app didn't make also keeps them there, and a picture put in its <c>artwork\</c> by hand is used too.
 /// </summary>
 public static class UserArtwork
 {
@@ -61,25 +62,40 @@ public static class UserArtwork
         return Path.Combine(AppSettings.DataDir, FolderName, $"{name}-{hash}");
     }
 
+    /// <summary>
+    /// Where this table's pictures are looked for: <see cref="FolderFor"/>, then the artwork folder beside a table in a
+    /// folder of its own, where someone adding one by hand would put it.
+    /// </summary>
+    static IEnumerable<string> FoldersFor(InstalledTable t)
+    {
+        var main = FolderFor(t);
+        yield return main;
+        if (t.HasOwnFolder && Path.Combine(t.Folder, FolderName) is var beside && beside != main)
+        {
+            yield return beside;
+        }
+    }
+
+    static IEnumerable<string> PicturesIn(string dir, Kind kind) =>
+        Directory.Exists(dir)
+            ? Directory
+                .EnumerateFiles(dir, FileStem(kind) + ".*")
+                .Where(f => PictureExts.Contains(Path.GetExtension(f).ToLowerInvariant()))
+            : [];
+
     /// <summary>The picture you chose for this, or null.</summary>
     public static string? Find(InstalledTable t, Kind kind)
     {
-        var dir = FolderFor(t);
-        if (!Directory.Exists(dir))
-        {
-            return null;
-        }
-
         try
         {
-            return Directory
-                .EnumerateFiles(dir, FileStem(kind) + ".*")
-                .Where(f =>
-                    PictureExts.Contains(Path.GetExtension(f).ToLowerInvariant())
-                    && new FileInfo(f).Length > 0
+            return FoldersFor(t)
+                .Select(dir =>
+                    PicturesIn(dir, kind)
+                        .Where(f => new FileInfo(f).Length > 0)
+                        .OrderByDescending(File.GetLastWriteTimeUtc)
+                        .FirstOrDefault()
                 )
-                .OrderByDescending(File.GetLastWriteTimeUtc)
-                .FirstOrDefault();
+                .FirstOrDefault(f => f != null);
         }
         catch (IOException)
         {
@@ -136,17 +152,7 @@ public static class UserArtwork
     /// <summary>Deletes this kind's picture(s).</summary>
     public static void Remove(InstalledTable t, Kind kind)
     {
-        var dir = FolderFor(t);
-        if (!Directory.Exists(dir))
-        {
-            return;
-        }
-
-        foreach (
-            var f in Directory
-                .EnumerateFiles(dir, FileStem(kind) + ".*")
-                .Where(f => PictureExts.Contains(Path.GetExtension(f).ToLowerInvariant()))
-        )
+        foreach (var f in FoldersFor(t).SelectMany(dir => PicturesIn(dir, kind)).ToList())
         {
             File.Delete(f);
         }

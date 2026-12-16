@@ -11,8 +11,12 @@ public static class LobbyArt
 {
     /// <summary>The game's backglass: the first backglass file with a picture, else the game's own image (also a backglass on VPS).</summary>
     public static string? BackglassUrl(VpsGame g) =>
-        g.B2sFiles?.Select(f => f.ImgUrl).FirstOrDefault(u => !string.IsNullOrWhiteSpace(u))
-        ?? (string.IsNullOrWhiteSpace(g.ImgUrl) ? null : g.ImgUrl);
+        // A "FullDMD" listing's picture is mostly a photo of a backbox front, its display cut off along the bottom
+        // (White Water's), so any other listing's picture comes first.
+        g.B2sFiles?.Where(f => !string.IsNullOrWhiteSpace(f.ImgUrl))
+            .OrderBy(f => f.Features?.Contains("FullDMD") == true)
+            .Select(f => f.ImgUrl)
+            .FirstOrDefault() ?? (string.IsNullOrWhiteSpace(g.ImgUrl) ? null : g.ImgUrl);
 
     /// <summary>VPS game id → backglass picture url, for every game that has one.</summary>
     public static Dictionary<string, string> BackglassIndex(IEnumerable<VpsGame> games)

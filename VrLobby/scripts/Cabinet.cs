@@ -813,27 +813,29 @@ public partial class Cabinet : Node3D
 
     /// <summary>
     /// Is the backglass picture a whole backbox front (glass, speakers and display), rather than just the glass? The
-    /// catalog's often is (a photo of the machine): it counts as a whole front. So does a picture nearly as tall as
-    /// wide (under 1.18 wide per tall, after a .directb2s's marked grille): a glass with a speaker panel under it, or an
-    /// old machine's tall glass (an EM's backbox has no speaker panel either). A landscape glass from a .directb2s
+    /// catalog's often is (a photo of the machine): it counts as a whole front unless it's wide (1.5 wide per tall or
+    /// more: a clean glass picture, White Water's). So does a picture from anywhere else nearly as tall as wide (under
+    /// 1.18 wide per tall, after a .directb2s's marked grille): a glass with a speaker panel under it, or an old
+    /// machine's tall glass (an EM's backbox has no speaker panel either). A landscape glass from a .directb2s
     /// (Masters of the Universe's marks no grille), the table file or you goes in the glass over the speakers.
     /// A glass-only picture that hasn't arrived yet counts as glass only (most are), so the speakers show meanwhile;
     /// if it then falls back to the catalog's picture, the backbox turns to a whole front then.
     /// </summary>
     bool WholeFrontPicture()
     {
-        if (BackglassUrl == null || !ArtLoader.IsGlassOnly(BackglassUrl))
+        if (BackglassUrl == null)
         {
             return true;
         }
 
+        var glassOnly = ArtLoader.IsGlassOnly(BackglassUrl);
         if (_backglassMat.AlbedoTexture is not { } tex || tex.GetHeight() == 0)
         {
-            return false;
+            return !glassOnly;
         }
 
         var aspect = tex.GetWidth() / (tex.GetHeight() * (1f - _grilleShare));
-        return aspect < 1.18f;
+        return aspect < (glassOnly ? 1.18f : 1.5f);
     }
 
     Vector3 _bgCentre;

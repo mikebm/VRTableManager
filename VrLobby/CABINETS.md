@@ -10,6 +10,8 @@ Units: VPX measures in its own units (50 units = 1 1/16 inch, about 0.54 mm each
 
 Parts in a part group placed in cabinet or room space (`SpaceOf(group) != 0`) are never treated as playfield parts.
 
+**Parts hidden in VR.** A part the script hides inside an `If RenderingMode = 2` block or line, and never shows in one, is left out of the cabinet and the toys (Creature from the Black Lagoon's desktop rails and lockdown bar, which showed through its VR ones). A nested `If` or `Select`, the `Else` branch and a condition with `And` don't count.
+
 **Script-shown parts.** Many tables save parts hidden and show them from the script. A part that the script sets `.visible = 1` and never sets `.visible = 0` is treated as shown, but only if it stands round the playfield (inside its outline and up to 40 cm above it). Elvira's printed inner walls (`Cab_Black`) are found this way. Anything the script also hides somewhere is shown only in one mode or by an option, so it keeps the file's visibility.
 
 ## 2. Playfield height map (depth for the playfield video)
@@ -56,7 +58,7 @@ The lobby plays a flat top-down video of each playfield. To make ramps and toys 
    - unlit copies (`…_off`, `…gioff`);
    - VLM lightmaps;
    - the playfield glass.
-2. **VR cabinet collection**: if the table lists its cabinet in a collection named like `VRCab`, `VR_Cabinet`, `VRCabinet` or `VR_Table`, a hidden part outside it is taken as a desktop or cabinet-mode part and left out (blades always count). This only applies if the cabinet body survives the filter.
+2. **VR cabinet collection**: if the table lists its cabinet in a collection named like `VRCab`, `VR_Cabinet`, `VRCabinet` or `VR_Table`, a hidden part outside it is taken as a desktop or cabinet-mode part and left out (blades always count). This only applies if the cabinet body survives the filter. A cabinet left with no side rails or lockdown bar gets its hidden ones back: they're shown by an option in the script (Teenage Mutant Ninja Turtles's "Cabinet Mode").
 3. **The body anchors everything**: the biggest part named like a cabinet body (`cabinet`, `cab`, `cabmain`, `cab_body`). Candidates must lie within 60 cm of it.
    - Parts lying on the playfield itself must have a strong cabinet name (pincab, apron, blade, side rail, lockdown).
 4. **Parts by place** (`ByPlace`): anything shown within 10 cm of the body's outline that isn't on the playfield, whatever its name. Very detailed parts (over 10,000 vertices) are skipped, and only one of each set of script-swapped copies is kept.
@@ -98,11 +100,11 @@ Backglass picture, first found wins (`Main.BackglassFor`, `LobbyArt.BackglassFor
 1. your own picture;
 2. the installed `.directb2s`;
 3. the table file's own backglass (`VpxImages.PickBackglass`): named like a backglass or translite, 0.9–1.9 wide per tall, at least 600 px, biggest wins. It's rejected if it's see-through (`ArtLoader.ClearShare` over 5%) or cut out in the middle (`HoleInMiddle`);
-4. the catalog picture.
+4. the catalog picture: a backglass listing not marked FullDMD when there is one, as those are mostly photos of a backbox front.
 
 How it's shown:
 
-- **Whole front**: a catalog picture, or anything under 1.18 wide per tall, is taken as a photo of the whole backbox front (glass plus speaker panel).
+- **Whole front**: a catalog picture under 1.5 wide per tall, or anything else under 1.18, is taken as a photo of the whole backbox front (glass plus speaker panel).
   - The template's grilles and DMD are hidden, so speakers aren't doubled.
   - The picture is stretched over the backbox's front opening.
   - A wide picture makes the backbox shorter, to between 75% and 100% of its height.
@@ -152,7 +154,7 @@ An alternative to the height map (section 2), on by default (`AppSettings.LobbyT
 
 - Visible 3D primitives with a picture or a material (metal rails, wire guides and brackets often have only a material, and are drawn in its colour), standing at least 5 mm up and at most 45 cm, inside the playfield's outline (with a small margin).
 - Left out:
-  - cabinet parts (`Pick`), and of the edge parts the default cabinet may copy onto its walls (`EdgePrims`), those that are only wall by the numbers the cabinet pass uses (`IsWallOnly`): 90% of their vertices in the outer bands; sides at most 3 cm deep, 2 cm high and along 70% of the playfield; a back board at least 10 cm high and a fifth of the width. Ramps, rails and screws that only reach the edge, and walls the cabinet wouldn't keep, stay toys: skipped here, they showed nowhere;
+  - cabinet parts (`Pick`), and of the edge parts the default cabinet may copy onto its walls (`EdgePrims`), those that are only wall by the numbers the cabinet pass uses (`IsWallOnly`): 90% of their vertices in the outer bands; sides at most 3 cm deep, at least 2 cm high and along at least 70% of the playfield, the back corners counting towards both; a back board at least 10 cm high and a fifth of the width. Ramps, rails and screws that only reach the edge, and walls the cabinet wouldn't keep, stay toys: skipped here, they showed nowhere;
   - parts with thousands of vertices on a tiny footprint (over 5,000, and over 10,000 to a cm² of floor): high-poly posts, lock nuts and the like (Batman 66's posts are 25,000 each);
   - lightmaps (`LM_`);
   - parts named as the playfield, cabinet, room, glass, reflection or shadow (`NotToy`), matched as words so that "Mushroom" or "Hourglass" stay;
@@ -164,6 +166,8 @@ An alternative to the height map (section 2), on by default (`AppSettings.LobbyT
   - GI pairs (`…gioff` shown, `…gion` hidden until the script swaps them, Tales of the Arabian Nights's ramp and plastics): the lit copy is drawn, hidden or not. An `…off` part with no lit twin is kept, being the only copy;
   - animation frames (`BM_LeftSling1` to `4`: same stem and picture, same place within 1 cm). The lowest number is kept.
 - The back board the cabinet takes out of a baked mesh (`BakedBackBoard`, `BM_Parts_BackBoard`) is cut out of the toys' copy too.
+- Side walls baked into a mesh are cut out: faces flat on the playfield's left or right edge, at least 5 cm high and a tenth of its length. The cabinet draws the walls, and these showed through them.
+- Lightmaps saved as OpenEXR are left out, as the lobby can't read them. A bake with no lightmap is brightened by how dark its picture is.
 - Normals that aren't finite become "up". Godot warned once per bad normal, and Die Hard Trilogy's `BM_BIPL` held the lobby for a second.
 - VPX ramps, walls and rubbers (built from curves) aren't included.
 - Over `TableToysLoader.DefaultBudget` (1,000,000 vertices in all), a table gets none, and the log says so.

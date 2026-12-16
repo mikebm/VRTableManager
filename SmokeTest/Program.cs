@@ -881,6 +881,15 @@ Check(
         && LobbyArt.BackglassUrl(G("c", null)) == null,
     "backglass: first backglass picture, else the game's image, else none"
 );
+var fullDmd = G("d", null, "photo.webp", "clean.webp");
+fullDmd.B2sFiles![0].Features = ["FullDMD"];
+var onlyFullDmd = G("e", null, "photo.webp");
+onlyFullDmd.B2sFiles![0].Features = ["FullDMD"];
+Check(
+    LobbyArt.BackglassUrl(fullDmd) == "clean.webp"
+        && LobbyArt.BackglassUrl(onlyFullDmd) == "photo.webp",
+    "backglass: a listing not marked FullDMD comes first (those are mostly photos of a backbox)"
+);
 var bgIndex = LobbyArt.BackglassIndex([
     G("x", null, "bx.webp"),
     G("y", null),
@@ -1021,7 +1030,8 @@ byte[] Prim(
     float[] size,
     float rotZ = 0,
     float traX = 0,
-    string? mat = null
+    string? mat = null,
+    string? image = null
 )
 {
     var vb = F32(verts8);
@@ -1035,6 +1045,10 @@ byte[] Prim(
     if (mat != null)
     {
         recs.AddRange(Rec("MATR", Str(mat)));
+    }
+    if (image != null)
+    {
+        recs.AddRange(Rec("IMAG", Str(image)));
     }
 
     recs.AddRange(Rec("U3DM", I32(1)));
@@ -1234,6 +1248,140 @@ Check(
         && !VpxCabinet.LooksLikeCabinetPart("Vocabulary")
         && !VpxCabinet.LooksLikeCabinetPart("TAFcabLeft"), // camel-case means a capital C
     "cabinet parts: camel-case Cab panels (AC/DC's TAFCabLeft) count, words that merely contain cab don't"
+);
+
+// Parts the script hides in VR, and side walls of a few big triangles.
+var vrHideVpx = Path.Combine(root, "vr hide table.vpx");
+using (var cfb = OpenMcdf.RootStorage.Create(vrHideVpx))
+{
+    var gs = cfb.CreateStorage("GameStg");
+    void Put(string name, byte[] bytes)
+    {
+        using var s = gs.CreateStream(name);
+        s.Write(bytes, 0, bytes.Length);
+    }
+    var code = System.Text.Encoding.Latin1.GetBytes(
+        string.Join(
+            "\r\n",
+            "Sub Options",
+            "  If RenderingMode = 2 or VRTest Then BM_Rails.visible = 0",
+            "  If RenderingMode = 2 Then",
+            "    BM_Rails_DT.visible = 0",
+            "    If NoLegs Then",
+            "      PinCab_Legs.visible = 0",
+            "    End If",
+            "  Else",
+            "    PinCab_Cabinet.visible = 0",
+            "  End If",
+            "End Sub"
+        )
+    );
+    Put(
+        "GameData",
+        [
+            .. Rec("LEFT", F32(0)),
+            .. Rec("TOPX", F32(0)),
+            .. Rec("RGHT", F32(952)),
+            .. Rec("BOTM", F32(2162)),
+            .. Rec("CODE", []),
+            .. I32(code.Length),
+            .. code,
+        ]
+    );
+    var item = 0;
+    foreach (var name in new[] { "PinCab_Cabinet", "PinCab_Legs", "BM_Rails", "BM_Rails_DT" })
+    {
+        Put(
+            $"GameItem{item++}",
+            Prim(name, tri, [0, 1, 2], compress: false, pos: [100, 200, -200 * item], size: [50, 50, 50])
+        );
+    }
+    // A tapered side wall the length of the playfield (tall at the back, low at the front), and a post.
+    float[] wall =
+    [
+        .. new float[] { 0, 0, 0, 1, 0, 0, 0, 0 },
+        .. new float[] { 0, 0, 397, 1, 0, 0, 0, 0 },
+        .. new float[] { 0, 2110, 20, 1, 0, 0, 0, 0 },
+        .. new float[] { 0, 2110, 0, 1, 0, 0, 0, 0 },
+    ];
+    Put(
+        $"GameItem{item++}",
+        Prim(
+            "Primitive111",
+            wall,
+            [0, 1, 2, 0, 2, 3],
+            compress: false,
+            pos: [0, 0, 0],
+            size: [1, 1, 1],
+            image: "railleft"
+        )
+    );
+    Put(
+        $"GameItem{item}",
+        Prim("Post", tri, [0, 1, 2], compress: false, pos: [400, 900, 20], size: [20, 20, 20], image: "post")
+    );
+}
+var vrHidden = VpxCabinet.Load(vrHideVpx)?.Parts.Select(p => p.Name).Order().ToList() ?? [];
+Check(
+    vrHidden.SequenceEqual(["PinCab_Cabinet", "PinCab_Legs"]),
+    "parts the script hides in VR are left out (not the Else branch's, or an option's): " + string.Join(", ", vrHidden)
+);
+var wallToys = VpxCabinet.Toys(vrHideVpx, int.MaxValue)?.Parts.Select(p => p.Name).ToList() ?? [];
+Check(
+    wallToys.Contains("Post") && !wallToys.Contains("Primitive111"),
+    "3D toys: a tapered side wall of two triangles isn't a toy: " + string.Join(", ", wallToys)
+);
+
+// A VR cabinet whose rails are hidden until an option shows them, and a baked mesh with a side wall in it.
+var railVpx = Path.Combine(root, "hidden rails table.vpx");
+using (var cfb = OpenMcdf.RootStorage.Create(railVpx))
+{
+    var gs = cfb.CreateStorage("GameStg");
+    void Put(string name, byte[] bytes)
+    {
+        using var s = gs.CreateStream(name);
+        s.Write(bytes, 0, bytes.Length);
+    }
+    Put(
+        "GameData",
+        [
+            .. Rec("LEFT", F32(0)),
+            .. Rec("TOPX", F32(0)),
+            .. Rec("RGHT", F32(952)),
+            .. Rec("BOTM", F32(2162)),
+        ]
+    );
+    Put(
+        "GameItem0",
+        Prim("PinCab_Cabinet", tri, [0, 1, 2], compress: false, pos: [100, 200, 0], size: [50, 50, 50])
+    );
+    byte[] rails = Prim("PinCab_Rails", tri, [0, 1, 2], compress: false, pos: [100, 200, -200], size: [50, 50, 50]);
+    // Hidden in the file, and outside the VR collection.
+    Put("GameItem1", [.. rails[..^Rec("ENDB", []).Length], .. Rec("TVIS", I32(0)), .. Rec("ENDB", [])]);
+    Put("Collection0", [.. Rec("NAME", WStr("VRCab")), .. Rec("ITEM", WStr("PinCab_Cabinet"))]);
+    // Two quads in one mesh: one flat on the left edge the length of the table, one in the middle.
+    float[] baked =
+    [
+        .. new float[] { 0, 100, 0, 1, 0, 0, 0, 0 },
+        .. new float[] { 0, 100, 300, 1, 0, 0, 0, 0 },
+        .. new float[] { 0, 2000, 300, 1, 0, 0, 0, 0 },
+        .. new float[] { 400, 100, 0, 1, 0, 0, 0, 0 },
+        .. new float[] { 400, 100, 300, 1, 0, 0, 0, 0 },
+        .. new float[] { 400, 2000, 300, 1, 0, 0, 0, 0 },
+    ];
+    Put(
+        "GameItem2",
+        Prim("Parts_BM_Dark_Room", baked, [0, 1, 2, 3, 4, 5], compress: false, pos: [0, 0, 0], size: [1, 1, 1], image: "bake")
+    );
+}
+Check(
+    VpxCabinet.Load(railVpx)?.Parts.Any(p => p.Name == "PinCab_Rails") == true,
+    "a VR cabinet with no rails shown takes its hidden ones (an option shows them)"
+);
+var bakedToy = VpxCabinet.Toys(railVpx, int.MaxValue)?.Parts.FirstOrDefault(p => p.Name == "Parts_BM_Dark_Room");
+Check(
+    bakedToy?.Indices.SequenceEqual([3, 4, 5]) == true,
+    "3D toys: a side wall baked into a mesh is cut out, the rest kept: " + string.Join(",", bakedToy?.Indices ?? [])
 );
 
 // Optional diagnostics against real tables. The smoke suite never inspects a user's table library by default.

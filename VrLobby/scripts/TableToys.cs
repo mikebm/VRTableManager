@@ -572,6 +572,49 @@ public partial class TableToysLoader : Node
         );
     }
 
+    /// <summary>The average brightness (linear) a brightened bake is brought up to.</summary>
+    const float BakeBrightness = 0.09f;
+
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<
+        Texture2D,
+        object
+    > Brightnesses = [];
+
+    /// <summary>A picture's average linear brightness, where it isn't see-through. Worked out once per picture.</summary>
+    static float Brightness(Texture2D tex)
+    {
+        if (Brightnesses.TryGetValue(tex, out var known))
+        {
+            return (float)known;
+        }
+        var sum = 0f;
+        var count = 0;
+        if (tex.GetImage() is { } img)
+        {
+            if (img.IsCompressed())
+            {
+                img.Decompress();
+            }
+            img.ClearMipmaps();
+            img.Resize(128, 128, Image.Interpolation.Nearest);
+            for (var y = 0; y < 128; y++)
+            {
+                for (var x = 0; x < 128; x++)
+                {
+                    var c = img.GetPixel(x, y);
+                    if (c.A > 0.5f)
+                    {
+                        sum += c.SrgbToLinear().Luminance;
+                        count++;
+                    }
+                }
+            }
+        }
+        var average = count == 0 ? BakeBrightness : sum / count;
+        Brightnesses.AddOrUpdate(tex, average);
+        return average;
+    }
+
     /// <summary>
     /// A toy's look. VPX's "disable lighting" toys (VPW's baked "BM_" meshes: their light is in the picture) are drawn
     /// unshaded, as the playfield video under them is, so they match it; the rest are lit by the room like the cabinets.
@@ -688,7 +731,12 @@ public partial class TableToysLoader : Node
         {
             mat.EmissionEnabled = true;
             mat.EmissionTexture = tex;
-            mat.EmissionEnergyMultiplier = 1.5f;
+            // A "Dark Room" bake is nearly black and a "Lit Room" one isn't, so the glow goes by how dark the picture is.
+            mat.EmissionEnergyMultiplier = Mathf.Clamp(
+                BakeBrightness / Mathf.Max(Brightness(tex), 1e-4f),
+                1.5f,
+                16f
+            );
         }
         if (selfLit >= 0.5f)
         {
@@ -731,7 +779,7 @@ static class ToyCache
     /// Bump when what TableToysLoader.Parse makes changes. The manager only offers to prepare tables again for
     /// <see cref="VrTableManager.Lobby.CabinetFiles.Version"/>: bump that too when people should be told.
     /// </summary>
-    const int Version = 22; // 22: both faces drawn again; 20: overlapping wall tops a hair apart; 19: wall tops (plastics) drawn, wires as tubes, ramp side walls; 18: parts naming a material the table lacks kept (Dark Princess pegs), a raised second playfield left out (Banzai Run); 17: "BM_" bakes keep their own self-lighting again, chained InitFlasher calls read; 16: flasher domes in the colour the script sets (Avengers); 15: solid bakes opaque, strong material colours tint pictures; 14: "BM_" bakes lifted too (Terminator 3); 13: ramps over 15 cm left out (Rocky), metal VPX walls back as toys (Avengers rails), ramps with picture-driven opacity drawn as clear plastic, VPX walls no longer toys (glass rails on Rocky, doubled rails on Dark Princess), VLM bakes that lost their lightmap lifted; 12: VPX ramps drawn as toys (Avengers, Foo Fighters), glass-material plastics kept unless playfield-wide; 11: VLM general-illumination lightmaps kept with their dark bakes (Iron Man); 10: group-prefixed VLM lightmaps ("Parts_LM_GI") left out, glass by material left out; 9: lit "…gion" copies drawn in place of unlit "…gioff" ones, walls told by their vertices; 8: ramps and rails reaching the playfield's edge kept (only thin walls left to the cabinet), parts with a material but no picture kept; 7: big meshes in 60k-vertex pieces, pictures at 1024 past 8 of them; 6: toy names matched as words (not "Mushroom", "Hourglass"), the lowest-numbered pose kept; 5: lit "_on" copies dropped; 4: the back board the cabinet takes out of a baked mesh left out; 3: broken normals made finite; 2: animation frames, flipper-up poses and Alt options dropped
+    const int Version = 26; // 26: as 25, saving again toys kept while the wall cut also trimmed ramps; 25: baked side walls cut out, unreadable (OpenEXR) lightmaps dropped and their bakes brightened more (Iron Man); 24: as 23, saving again toys kept before that rule was finished; tall side walls of a few big triangles (White Water's) and parts the script hides in VR left out; 22: both faces drawn again; 20: overlapping wall tops a hair apart; 19: wall tops (plastics) drawn, wires as tubes, ramp side walls; 18: parts naming a material the table lacks kept (Dark Princess pegs), a raised second playfield left out (Banzai Run); 17: "BM_" bakes keep their own self-lighting again, chained InitFlasher calls read; 16: flasher domes in the colour the script sets (Avengers); 15: solid bakes opaque, strong material colours tint pictures; 14: "BM_" bakes lifted too (Terminator 3); 13: ramps over 15 cm left out (Rocky), metal VPX walls back as toys (Avengers rails), ramps with picture-driven opacity drawn as clear plastic, VPX walls no longer toys (glass rails on Rocky, doubled rails on Dark Princess), VLM bakes that lost their lightmap lifted; 12: VPX ramps drawn as toys (Avengers, Foo Fighters), glass-material plastics kept unless playfield-wide; 11: VLM general-illumination lightmaps kept with their dark bakes (Iron Man); 10: group-prefixed VLM lightmaps ("Parts_LM_GI") left out, glass by material left out; 9: lit "…gion" copies drawn in place of unlit "…gioff" ones, walls told by their vertices; 8: ramps and rails reaching the playfield's edge kept (only thin walls left to the cabinet), parts with a material but no picture kept; 7: big meshes in 60k-vertex pieces, pictures at 1024 past 8 of them; 6: toy names matched as words (not "Mushroom", "Hourglass"), the lowest-numbered pose kept; 5: lit "_on" copies dropped; 4: the back board the cabinet takes out of a baked mesh left out; 3: broken normals made finite; 2: animation frames, flipper-up poses and Alt options dropped
     static readonly byte[] Magic = "VTMTOY"u8.ToArray();
 
     public static string DefaultDir => VrTableManager.Lobby.ToyFiles.Dir;
