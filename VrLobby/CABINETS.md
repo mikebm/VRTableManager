@@ -166,11 +166,11 @@ An alternative to the height map (section 2), on by default (`AppSettings.LobbyT
   - GI pairs (`…gioff` shown, `…gion` hidden until the script swaps them, Tales of the Arabian Nights's ramp and plastics): the lit copy is drawn, hidden or not. An `…off` part with no lit twin is kept, being the only copy;
   - animation frames (`BM_LeftSling1` to `4`: same stem and picture, same place within 1 cm). The lowest number is kept.
 - The back board the cabinet takes out of a baked mesh (`BakedBackBoard`, `BM_Parts_BackBoard`) is cut out of the toys' copy too.
-- Side walls baked into a mesh are cut out: faces flat on the playfield's left or right edge, at least 5 cm high and a tenth of its length. The cabinet draws the walls, and these showed through them.
-- Lightmaps saved as OpenEXR are left out, as the lobby can't read them. A bake with no lightmap is brightened by how dark its picture is.
+- Side walls baked into a mesh are cut out: faces flat on the playfield's left or right edge, at least 5 cm high and a tenth of its length. Joined faces that start at the table's back, reach 15 cm and stay in its back fifth are cut too, which is the wall's tall end. The cabinet draws the walls, and these showed through them.
+- OpenEXR pictures are read with the `freeimage64.dll` that comes with VPX. Values above 0.8 are squeezed to fit. A lightmap whose picture can't be read is left out, and a bake with no lightmap is brightened by how dark its picture is.
 - Normals that aren't finite become "up". Godot warned once per bad normal, and Die Hard Trilogy's `BM_BIPL` held the lobby for a second.
 - VPX ramps, walls and rubbers (built from curves) aren't included.
-- Over `TableToysLoader.DefaultBudget` (1,000,000 vertices in all), a table gets none, and the log says so.
+- Over `TableToysLoader.DefaultBudget` (1,700,000 vertices in all), a table gets none, and the log says so.
 - Output is in playfield space: metres, centred on the playfield, y up, the playfield lying flat.
 
 ### Looks

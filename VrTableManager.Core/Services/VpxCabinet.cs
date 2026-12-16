@@ -40,7 +40,7 @@ public sealed class VpxCabinetPart
     public VpxMaterial? Material { get; init; }
 
     /// <summary>VPX "disable lighting" (0..1): how much the part lights itself (backglasses, lit art) regardless of the room.</summary>
-    public float SelfLit { get; init; }
+    public float SelfLit { get; set; }
     public int VertexCount => Positions.Length / 3;
 }
 

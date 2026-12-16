@@ -25,8 +25,11 @@ public sealed class TableToys
 /// </summary>
 public partial class TableToysLoader : Node
 {
-    /// <summary>Most vertices a table's toys may have (all toys together). Fish Tales has ≈ 0.6 M, Die Hard Trilogy ≈ 0.9 M.</summary>
-    public const int DefaultBudget = 1_000_000;
+    /// <summary>
+    /// Most vertices a table's toys may have (all toys together). Fish Tales has ≈ 0.6 M, Die Hard Trilogy ≈ 0.9 M,
+    /// Iron Man ≈ 1.67 M with its lightmaps.
+    /// </summary>
+    public const int DefaultBudget = 1_700_000;
 
     /// <summary>Toys' pictures: VPW's baked toys share a few big sheets (4-8k), which 1024 (the cabinets') blurs.</summary>
     public const int TextureMaxSide = 2048;
@@ -180,6 +183,9 @@ public partial class TableToysLoader : Node
         });
     }
 
+    /// <summary>Marks a picture read from OpenEXR, in the saved toys too.</summary>
+    const string HdrPrefix = "exr:";
+
     /// <summary>What <see cref="Parse"/> makes: the toys (null when over budget) and how many vertices they came to.</summary>
     internal sealed record Read(Parsed? Toys, int Vertices, int Primitives, bool OverBudget);
 
@@ -264,6 +270,8 @@ public partial class TableToysLoader : Node
             .OfType<string>()
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
+        // Each picture read, by the name it's kept under.
+        var keys = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         // A few big shared sheets (VPW's) keep their detail at 2048; a picture per toy (Futurama's 102) is 1024, or
         // they took 100+ MB of video memory and as much again on disk.
         var maxSide = names.Count > ManyPictures ? TextureMaxSideMany : TextureMaxSide;
@@ -283,7 +291,29 @@ public partial class TableToysLoader : Node
                 continue;
             }
 
-            if (ArtLoader.Decode(bytes) is not { } img)
+            Image img;
+            var key = name;
+            if (ExrPicture.IsExr(bytes))
+            {
+                if (ExrPicture.Decode(bytes, maxSide) is not { } exr)
+                {
+                    continue;
+                }
+
+                img = Image.CreateFromData(
+                    exr.Width,
+                    exr.Height,
+                    false,
+                    Image.Format.Rgba8,
+                    exr.Rgba
+                );
+                key = HdrPrefix + name;
+            }
+            else if (ArtLoader.Decode(bytes) is { } decoded)
+            {
+                img = decoded;
+            }
+            else
             {
                 continue;
             }
@@ -304,9 +334,11 @@ public partial class TableToysLoader : Node
             {
                 img = DxtEncoder.Compress(img, a != Image.AlphaMode.None);
             }
-            images[name] = img;
-            alpha[name] = a;
+            keys[name] = key;
+            images[key] = img;
+            alpha[key] = a;
         }
+        VpxCabinet.DropLightmaps(model, name => !keys.ContainsKey(name));
 
         var surfaces = new List<SurfaceData>();
         foreach (
@@ -360,7 +392,7 @@ public partial class TableToysLoader : Node
                         cn,
                         cu,
                         ci,
-                        first.Image,
+                        first.Image == null ? null : keys.GetValueOrDefault(first.Image, first.Image),
                         first.Material,
                         group.Key.Lit,
                         false
@@ -504,6 +536,14 @@ public partial class TableToysLoader : Node
                     ? am
                     : Image.AlphaMode.None;
             var mat = MaterialFor(s.Material, tex, a, s.Lit);
+            // An OpenEXR lightmap is already at the strength it should add.
+            if (
+                s.Image?.StartsWith(HdrPrefix) == true
+                && mat.BlendMode == BaseMaterial3D.BlendModeEnum.Add
+            )
+            {
+                mat.AlbedoColor = Colors.White;
+            }
             // See-through surfaces lie flat on what they dress (Cactus Canyon's decals on its ramps), where VPX uses a
             // depth offset to keep them on top: lifted 0.4 mm, or the two fought and flickered as your head moved.
             var verts = s.Verts;
@@ -779,7 +819,7 @@ static class ToyCache
     /// Bump when what TableToysLoader.Parse makes changes. The manager only offers to prepare tables again for
     /// <see cref="VrTableManager.Lobby.CabinetFiles.Version"/>: bump that too when people should be told.
     /// </summary>
-    const int Version = 26; // 26: as 25, saving again toys kept while the wall cut also trimmed ramps; 25: baked side walls cut out, unreadable (OpenEXR) lightmaps dropped and their bakes brightened more (Iron Man); 24: as 23, saving again toys kept before that rule was finished; tall side walls of a few big triangles (White Water's) and parts the script hides in VR left out; 22: both faces drawn again; 20: overlapping wall tops a hair apart; 19: wall tops (plastics) drawn, wires as tubes, ramp side walls; 18: parts naming a material the table lacks kept (Dark Princess pegs), a raised second playfield left out (Banzai Run); 17: "BM_" bakes keep their own self-lighting again, chained InitFlasher calls read; 16: flasher domes in the colour the script sets (Avengers); 15: solid bakes opaque, strong material colours tint pictures; 14: "BM_" bakes lifted too (Terminator 3); 13: ramps over 15 cm left out (Rocky), metal VPX walls back as toys (Avengers rails), ramps with picture-driven opacity drawn as clear plastic, VPX walls no longer toys (glass rails on Rocky, doubled rails on Dark Princess), VLM bakes that lost their lightmap lifted; 12: VPX ramps drawn as toys (Avengers, Foo Fighters), glass-material plastics kept unless playfield-wide; 11: VLM general-illumination lightmaps kept with their dark bakes (Iron Man); 10: group-prefixed VLM lightmaps ("Parts_LM_GI") left out, glass by material left out; 9: lit "…gion" copies drawn in place of unlit "…gioff" ones, walls told by their vertices; 8: ramps and rails reaching the playfield's edge kept (only thin walls left to the cabinet), parts with a material but no picture kept; 7: big meshes in 60k-vertex pieces, pictures at 1024 past 8 of them; 6: toy names matched as words (not "Mushroom", "Hourglass"), the lowest-numbered pose kept; 5: lit "_on" copies dropped; 4: the back board the cabinet takes out of a baked mesh left out; 3: broken normals made finite; 2: animation frames, flipper-up poses and Alt options dropped
+    const int Version = 30; // 30: as 29, the tall ends only where they start at the back; 29: side walls' tall ends cut only at the back, unread lightmaps left out, OpenEXR no longer darkened; 28: side walls in several pieces cut out too; 27: OpenEXR pictures read, budget 1.7 million; 26: as 25, saving again toys kept while the wall cut also trimmed ramps; 25: baked side walls cut out, unreadable (OpenEXR) lightmaps dropped and their bakes brightened more (Iron Man); 24: as 23, saving again toys kept before that rule was finished; tall side walls of a few big triangles (White Water's) and parts the script hides in VR left out; 22: both faces drawn again; 20: overlapping wall tops a hair apart; 19: wall tops (plastics) drawn, wires as tubes, ramp side walls; 18: parts naming a material the table lacks kept (Dark Princess pegs), a raised second playfield left out (Banzai Run); 17: "BM_" bakes keep their own self-lighting again, chained InitFlasher calls read; 16: flasher domes in the colour the script sets (Avengers); 15: solid bakes opaque, strong material colours tint pictures; 14: "BM_" bakes lifted too (Terminator 3); 13: ramps over 15 cm left out (Rocky), metal VPX walls back as toys (Avengers rails), ramps with picture-driven opacity drawn as clear plastic, VPX walls no longer toys (glass rails on Rocky, doubled rails on Dark Princess), VLM bakes that lost their lightmap lifted; 12: VPX ramps drawn as toys (Avengers, Foo Fighters), glass-material plastics kept unless playfield-wide; 11: VLM general-illumination lightmaps kept with their dark bakes (Iron Man); 10: group-prefixed VLM lightmaps ("Parts_LM_GI") left out, glass by material left out; 9: lit "…gion" copies drawn in place of unlit "…gioff" ones, walls told by their vertices; 8: ramps and rails reaching the playfield's edge kept (only thin walls left to the cabinet), parts with a material but no picture kept; 7: big meshes in 60k-vertex pieces, pictures at 1024 past 8 of them; 6: toy names matched as words (not "Mushroom", "Hourglass"), the lowest-numbered pose kept; 5: lit "_on" copies dropped; 4: the back board the cabinet takes out of a baked mesh left out; 3: broken normals made finite; 2: animation frames, flipper-up poses and Alt options dropped
     static readonly byte[] Magic = "VTMTOY"u8.ToArray();
 
     public static string DefaultDir => VrTableManager.Lobby.ToyFiles.Dir;
