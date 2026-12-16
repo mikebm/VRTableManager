@@ -37,6 +37,88 @@ public sealed partial class LobbyViewModel(MainViewModel app) : ChildViewModel(a
     [ObservableProperty]
     public partial bool LobbyShowTableDetails { get; set; }
 
+    public IReadOnlyList<string> PassthroughColourChoices { get; } =
+    [.. VrTableManager.Lobby.PassthroughColours.All.Select(c => $"{c.Name} ({c.Hex})")];
+
+    /// <summary>The passthrough background colour, "#RRGGBB": one of the choices, or typed in as red, green and blue.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PassthroughColourIndex))]
+    [NotifyPropertyChangedFor(nameof(PassthroughRed))]
+    [NotifyPropertyChangedFor(nameof(PassthroughGreen))]
+    [NotifyPropertyChangedFor(nameof(PassthroughBlue))]
+    public partial string PassthroughColour { get; set; } =
+        VrTableManager.Lobby.PassthroughColours.Default;
+
+    partial void OnPassthroughColourChanged(string value) =>
+        SaveSetting(s => s.LobbyPassthroughColour = value);
+
+    /// <summary>Which choice the colour is, or -1 (shown as "Custom") when it's none of them.</summary>
+    public int PassthroughColourIndex
+    {
+        get => VrTableManager.Lobby.PassthroughColours.IndexOf(PassthroughColour);
+        set
+        {
+            var colours = VrTableManager.Lobby.PassthroughColours.All;
+            if (value >= 0 && value < colours.Count)
+            {
+                PassthroughColour = colours[value].Hex;
+            }
+        }
+    }
+
+    // The number boxes: null while one is being retyped, which changes nothing.
+    public decimal? PassthroughRed
+    {
+        get => VrTableManager.Lobby.PassthroughColours.Rgb(PassthroughColour).Red;
+        set => SetPassthroughRgb(red: value);
+    }
+
+    public decimal? PassthroughGreen
+    {
+        get => VrTableManager.Lobby.PassthroughColours.Rgb(PassthroughColour).Green;
+        set => SetPassthroughRgb(green: value);
+    }
+
+    public decimal? PassthroughBlue
+    {
+        get => VrTableManager.Lobby.PassthroughColours.Rgb(PassthroughColour).Blue;
+        set => SetPassthroughRgb(blue: value);
+    }
+
+    void SetPassthroughRgb(decimal? red = null, decimal? green = null, decimal? blue = null)
+    {
+        if (red == null && green == null && blue == null)
+        {
+            return;
+        }
+
+        var now = VrTableManager.Lobby.PassthroughColours.Rgb(PassthroughColour);
+        PassthroughColour = VrTableManager.Lobby.PassthroughColours.Hex(
+            (int)(red ?? now.Red),
+            (int)(green ?? now.Green),
+            (int)(blue ?? now.Blue)
+        );
+    }
+
+    /// <summary>
+    /// The VR lobby's passthrough switch. It lives in the lobby's state file, not the settings, so it's the same
+    /// switch as left grip + Y in the lobby.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool LobbyPassthrough { get; set; }
+
+    partial void OnLobbyPassthroughChanged(bool value)
+    {
+        if (VrTableManager.Lobby.LobbyState.ReadPassthrough() != value)
+        {
+            VrTableManager.Lobby.LobbyState.WritePassthrough(value);
+        }
+    }
+
+    /// <summary>The lobby may have switched it since it was last read.</summary>
+    internal void RefreshPassthrough() =>
+        LobbyPassthrough = VrTableManager.Lobby.LobbyState.ReadPassthrough() ?? LobbyPassthrough;
+
     /// <summary>The other choice of the pair on Setup: a table's own VR cabinet when it has one.</summary>
     public bool LobbyOwnCabinets
     {
@@ -168,6 +250,8 @@ public sealed partial class LobbyViewModel(MainViewModel app) : ChildViewModel(a
         LobbyGenericCabinets = s.LobbyGenericCabinets;
         LobbyShowTableDetails = s.LobbyShowTableDetails;
         LoadCabinetModeSettings(s);
+        RefreshPassthrough();
+        PassthroughColour = s.LobbyPassthroughColour;
         LobbyCabinetCount = s.LobbyCabinetCount;
         LobbyCabinetScale = s.LobbyCabinetScalePercent;
     }
@@ -296,6 +380,7 @@ public sealed partial class LobbyViewModel(MainViewModel app) : ChildViewModel(a
             }
 
             App.Library.RefreshInstalled(); // favourites and plays may have changed in the lobby
+            RefreshPassthrough();
         }
     }
 

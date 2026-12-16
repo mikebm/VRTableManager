@@ -51,9 +51,9 @@ public partial class Main
         _list.Visible = false;
         _list.AddChild(_listFace);
         var height = (ListRows + 3) * ListRowHeight;
-        _listFace.AddChild(
-            ListPanel(new Vector2(ListWidth, height), 0, new Color(0, 0, 0, 0.88f), 25) // the room shows through, faintly
-        );
+        var panel = ListPanel(new Vector2(ListWidth, height), 0, ListPanelColour, 25); // the room shows through, faintly
+        _listPanel = (StandardMaterial3D)panel.MaterialOverride;
+        _listFace.AddChild(panel);
         _listFace.AddChild(
             ListPanel(
                 new Vector2(ListWidth - 0.03f, ListRowHeight),

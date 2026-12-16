@@ -354,6 +354,12 @@ public sealed class AppSettings
     /// </summary>
     public bool LobbyGenericCabinets { get; set; }
 
+    /// <summary>
+    /// The background colour of the VR lobby in passthrough, as "#RRGGBB". The headset software swaps it for the
+    /// camera view (Virtual Desktop's colour-keyed passthrough), so it has to match the colour set there.
+    /// </summary>
+    public string LobbyPassthroughColour { get; set; } = Lobby.PassthroughColours.Default;
+
     /// <summary>Show table details and high scores below the selected table's title in the VR lobby.</summary>
     public bool LobbyShowTableDetails { get; set; } = true;
 

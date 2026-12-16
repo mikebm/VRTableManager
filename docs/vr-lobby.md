@@ -33,8 +33,11 @@ A table you pick plays the way VPX is set up for your cabinet, using the backgla
 | Click the left stick | Ctrl+L | The next [high scores](leaderboards.md), with PINemHi on |
 | Hold left grip, left stick up / down | + / − | Raise / lower yourself |
 | Hold left grip, click left stick | Home | Reset your height |
+| Hold left grip, press Y | Ctrl+P | [Passthrough](#passthrough) on or off |
 | Click the right stick, or tap Menu | Backspace | Open or close the [table list](#the-table-list) |
-| Hold Menu for a second | Esc (with the table list up, it closes the list first) | Leave the lobby |
+| Hold Menu for a second. **With Virtual Desktop (VDXR), hold the left grip and Menu.** | Esc (with the table list up, it closes the list first) | Leave the lobby |
+
+**Leaving the lobby has changed if you use Virtual Desktop with its VDXR runtime.** Holding Menu on its own no longer leaves, because Virtual Desktop uses that to open its menu. Hold the **left grip** and **Menu** together for a second. A tap of Menu still opens the table list. With Quest Link, Air Link and SteamVR, holding Menu still leaves, including when Virtual Desktop runs through SteamVR. The keyboard, cabinet buttons and game controllers haven't changed.
 
 You can also use your cabinet's flipper buttons or a game controller. See [Cabinet buttons and game controllers](cabinet-buttons.md).
 
@@ -102,7 +105,7 @@ The first time the lobby shows a table, it reads the table's file for its cabine
 Under **Setup → VR lobby → Playfield depth** you choose one of two ways for the playfield you've picked to stand up. The playfield videos keep playing either way.
 
 - **Parallax:** the lobby video's ramps and toys rise as you move your head, worked out from a height map of the table's file. It works for every table with a lobby video, and the glass stays on.
-- **3D toys** (the default): every cabinet in view shows the table's ramps, plastics and toys, taken from its file, standing on its playfield. The lobby video lies flat under them, and those cabinets' glass is off, since some toys stand taller than it. No table gets parallax in this mode. A table whose toys are too heavy (over a million vertices), or that has none, shows a flat playfield. Toys look best on newer tables with baked lighting (VPW's); older tables' toys can look flat. Ramps, walls and rubbers that a table builds from curves rather than 3D models aren't shown.
+- **3D toys** (the default): every cabinet in view shows the table's ramps, plastics and toys, taken from its file, standing on its playfield. The lobby video lies flat under them, and those cabinets' glass is off, since some toys stand taller than it. No table gets parallax in this mode. A table whose toys are too heavy (over 1.7 million vertices), or that has none, shows a flat playfield. Toys look best on newer tables with baked lighting (VPW's); older tables' toys can look flat. Ramps, walls and rubbers that a table builds from curves rather than 3D models aren't shown.
 
 The first time a table comes into view its toys are read from its file, which takes a second or two (the one you've picked first, then the others in view, one at a time), so they appear a moment after you arrive. After that they're saved and show at once. **PREPARE TABLES** reads every table's toys ahead of time when 3D toys is chosen. Saved toys can take tens of MB a table. **Space for 3D toys** sets how much they may take, unlimited by default. Over it, the tables you picked longest ago are dropped and read again when you next pick them. **CLEAR SAVED 3D TOYS** deletes them all, as does **Lobby 3D toys** under **Setup → Maintenance → Storage**, and **MORE → My artwork → Clear saved 3D toys** on My Tables deletes one table's.
 
@@ -138,6 +141,34 @@ While you play, the lobby waits hidden behind the table, so when you quit, it co
 The lobby puts the floor where your Quest's boundary says it is. If the cabinets feel too tall or too short, hold the **left grip** and push the **left stick** up or down. It moves about 30 cm a second, up to 60 cm either way, and shows how far you've moved. Hold the left grip and click the left stick to reset it. The lobby remembers your height for next time.
 
 If you start facing the wrong way or inside a cabinet, face where you want and recenter: hold the Oculus button, or use VPX's **Align VR view** control (keypad 5, or whatever button you mapped it to). Recentering doesn't change your height.
+
+## Passthrough
+
+Passthrough shows the cabinets in your real room instead of the arcade. It works with Virtual Desktop.
+
+### Turn it on
+
+1. In VR Table Manager, tick **Setup → VR lobby → Passthrough → Start the VR lobby in passthrough**. In the lobby, you can also hold the **left grip** and press **Y** (**Ctrl+P** on the keyboard). The lobby remembers your choice.
+2. In Virtual Desktop, turn on colour-keyed passthrough (chroma key).
+3. Set Virtual Desktop to the same colour as the lobby. The lobby starts with magenta: red 255, green 0, blue 255.
+
+The lobby hides the arcade and fills the background with that one colour. Virtual Desktop replaces the colour with what the headset cameras see.
+
+Quest Link, Air Link and SteamVR aren't expected to do this, so you would see the solid colour.
+
+### Get a clean picture
+
+You can change Virtual Desktop's settings while you're in the lobby. Hold **Menu** to open its menu.
+
+- **Similarity:** start at about 12%. Raise it if your room has a tint of the key colour. Lower it if parts of the cabinets disappear.
+- **Smoothing:** start at 0.
+- **Coloured rim:** you may see a thin rim of the colour round cabinets and text. **Dark blue** (red 0, green 0, blue 80) makes it harder to see. Black and navy parts of the cabinets are more likely to disappear with it.
+
+Change the colour under **Setup → VR lobby → Passthrough**. Pick one from the list, or enter red, green and blue values.
+
+Edges look a little more jagged in passthrough, because edge smoothing is turned off to keep the rim small.
+
+This setting only changes the lobby. Virtual Desktop's passthrough setting may still apply to a table you start, so parts of it in that colour could show your room. If that happens, turn passthrough off in Virtual Desktop before you play. On a pinball cabinet's screens, passthrough is always off.
 
 ## Cabinet feedback (DOF)
 

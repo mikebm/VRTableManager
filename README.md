@@ -46,6 +46,7 @@ Add-ons are matched to the table's ROM and installed where VPX's plugins look. T
 ### Playing in VR
 - **Play in VR** launches the table in your headset. The app hides while you play and comes back when you quit.
 - **The VR lobby.** Your tables are shown as 3D pinball cabinets in an arcade. The VR cabinet that comes with the table is used when there is one. Otherwise a generic cabinet with the table's art is used. Playfields move with their lobby videos, and the selected one plays a bit of its music. Pull the trigger to play. When you quit, you're back in the lobby on the same table. It works with your cabinet's buttons and DOF effects, or a game controller. See [The VR lobby](docs/vr-lobby.md).
+- **Passthrough.** With Virtual Desktop, you can see the lobby's cabinets in your real room. With its VDXR runtime, you now also leave the lobby by holding the **left grip and Menu**, not Menu on its own. See [Passthrough](docs/vr-lobby.md#passthrough).
 - **Lobby media in one go.** **GET LOBBY MEDIA** fetches playfield videos, loading videos, music and wheel art for every table shown, from the community media packs and the catalog.
 - **Favourites, play history and high scores**, shared between the app and the lobby. Grand champion scores are read from each table's saved memory.
 - **Online leaderboards.** Optionally send your scores to [PINemHi](https://www.pinemhi.com/) and see its boards in the lobby and beside the table. See [Online leaderboards](docs/leaderboards.md).

@@ -58,6 +58,34 @@
           </StackPanel>
         </Border>
 
+        <!-- Passthrough: switched in the lobby (it remembers); only the colour is set here. -->
+        <Border Classes="panel">
+          <StackPanel Spacing="10">
+            <TextBlock Classes="h2" Text="Passthrough" />
+            <TextBlock Classes="muted" TextWrapping="Wrap"
+                       Text="Shows the cabinets in your real room. Tick the box, or in the lobby hold the left grip and press Y (Ctrl+P on the keyboard). The arcade is hidden and the background turns one solid colour, which your headset software replaces with the camera view. In Virtual Desktop, turn on colour-keyed passthrough and pick the same colour." />
+            <CheckBox IsChecked="{Binding LobbyPassthrough}" Content="Start the VR lobby in passthrough"
+                      ToolTip.Tip="The same switch as left grip + Y in the lobby: the lobby remembers it either way." />
+            <Grid ColumnDefinitions="210,Auto,*" ColumnSpacing="12">
+              <TextBlock Text="Background colour" VerticalAlignment="Center" FontWeight="SemiBold" />
+              <ComboBox Grid.Column="1" ItemsSource="{Binding PassthroughColourChoices}" SelectedIndex="{Binding PassthroughColourIndex}" PlaceholderText="Custom" Width="180" />
+              <TextBlock Grid.Column="2" Classes="muted" VerticalAlignment="Center" TextWrapping="Wrap"
+                         Text="Anything this colour on a cabinet turns see-through too. If parts of your tables disappear, try another." />
+            </Grid>
+            <Grid ColumnDefinitions="210,Auto" ColumnSpacing="12">
+              <TextBlock Text="Red, green, blue" VerticalAlignment="Center" FontWeight="SemiBold" />
+              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                <NumericUpDown Value="{Binding PassthroughRed}" Tag="{Binding PassthroughRed}" LostFocus="RefillEmptyBox" Minimum="0" Maximum="255" Increment="1" FormatString="0" Width="120"
+                               ToolTip.Tip="Red, 0 to 255" />
+                <NumericUpDown Value="{Binding PassthroughGreen}" Tag="{Binding PassthroughGreen}" LostFocus="RefillEmptyBox" Minimum="0" Maximum="255" Increment="1" FormatString="0" Width="120"
+                               ToolTip.Tip="Green, 0 to 255" />
+                <NumericUpDown Value="{Binding PassthroughBlue}" Tag="{Binding PassthroughBlue}" LostFocus="RefillEmptyBox" Minimum="0" Maximum="255" Increment="1" FormatString="0" Width="120"
+                               ToolTip.Tip="Blue, 0 to 255" />
+              </StackPanel>
+            </Grid>
+          </StackPanel>
+        </Border>
+
         <!-- A virtual pinball cabinet (CabinetLobby): the flat lobby on the playfield, art on the backbox. -->
         <Border Classes="panel">
           <StackPanel Spacing="10">

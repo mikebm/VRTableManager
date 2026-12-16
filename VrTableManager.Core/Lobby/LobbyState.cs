@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using VrTableManager.Services;
 
@@ -6,7 +7,7 @@ namespace VrTableManager.Lobby;
 
 /// <summary>
 /// What the VR lobby remembers between runs (it restarts after every game): the chosen filter,
-/// the ring/wall view and your height adjustment. Favourites and play history live in the shared
+/// the ring/wall view, your height adjustment and passthrough. Favourites and play history live in the shared
 /// <see cref="PlayStats"/> file (play-stats.json beside this one), so the manager shows the same ones.
 /// </summary>
 public sealed class LobbyState
@@ -20,6 +21,9 @@ public sealed class LobbyState
 
     /// <summary>Height adjustment in metres (see <see cref="LobbyHeight"/>); re-applied every time the lobby starts.</summary>
     public double HeightOffset { get; set; }
+
+    /// <summary>The room is hidden and the background is the passthrough colour; switched in the lobby.</summary>
+    public bool Passthrough { get; set; }
 
     // Older lobby-state files kept favourites and recents here; they're moved into PlayStats on load.
     [JsonPropertyName("Favourites"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -130,6 +134,7 @@ public sealed class LobbyState
 
         s.HeightOffset = LobbyHeight.Clamp(s.HeightOffset);
         s.Path = path;
+        s._filePassthrough = s.Passthrough;
 
         if (s.LegacyFavourites is { Count: > 0 } || s.LegacyRecent is { Count: > 0 })
         {
@@ -222,11 +227,68 @@ public sealed class LobbyState
         return true;
     }
 
+    // What the state file last said, to tell a change made here from one made by the other app.
+    bool _filePassthrough;
+
+    /// <summary>Takes up a passthrough switch the other app wrote to the file since it was last seen here.</summary>
+    public void RefreshPassthrough()
+    {
+        if (ReadPassthrough(Path) is { } onDisk && onDisk != _filePassthrough)
+        {
+            Passthrough = _filePassthrough = onDisk;
+        }
+    }
+
+    /// <summary>The passthrough switch in a state file: false with no file, null when it can't be read just now.</summary>
+    public static bool? ReadPassthrough(string? path = null)
+    {
+        path = string.IsNullOrEmpty(path) ? DefaultPath : path;
+        try
+        {
+            return File.Exists(path)
+                ? (bool?)ReadObject(path)?[nameof(Passthrough)] ?? false
+                : false;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Changes only the passthrough switch in a state file, for the app's checkbox. Leaves a file it can't read
+    /// alone, rather than replacing the lobby's filter and height with defaults.
+    /// </summary>
+    public static void WritePassthrough(bool on, string? path = null)
+    {
+        path = string.IsNullOrEmpty(path) ? DefaultPath : path;
+        try
+        {
+            var state = File.Exists(path) ? ReadObject(path) : [];
+            if (state != null)
+            {
+                state[nameof(Passthrough)] = on;
+                File.WriteAllText(path, state.ToJsonString(Json));
+            }
+        }
+        catch
+        { /* busy or read-only: the checkbox shows what the file says next time */
+        }
+    }
+
+    static JsonObject? ReadObject(string path) => JsonNode.Parse(File.ReadAllText(path)) as JsonObject;
+
     public void Save()
     {
+        if (Passthrough == _filePassthrough)
+        {
+            RefreshPassthrough(); // not changed here, so don't undo a change made in the app
+        }
+
         try
         {
             File.WriteAllText(Path, JsonSerializer.Serialize(this, Json));
+            _filePassthrough = Passthrough;
         }
         catch
         { /* not worth interrupting VR over */

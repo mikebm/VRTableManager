@@ -124,6 +124,20 @@ public partial class Cabinet : Node3D
         _body.Visible = false;
     }
 
+    /// <summary>The soft shadow under the cabinet. Off in passthrough, where there is no floor for it to lie on.</summary>
+    public bool ContactShadow
+    {
+        get => _contactShadow.Visible;
+        set => _contactShadow.Visible = value;
+    }
+
+    readonly MeshInstance3D _contactShadow = new()
+    {
+        Mesh = CabinetKit.Shadow,
+        MaterialOverride = CabinetKit.ShadowMaterial,
+        CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+    };
+
     /// <summary>True while this slot shows the table's own cabinet from its .vpx.</summary>
     public bool ShowsRealCabinet => _real.Visible && _real.Mesh != null;
     public RealCabinet? Real { get; private set; }
@@ -144,14 +158,7 @@ public partial class Cabinet : Node3D
     {
         Slot = slot;
         AddChild(_body);
-        _body.AddChild(
-            new MeshInstance3D
-            {
-                Mesh = CabinetKit.Shadow,
-                MaterialOverride = CabinetKit.ShadowMaterial,
-                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-            }
-        );
+        _body.AddChild(_contactShadow);
         Generic(new MeshInstance3D { Mesh = CabinetKit.Body, MaterialOverride = _bodyMat });
         Generic(
             new MeshInstance3D
