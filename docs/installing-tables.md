@@ -164,7 +164,7 @@ The backglass or PuP DMD screen on some older VR tables no longer works, because
 
 ## Turning the plugins on
 
-The add-ons above need VPX's plugins switched on: PinMAME, Serum, VNI, AltSound, PinUP, FlexDMD and B2S. The app turns them on for VR and desktop play by default. Each group has a switch under **Setup → Visual Pinball X → While playing VPX**. They're set in the app's VR and desktop settings files, not in your `VPinballX.ini`. See [VPX settings for VR and desktop play](vpx-settings.md).
+The add-ons above need VPX's plugins switched on: PinMAME, Serum, VNI, AltSound, AlphaDMD, PinUP, FlexDMD and B2S. AlphaDMD draws the scores on the cabinet for some older tables, such as Halloween 1978-1981. The app turns them on for VR and desktop play by default. Each group has a switch under **Setup → Visual Pinball X → While playing VPX**. They're set in the app's VR and desktop settings files, not in your `VPinballX.ini`. See [VPX settings for VR and desktop play](vpx-settings.md).
 
 ## Updates
 

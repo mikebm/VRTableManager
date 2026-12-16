@@ -59,7 +59,7 @@ Some settings are better changed on Setup, because the app writes them before ev
 - `[PlayerVR] AskToTurnOn`
 - `[PlayerVR] DisplayRefreshRate`
 - `[PlayerVR] AddBackglass`
-- `Enable` in `[Plugin.PinMAME]`, `[Plugin.Serum]`, `[Plugin.VNI]`, `[Plugin.AltSound]`, `[Plugin.PUP]`, `[Plugin.FlexDMD]` and `[Plugin.B2S]`
+- `Enable` in `[Plugin.PinMAME]`, `[Plugin.Serum]`, `[Plugin.VNI]`, `[Plugin.AltSound]`, `[Plugin.AlphaDMD]`, `[Plugin.PUP]`, `[Plugin.FlexDMD]` and `[Plugin.B2S]`
 
 ## How it works
 

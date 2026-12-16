@@ -97,6 +97,10 @@ public static class RuleSheetChecks
             IniFile.Read(VpxSetup.VrIniPath(vs)).GetValueOrDefault(("Plugin." + plugin, "Enable"));
         VpxSetup.EnsureVrIni(vs);
         var on = (Read("FlexDMD"), Read("B2S"));
+        yield return (
+            (Read("PinMAME"), Read("AlphaDMD")) == ("1", "1"),
+            "VR ini enables AlphaDMD with the built-in PinMAME, for segment score displays"
+        );
         vs.UseDisplayPlugins = false;
         VpxSetup.EnsureVrIni(vs);
         yield return (

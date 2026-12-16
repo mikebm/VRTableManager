@@ -68,8 +68,7 @@ public static class VpxSetup
         }
 
         var version = name[prefix.Length..^AssetSuffix.Length];
-        return
-            Version.TryParse(version.Split('-')[0], out var v) && v >= new Version(10, 9)
+        return Version.TryParse(version.Split('-')[0], out var v) && v >= new Version(10, 9)
             ? version
             : null;
     }
@@ -804,6 +803,7 @@ public static class VpxSetup
         // VPX's built-in PinMAME reads each table's own pinmame\roms, nvram and alias.txt (where this app
         // puts them); without it VPX falls back to a separately installed VPinMAME and its global roms
         // folder. Serum, VNI and AltSound are its colorization and sound companions, read from the table folder.
+        // AlphaDMD turns segment score displays into a DMD picture, for tables that show their scores on a DMD flasher.
         var on = s.UseBuiltInPinmame ? "1" : "0";
         foreach (var plugin in BuiltInPinmamePlugins)
         {
@@ -840,7 +840,14 @@ public static class VpxSetup
     /// <summary>VPX's plugins for script-drawn DMDs and .directb2s backglasses.</summary>
     public static readonly string[] DisplayPlugins = ["FlexDMD", "B2S"];
 
-    public static readonly string[] BuiltInPinmamePlugins = ["PinMAME", "Serum", "VNI", "AltSound"];
+    public static readonly string[] BuiltInPinmamePlugins =
+    [
+        "PinMAME",
+        "Serum",
+        "VNI",
+        "AltSound",
+        "AlphaDMD",
+    ];
 
     /// <summary>Which OpenXR runtime VPX will talk to (Windows only).</summary>
     public static string DescribeOpenXrRuntime()
@@ -1149,7 +1156,14 @@ public static class Launcher
             psi.ArgumentList.Add(a);
         }
 
-        var launch = PrepareTableLaunch(tablePath, vr, s, cabinetBackglass, pinemhi?.Panel, pinemhi?.Code);
+        var launch = PrepareTableLaunch(
+            tablePath,
+            vr,
+            s,
+            cabinetBackglass,
+            pinemhi?.Panel,
+            pinemhi?.Code
+        );
         var proc = StartVpxProcess(psi, launch, s.UsePupPlugin, pinemhi);
         VpxIniLayers.SaveBackOnExit(proc, play, PlaySession.Log);
         return proc;
