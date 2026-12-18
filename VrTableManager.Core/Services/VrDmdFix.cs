@@ -27,6 +27,7 @@ public static class VrDmdFix
     const int FlasherType = 20;
     const int ExtRender = 4; // FlasherData::EXT_RENDER
     const int ScoreView = 2; // VPXWINDOW_ScoreView
+    const float FrontBias = -10000f; // FlasherData depth bias that draws it in front (TNA's VR_DMD has it)
     public const string BackupSuffix = ".dmdfix.bak";
 
     /// <summary>A part the fix changes.</summary>
@@ -210,7 +211,7 @@ public static class VrDmdFix
                     continue;
                 }
                 var fix = IsOldDmd(was, out _)
-                    ? now.AsSpan().SequenceEqual(Patch(was))
+                    ? now.AsSpan().SequenceEqual(Patch(was)) || now.AsSpan().SequenceEqual(Patch(was, inFront: false))
                     : VrBackglass.IsScreenFix(was, now);
                 if (!fix)
                 {
@@ -330,21 +331,37 @@ public static class VrDmdFix
         return dmd && !modern;
     }
 
-    /// <summary>IDMD → RDMD = External Renderer, RSTL = Score View; everything else byte for byte.</summary>
-    static byte[] Patch(byte[] d)
+    /// <summary>IDMD → RDMD = External Renderer, RSTL = Score View, plus the depth bias that draws it in front (what earlier versions left out: <paramref name="inFront"/> false); everything else byte for byte.</summary>
+    static byte[] Patch(byte[] d, bool inFront = true)
     {
         var records = TopRecords(d);
         var idmd = records.First(r => r.Tag == "IDMD");
         using var ms = new MemoryStream();
         var w = new BinaryWriter(ms);
         int p = 0;
-        foreach (var r in records.Where(r => r.Tag is "IDMD" or "RSTL"))
+        foreach (var r in records.Where(r => r.Tag is "IDMD" or "RSTL" || (inFront && r.Tag == "FLDB")))
         {
             w.Write(d, p, r.Offset - p);
             if (r == idmd)
             {
                 WriteInt(w, "RDMD", ExtRender);
                 WriteInt(w, "RSTL", ScoreView);
+            }
+            else if (
+                r.Tag == "FLDB"
+                && r.Size == 12
+                && BitConverter.ToSingle(d, r.Offset + 8) > FrontBias
+            )
+            {
+                // Drawn in front of the cabinet's DMD backing: the plugin's display is depth-tested, and a DMD
+                // behind a box (Die Hard Trilogy's VRDMDBacking) stays black at the default bias.
+                w.Write(8);
+                w.Write(Encoding.ASCII.GetBytes("FLDB"));
+                w.Write(FrontBias);
+            }
+            else if (r.Tag == "FLDB")
+            {
+                w.Write(d, r.Offset, r.Size);
             }
             p = r.Offset + r.Size;
         }

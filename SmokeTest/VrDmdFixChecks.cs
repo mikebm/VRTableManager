@@ -90,15 +90,17 @@ static class VrDmdFixChecks
         }
         var patched = Item(vpx, 1);
         var t = TopInts(patched);
-        var tail = pupDmd.AsSpan(pupDmd.Length - 60).ToArray(); // the drag point and ENDBs, untouched
+        var tail = pupDmd.AsSpan(pupDmd.Length - 52).ToArray(); // the drag point and ENDBs, untouched
         results.Add(
             (
                 t.GetValueOrDefault("RDMD") == 4
                     && t.GetValueOrDefault("RSTL") == 2
                     && !t.ContainsKey("IDMD")
                     && t.ContainsKey("DSPT")
+                    && BitConverter.ToSingle(BitConverter.GetBytes(t.GetValueOrDefault("FLDB")), 0)
+                        == -10000f
                     && patched.Length == pupDmd.Length + 12
-                    && patched.AsSpan(patched.Length - 60).SequenceEqual(tail),
+                    && patched.AsSpan(patched.Length - 52).SequenceEqual(tail),
                 "PuP DMD fix: the flasher becomes External Renderer → Score View; its other settings and drag points are kept"
             )
         );
@@ -145,7 +147,9 @@ static class VrDmdFixChecks
                 s.Write(bytes, 0, bytes.Length);
             }
             Put("GameData", Rec("CODE", Encoding.Latin1.GetBytes(script)));
-            foreach (var (dmd, index) in (dmds ?? [pinmameDmd]).Select((dmd, index) => (dmd, index)))
+            foreach (
+                var (dmd, index) in (dmds ?? [pinmameDmd]).Select((dmd, index) => (dmd, index))
+            )
             {
                 Put("GameItem" + index, dmd);
             }
@@ -191,10 +195,7 @@ static class VrDmdFixChecks
         var mixedScreens = ScriptTable(
             "mixed screens",
             ownPupDmd,
-            [
-                Flasher("VRI_DMD", Rec("IDMD", I32(1))),
-                Flasher("VR_DMD", Rec("IDMD", I32(1))),
-            ]
+            [Flasher("VRI_DMD", Rec("IDMD", I32(1))), Flasher("VR_DMD", Rec("IDMD", I32(1)))]
         );
         results.Add(
             (
