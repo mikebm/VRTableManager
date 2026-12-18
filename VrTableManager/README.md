@@ -60,7 +60,7 @@ Everything except the UI and the Playwright downloader lives in **`VrTableManage
 The lobby launches tables through this app's headless mode, which plays one table through the normal engine and then starts the lobby again:
 
 ```
-VrTableManager.exe --play <table path> [--vr] [--settings <settings.json>] [--return <exe> [--return-arg <arg>]...]
+VrTableManager.exe --play <table path> [--vr | --cabinet] [--settings <settings.json>] [--return <exe> [--return-arg <arg>]...]
 ```
 
 On a normal start the app records its exe path in `settings.json` (`ManagerExe`), so the lobby can find it. Play sessions are logged to `%APPDATA%\VrTableManager\play.log`.

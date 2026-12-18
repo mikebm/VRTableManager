@@ -1,6 +1,6 @@
 # VR Pinball Lobby: developer notes
 
-The in-headset table picker for VR Table Manager, written in C# (Godot 4.7 .NET) on top of `VrTableManager.Core`, the same library the manager uses. So it lists exactly what the manager knows about (VPX, Future Pinball, Pinball FX and Pinball M), launches through the same engine code, and shares favourites and play history with it.
+The 3D arcade table picker for VR Table Manager. It runs in a headset, in a desktop window or on a pinball cabinet's screens. It's written in C# (Godot 4.7 .NET) on top of `VrTableManager.Core`, the same library the manager uses. So it lists exactly what the manager knows about (VPX, Future Pinball, Pinball FX and Pinball M), launches through the same engine code, and shares favourites and play history with it.
 
 This file is for working on the lobby. How to use it is in [docs/vr-lobby.md](../docs/vr-lobby.md), and building and testing are in [DEVELOPING.md](../DEVELOPING.md).
 

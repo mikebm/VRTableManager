@@ -1,10 +1,12 @@
 # Cabinet buttons and game controllers in the VR lobby
 
-You don't need the Quest controllers to pick a table in the VR lobby. A pinball cabinet controller (PinOne, PinOne mini, Pinscape, Zeb's, DragonFly and the like) or an ordinary game controller (Xbox, PlayStation, Switch Pro) works too.
+You don't need the VR controllers to pick a table in the VR lobby. A pinball cabinet controller (PinOne, PinOne mini, Pinscape, Zeb's, DragonFly and the like) or an ordinary game controller (Xbox, PlayStation, Switch Pro) works too.
 
 ## Cabinet controllers
 
 There's nothing to set up. The lobby uses the buttons you set up in VPX, so if a button works in a table, it works in the lobby.
+
+On a cabinet, the lobby and cabinet play use the cabinet's keys. **Setup → VPX controls** has a **Cabinet** column for them, and **Save keys for → Cabinet play only** sets a key for the cabinet alone.
 
 | Cabinet button | VPX's default key | In the lobby |
 |---|---|---|
@@ -18,11 +20,11 @@ There's nothing to set up. The lobby uses the buttons you set up in VPX, so if a
 | Align VR view (recenter) | Keypad 5 | Recenter: you stand where the lobby expects you, facing the selected cabinet. Turn to face the way you want first. |
 | Exit Game | Esc | **Hold 1 second** to leave the lobby. A short press opens or closes the [table list](vr-lobby.md#the-table-list), so leaving a table with Exit can't close the lobby too. |
 
-Favourites still need the Quest's right grip (or a game controller's X / Square).
+Favourites still need the VR controller's right grip (or a game controller's X / Square).
 
 Playing VR at your cabinet? Set up **Fit VR to me** so every table's lockbar lands on your real one: see [Playing at a cabinet or controller stand](vpx-settings.md#playing-at-a-cabinet-or-controller-stand).
 
-The lobby reads the buttons from the settings VR play uses. Those are the control mappings in VPX's in-game input settings, where a joystick shows up as **SDLJoy** followed by a long code (Pinscape boards, PinOne in joystick mode and other USB controllers all look like this). Joystick buttons and d-pad directions count; analog axes like a plunger or nudge don't. A button you never changed uses VPX's default key from the table above.
+The lobby reads the buttons from the settings VR play uses, or the cabinet's when it's on the cabinet. Those are the control mappings in VPX's in-game input settings, where a joystick shows up as **SDLJoy** followed by a long code (Pinscape boards, PinOne in joystick mode and other USB controllers all look like this). Joystick buttons and d-pad directions count; analog axes like a plunger or nudge don't. A button you never changed uses VPX's default key from the table above.
 
 ### Keyboard mode and joystick mode
 

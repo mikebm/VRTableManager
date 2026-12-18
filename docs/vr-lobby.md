@@ -1,26 +1,32 @@
 # The VR lobby
 
-The VR lobby is where you pick a table without taking your headset off. Your tables are shown around you as pinball cabinets in an arcade, each with its playfield and backglass. The one you've picked moves in front of you under a spotlight. Pull the trigger to play it. When you quit the table, you're back in the lobby on the same table.
+The lobby is where you pick a table from your collection shown as pinball cabinets in an arcade, each with its playfield and backglass. It's called the VR lobby because it was made for the headset, but it runs three ways:
 
-Start it with **LAUNCH VR LOBBY** on My Tables. Without a headset it opens in a normal window, with keyboard controls.
+- **In a headset:** the cabinets stand around you and the one you've picked moves in front of you under a spotlight. Pull the trigger to play it, and you never take the headset off.
+- **In a window on your desktop:** the same arcade on your monitor, with keyboard or game controller controls. It opens this way when no headset is running.
+- **On a pinball cabinet:** the cabinets stand upright on the playfield screen, with the backglass on the backbox screen. See [On a pinball cabinet](#on-a-pinball-cabinet).
+
+When you quit a table, you're back in the lobby on the same table.
+
+Start it with **LAUNCH VR LOBBY** on My Tables. With **Cabinet** picked at the top of My Tables, the button says **LAUNCH CABINET LOBBY** instead. The controls below name the VR controller buttons; the keyboard column does the same on the desktop.
 
 ## On a pinball cabinet
 
 The lobby also runs on a virtual pinball cabinet, with no headset: the cabinets stand upright on the playfield screen, and the backbox screen shows the picked table's backglass (your own picture, the table's `.directb2s`, the table file's, or the catalog's; failing those, its logo or title). You browse and play with the cabinet's buttons.
 
-Tick **Setup → VR lobby → Pinball cabinet**. Then:
+Pick **Cabinet** at the top of My Tables, or press Ctrl+3. Then:
 
-- **LAUNCH CABINET LOBBY** on My Tables opens it on the cabinet's screens, and **LAUNCH IN VR** next to it opens the lobby in your headset as usual.
-- **Playfield screen** and **Backbox screen** are picked for you (the main screen, and the largest other one). Change them if that's wrong.
+- **LAUNCH CABINET LOBBY** opens the lobby on the cabinet's screens, and each card says **PLAY ON CABINET**. Pick **VR** (Ctrl+1) for the lobby in your headset.
+- **Playfield screen** and **Backbox screen**, under **Lobby screens**, are picked for you (the main screen, and the largest other one). Change them if that's wrong.
 - **Turn the picture** if the lobby lies on its side. Leave it alone if Windows already shows the playfield screen as portrait.
 - **CREATE DESKTOP SHORTCUTS** makes one shortcut for the cabinet and one for VR. Put the cabinet one in your Startup folder (Win+R, `shell:startup`) to boot into the lobby.
 
-A table you pick plays the way VPX is set up for your cabinet, using the backglass that comes with the table. The lobby stays open behind it and is back when the table closes. If a table never comes to the front, the lobby minimizes itself after 30 seconds. Should it ever be left waiting with no table on screen, press Exit.
+A table you pick plays the way VPX is set up for your cabinet, using the backglass that comes with the table. The app doesn't set your screens. Changes you make in VPX's menu are kept in the [cabinet settings](vpx-settings.md). The lobby stays open behind it and is back when the table closes. If a table never comes to the front, the lobby minimizes itself after 30 seconds. Should it ever be left waiting with no table on screen, press Exit.
 
 ## Controls
 
 
-| Quest controllers | Keyboard | What it does |
+| VR controllers (Quest button names; other controllers use the matching buttons) | Keyboard | What it does |
 |---|---|---|
 | Stick left / right (either hand) | ← → | Previous / next table. Hold to keep going; it speeds up after a second. |
 | Stick up / down (either hand) | ↑ ↓, Page Up / Page Down | Previous / next letter (or maker, or decade) |
@@ -138,9 +144,9 @@ While you play, the lobby waits hidden behind the table, so when you quit, it co
 
 ## If your height looks wrong
 
-The lobby puts the floor where your Quest's boundary says it is. If the cabinets feel too tall or too short, hold the **left grip** and push the **left stick** up or down. It moves about 30 cm a second, up to 60 cm either way, and shows how far you've moved. Hold the left grip and click the left stick to reset it. The lobby remembers your height for next time.
+The lobby puts the floor where your headset's play area says it is. If the cabinets feel too tall or too short, hold the **left grip** and push the **left stick** up or down. It moves about 30 cm a second, up to 60 cm either way, and shows how far you've moved. Hold the left grip and click the left stick to reset it. The lobby remembers your height for next time.
 
-If you start facing the wrong way or inside a cabinet, face where you want and recenter: hold the Oculus button, or use VPX's **Align VR view** control (keypad 5, or whatever button you mapped it to). Recentering doesn't change your height.
+If you start facing the wrong way or inside a cabinet, face where you want and recenter: hold your headset's recenter button (the Oculus button on a Quest), or use VPX's **Align VR view** control (keypad 5, or whatever button you mapped it to). Recentering doesn't change your height.
 
 ## Passthrough
 
@@ -154,7 +160,7 @@ Passthrough shows the cabinets in your real room instead of the arcade. It works
 
 The lobby hides the arcade and fills the background with that one colour. Virtual Desktop replaces the colour with what the headset cameras see.
 
-Quest Link, Air Link and SteamVR aren't expected to do this, so you would see the solid colour.
+Quest Link, Air Link, SteamVR and other runtimes aren't expected to do this, so you would see the solid colour.
 
 ### Get a clean picture
 
