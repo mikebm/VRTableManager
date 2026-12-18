@@ -79,8 +79,7 @@ public sealed record PinemhiLaunch(
             }
 
             // The panel's DMDs are given the built-in PinMAME as their source, so without it there's no panel.
-            var panel =
-                title != null && s.UseBuiltInPinmame && s.PinemhiPanel != Pinemhi.PanelOff;
+            var panel = title != null && s.UseBuiltInPinmame && s.PinemhiPanel != Pinemhi.PanelOff;
             UpdatePanel(vpx, panel, vr, name, log);
             if (!OperatingSystem.IsWindows())
             {
@@ -342,7 +341,9 @@ public sealed class PinemhiSession
             // Long enough for an upload to finish, not so long that the next table seems stuck.
             if (!Acquire(mutex, TimeSpan.FromSeconds(8)))
             {
-                log("PINemHi: skipped, the last game is still running or its score is still being sent");
+                log(
+                    "PINemHi: skipped, the last game is still running or its score is still being sent"
+                );
                 return;
             }
 
@@ -390,7 +391,8 @@ public sealed class PinemhiSession
             StopMonitors(launch.Dir); // it reads its settings when it starts
             Pinemhi.ApplySettings(launch.Dir, launch.NvramDir, restart, launch.UserDir);
             var logPath = Pinemhi.LogPath(launch.Dir);
-            File.Delete(logPath); // so nothing from the last game is read as this one's
+            // The player's log stays as it is; only what is added from here on is read as this game's.
+            var from = LogLength(logPath);
             monitor = Process.Start(
                 new ProcessStartInfo(Path.Combine(launch.Dir, Pinemhi.MonitorExe))
                 {
@@ -401,7 +403,14 @@ public sealed class PinemhiSession
             if (launch.Title != null && OperatingSystem.IsWindows())
             {
                 window = CreateStandIn("VPinMAME: " + launch.Title);
-                if (!WaitFor(logPath, t => t.Contains("score extracted"), TimeSpan.FromSeconds(10)))
+                if (
+                    !WaitFor(
+                        logPath,
+                        from,
+                        t => t.Contains("score extracted"),
+                        TimeSpan.FromSeconds(10)
+                    )
+                )
                 {
                     log("PINemHi: its monitor didn't see the game; the score may not be sent");
                 }
@@ -433,14 +442,14 @@ public sealed class PinemhiSession
                 CloseRomsub(log);
             }
 
-            if (!ReadLog(logPath).Contains("detected game", StringComparison.Ordinal))
+            if (!ReadLog(logPath, from).Contains("detected game", StringComparison.Ordinal))
             {
                 log("PINemHi: its monitor never saw the game, so there's no score to send");
                 return;
             }
 
-            var finished = WaitFor(logPath, Finished, TimeSpan.FromSeconds(60));
-            var said = ReadLog(logPath);
+            var finished = WaitFor(logPath, from, Finished, TimeSpan.FromSeconds(60));
+            var said = ReadLog(logPath, from);
             log(
                 !finished ? "PINemHi: no answer from its monitor after the game"
                 : said.Contains("New score submitted") ? "PINemHi: new score sent"
@@ -508,7 +517,10 @@ public sealed class PinemhiSession
         }
     }
 
-    static string ReadLog(string path)
+    static long LogLength(string path) => File.Exists(path) ? new FileInfo(path).Length : 0;
+
+    /// <summary>The log from byte <paramref name="from"/> on (all of it if the file has been cut shorter since).</summary>
+    static string ReadLog(string path, long from)
     {
         try
         {
@@ -519,6 +531,7 @@ public sealed class PinemhiSession
                 FileAccess.Read,
                 FileShare.ReadWrite | FileShare.Delete
             );
+            f.Seek(from <= f.Length ? from : 0, SeekOrigin.Begin);
             using var reader = new StreamReader(f);
             return reader.ReadToEnd();
         }
@@ -528,12 +541,12 @@ public sealed class PinemhiSession
         }
     }
 
-    static bool WaitFor(string log, Func<string, bool> until, TimeSpan limit)
+    static bool WaitFor(string log, long from, Func<string, bool> until, TimeSpan limit)
     {
         var clock = Stopwatch.StartNew();
         while (clock.Elapsed < limit)
         {
-            if (until(ReadLog(log)))
+            if (until(ReadLog(log, from)))
             {
                 return true;
             }
