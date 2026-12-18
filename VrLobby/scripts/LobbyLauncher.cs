@@ -149,7 +149,7 @@ public static class LobbyLauncher
         foreach (
             var a in PlaySession.BuildArgs(
                 t.Id,
-                vr: !Cabinet,
+                Cabinet ? PlayMode.Cabinet : PlayMode.Vr,
                 settingsPath,
                 retExe,
                 retArgs,

@@ -1293,7 +1293,14 @@ using (var cfb = OpenMcdf.RootStorage.Create(vrHideVpx))
     {
         Put(
             $"GameItem{item++}",
-            Prim(name, tri, [0, 1, 2], compress: false, pos: [100, 200, -200 * item], size: [50, 50, 50])
+            Prim(
+                name,
+                tri,
+                [0, 1, 2],
+                compress: false,
+                pos: [100, 200, -200 * item],
+                size: [50, 50, 50]
+            )
         );
     }
     // A tapered side wall the length of the playfield (tall at the back, low at the front), and a post.
@@ -1318,13 +1325,22 @@ using (var cfb = OpenMcdf.RootStorage.Create(vrHideVpx))
     );
     Put(
         $"GameItem{item}",
-        Prim("Post", tri, [0, 1, 2], compress: false, pos: [400, 900, 20], size: [20, 20, 20], image: "post")
+        Prim(
+            "Post",
+            tri,
+            [0, 1, 2],
+            compress: false,
+            pos: [400, 900, 20],
+            size: [20, 20, 20],
+            image: "post"
+        )
     );
 }
 var vrHidden = VpxCabinet.Load(vrHideVpx)?.Parts.Select(p => p.Name).Order().ToList() ?? [];
 Check(
     vrHidden.SequenceEqual(["PinCab_Cabinet", "PinCab_Legs"]),
-    "parts the script hides in VR are left out (not the Else branch's, or an option's): " + string.Join(", ", vrHidden)
+    "parts the script hides in VR are left out (not the Else branch's, or an option's): "
+        + string.Join(", ", vrHidden)
 );
 var wallToys = VpxCabinet.Toys(vrHideVpx, int.MaxValue)?.Parts.Select(p => p.Name).ToList() ?? [];
 Check(
@@ -1353,11 +1369,28 @@ using (var cfb = OpenMcdf.RootStorage.Create(railVpx))
     );
     Put(
         "GameItem0",
-        Prim("PinCab_Cabinet", tri, [0, 1, 2], compress: false, pos: [100, 200, 0], size: [50, 50, 50])
+        Prim(
+            "PinCab_Cabinet",
+            tri,
+            [0, 1, 2],
+            compress: false,
+            pos: [100, 200, 0],
+            size: [50, 50, 50]
+        )
     );
-    byte[] rails = Prim("PinCab_Rails", tri, [0, 1, 2], compress: false, pos: [100, 200, -200], size: [50, 50, 50]);
+    byte[] rails = Prim(
+        "PinCab_Rails",
+        tri,
+        [0, 1, 2],
+        compress: false,
+        pos: [100, 200, -200],
+        size: [50, 50, 50]
+    );
     // Hidden in the file, and outside the VR collection.
-    Put("GameItem1", [.. rails[..^Rec("ENDB", []).Length], .. Rec("TVIS", I32(0)), .. Rec("ENDB", [])]);
+    Put(
+        "GameItem1",
+        [.. rails[..^Rec("ENDB", []).Length], .. Rec("TVIS", I32(0)), .. Rec("ENDB", [])]
+    );
     Put("Collection0", [.. Rec("NAME", WStr("VRCab")), .. Rec("ITEM", WStr("PinCab_Cabinet"))]);
     // Two quads in one mesh: one flat on the left edge the length of the table, one in the middle.
     float[] baked =
@@ -1386,14 +1419,24 @@ using (var cfb = OpenMcdf.RootStorage.Create(railVpx))
     ];
     Put(
         "GameItem2",
-        Prim("Parts_BM_Dark_Room", baked, [0, 1, 2, 3, 4, 5, 6, 7, 8, 6, 9, 10, 11, 12, 13, 14, 15, 16], compress: false, pos: [0, 0, 0], size: [1, 1, 1], image: "bake")
+        Prim(
+            "Parts_BM_Dark_Room",
+            baked,
+            [0, 1, 2, 3, 4, 5, 6, 7, 8, 6, 9, 10, 11, 12, 13, 14, 15, 16],
+            compress: false,
+            pos: [0, 0, 0],
+            size: [1, 1, 1],
+            image: "bake"
+        )
     );
 }
 Check(
     VpxCabinet.Load(railVpx)?.Parts.Any(p => p.Name == "PinCab_Rails") == true,
     "a VR cabinet with no rails shown takes its hidden ones (an option shows them)"
 );
-var bakedToy = VpxCabinet.Toys(railVpx, int.MaxValue)?.Parts.FirstOrDefault(p => p.Name == "Parts_BM_Dark_Room");
+var bakedToy = VpxCabinet
+    .Toys(railVpx, int.MaxValue)
+    ?.Parts.FirstOrDefault(p => p.Name == "Parts_BM_Dark_Room");
 Check(
     bakedToy?.Indices.SequenceEqual([3, 4, 5, 11, 12, 13, 14, 15, 16]) == true,
     "3D toys: a side wall baked into a mesh, its tall back end and what's joined to that are cut out, the rest kept: "
@@ -1442,7 +1485,9 @@ else
         var channels = withAlpha ? "ABGR" : "BGR";
         byte[] list =
         [
-            .. channels.SelectMany(c => (byte[])[(byte)c, 0, .. I32(2), .. I32(0), .. I32(1), .. I32(1)]),
+            .. channels.SelectMany(c =>
+                (byte[])[(byte)c, 0, .. I32(2), .. I32(0), .. I32(1), .. I32(1)]
+            ),
             0,
         ];
         byte[] window = [.. I32(0), .. I32(0), .. I32(1), .. I32(3)];
@@ -1492,7 +1537,10 @@ else
             + string.Join(",", half?.Rgba ?? [])
     );
     Check(seeThrough?.Rgba[3] == 128, "OpenEXR: alpha is kept");
-    Check(ExrPicture.Decode(Exr(false)[..40], 4) == null, "OpenEXR: a cut-off file reads as nothing");
+    Check(
+        ExrPicture.Decode(Exr(false)[..40], 4) == null,
+        "OpenEXR: a cut-off file reads as nothing"
+    );
 }
 
 // Optional diagnostics against real tables. The smoke suite never inspects a user's table library by default.
@@ -2227,7 +2275,7 @@ Check(
 //    A harmless system exe stands in for VPX and for the lobby.
 var playArgs = PlaySession.BuildArgs(
     fx.MedievalMadness,
-    vr: true,
+    PlayMode.Vr,
     fx.Settings,
     @"C:\Lobby Dir\lobby.exe",
     ["--", "--select=C:\\T (1)\\x.vpx"]
@@ -2235,7 +2283,7 @@ var playArgs = PlaySession.BuildArgs(
 var parsed = PlaySession.Parse([.. playArgs]);
 Check(
     parsed.TablePath == fx.MedievalMadness
-        && parsed.Vr
+        && parsed.Mode == PlayMode.Vr
         && parsed.SettingsPath == fx.Settings
         && parsed.ReturnExe == @"C:\Lobby Dir\lobby.exe"
         && parsed.ReturnArgs.SequenceEqual(["--", "--select=C:\\T (1)\\x.vpx"]),
@@ -2273,7 +2321,7 @@ var psi = new System.Diagnostics.ProcessStartInfo(managerExe)
 foreach (
     var a in PlaySession.BuildArgs(
         fx.MedievalMadness,
-        vr: true,
+        PlayMode.Vr,
         fx.Settings,
         stand,
         ["/Q", "where.exe"]
@@ -2291,7 +2339,7 @@ using (var play = System.Diagnostics.Process.Start(psi)!)
 var newLog = File.ReadAllLines(PlaySession.LogPath).Skip(logBefore).ToList();
 newLog.ForEach(l => Console.WriteLine("   log: " + l));
 Check(
-    newLog.Any(l => l.Contains("start Visual Pinball X") && l.Contains("vr=True"))
+    newLog.Any(l => l.Contains("start Visual Pinball X") && l.Contains("mode=Vr"))
         && newLog.Any(l => l.Contains("table exited"))
         && newLog.Any(l => l.Contains("returned to")),
     "launches through the VPX engine, waits for exit, then starts the lobby again"
@@ -2320,7 +2368,7 @@ Check(
     var withStatus = PlaySession.Parse([
         .. PlaySession.BuildArgs(
             fx.MedievalMadness,
-            vr: true,
+            PlayMode.Vr,
             fx.Settings,
             stand,
             [],
@@ -2335,7 +2383,9 @@ Check(
         "status and lobby pid args round-trip"
     );
     Check(
-        PlaySession.Parse([.. PlaySession.BuildArgs(fx.MedievalMadness, vr: true, null, null, [])])
+        PlaySession.Parse([
+            .. PlaySession.BuildArgs(fx.MedievalMadness, PlayMode.Vr, null, null, []),
+        ])
             is { StatusPath: null, LobbyPid: 0 },
         "no status or lobby pid unless asked for"
     );
@@ -2357,7 +2407,7 @@ Check(
     foreach (
         var a in PlaySession.BuildArgs(
             fx.MedievalMadness,
-            vr: true,
+            PlayMode.Vr,
             fx.Settings,
             stand,
             ["/Q", "where.exe"],
@@ -2392,7 +2442,7 @@ Check(
     foreach (
         var a in PlaySession.BuildArgs(
             Path.Combine(root, "no such table.vpx"),
-            vr: true,
+            PlayMode.Vr,
             fx.Settings,
             null,
             [],

@@ -366,6 +366,9 @@ public static class LobbyVideo
             ]
         );
         IniFile.Set(ini, "TableOverride", "ViewCabMode", "2"); // "Window", the cabinet projection autofit works in
+        // FromCapture turns every frame a fixed quarter, so the view must come out unrotated. A player whose cabinet
+        // screen is portrait has ViewCabRotation 90 or 270 (in their ini or a table's own), which would turn it again.
+        IniFile.Set(ini, "TableOverride", "ViewCabRotation", "0");
         // Display outputs off: "Embedded in playfield" would draw the DMD or backglass over the recorded playfield,
         // and a floating or topper window would open during the recording. The plugins stay on (see below).
         IniFile.Set(ini, "Backglass", "BackglassOutput", "0");

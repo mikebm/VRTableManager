@@ -13,7 +13,7 @@
       </Grid.ColumnDefinitions>
       <StackPanel Classes="setupPage">
         <StackPanel Classes="setupHead">
-          <TextBlock Classes="eyebrow" Text="07 · GENERAL" />
+          <TextBlock Classes="eyebrow" Text="08 · GENERAL" />
           <TextBlock Classes="display" FontSize="42" Text="Downloads" />
           <TextBlock Classes="body" Text="Where tables come from, and what happens to the files once they're installed." />
         </StackPanel>

@@ -743,6 +743,10 @@ public static class VpxSetup
     public static string DesktopIniPath(AppSettings s) =>
         Path.Combine(s.VpxDir, "VrTableManager-Desktop.ini");
 
+    /// <summary>The manager's cabinet overrides on top of the player's own VPinballX.ini (<see cref="VpxIniLayers"/>).</summary>
+    public static string CabinetIniPath(AppSettings s) =>
+        Path.Combine(s.VpxDir, "VrTableManager-Cabinet.ini");
+
     /// <summary>
     /// VPX reads [PlayerVR] AskToTurnOn (0 = Enabled, 1 = Autodetect, 2 = Disabled).
     /// These are overrides: the player's own VPinballX.ini stays untouched.
@@ -796,6 +800,39 @@ public static class VpxSetup
         var ini = DesktopIniPath(s);
         SetOverride(ini, "PlayerVR", "AskToTurnOn", "2");
         SetPlugins(s, ini, vr: false);
+    }
+
+    /// <summary>
+    /// Cabinet play: VR off and the same plugins as desktop play, and VPX's cabinet view of the table. Screens aren't
+    /// set unless the player picks them (<see cref="CabinetSetup"/>), so the cabinet's own VPX setup decides them.
+    /// </summary>
+    public static void EnsureCabinetIni(AppSettings s)
+    {
+        var ini = CabinetIniPath(s);
+        var fresh = !File.Exists(ini);
+        SeedCabinetIni(s);
+        if (fresh)
+        {
+            // Only the first time: after that, the view is whatever the player chose.
+            SetOverride(ini, "Player", "BGSet", "1");
+        }
+        SetOverride(ini, "PlayerVR", "AskToTurnOn", "2");
+        SetPlugins(s, ini, vr: false);
+    }
+
+    /// <summary>
+    /// The cabinet lobby used to play tables with the desktop file. For someone who used it
+    /// (<see cref="AppSettings.LobbyCabinetMode"/>), the cabinet file starts as a copy of that one, so nothing
+    /// changes for them.
+    /// </summary>
+    public static void SeedCabinetIni(AppSettings s)
+    {
+        var cabinet = CabinetIniPath(s);
+        var desktop = DesktopIniPath(s);
+        if (s.LobbyCabinetMode && !File.Exists(cabinet) && File.Exists(desktop))
+        {
+            File.Copy(desktop, cabinet);
+        }
     }
 
     static void SetPlugins(AppSettings s, string ini, bool vr)
@@ -967,7 +1004,12 @@ public interface IPinballEngine
     bool ManagesFiles => true;
 
     /// <summary>Starts the table and returns the process whose exit means "back to the picker".</summary>
-    Task<Process> LaunchAsync(AppSettings s, InstalledTable table, bool vr, CancellationToken ct);
+    Task<Process> LaunchAsync(
+        AppSettings s,
+        InstalledTable table,
+        PlayMode mode,
+        CancellationToken ct
+    );
 }
 
 public sealed class VpxEngine : IPinballEngine
@@ -984,11 +1026,11 @@ public sealed class VpxEngine : IPinballEngine
     public Task<Process> LaunchAsync(
         AppSettings s,
         InstalledTable table,
-        bool vr,
+        PlayMode mode,
         CancellationToken ct
     ) =>
         // Off the caller's thread: preparing can copy a large table and wait for PINemHi's monitor.
-        Task.Run(() => Launcher.StartVpx(s, table.TablePath, vr, table.Manifest));
+        Task.Run(() => Launcher.StartVpx(s, table.TablePath, mode, table.Manifest));
 }
 
 public sealed class FuturePinballEngine : IPinballEngine
@@ -1003,9 +1045,9 @@ public sealed class FuturePinballEngine : IPinballEngine
     public Task<Process> LaunchAsync(
         AppSettings s,
         InstalledTable table,
-        bool vr,
+        PlayMode mode,
         CancellationToken ct
-    ) => Task.FromResult(Launcher.StartFp(s, table.TablePath, vr));
+    ) => Task.FromResult(Launcher.StartFp(s, table.TablePath, mode));
 }
 
 public static class Engines
@@ -1026,10 +1068,11 @@ public static class Launcher
     public static Process StartVpx(
         AppSettings s,
         string tablePath,
-        bool vr,
+        PlayMode mode,
         Models.TableManifest? table = null
     )
     {
+        var vr = mode == PlayMode.Vr;
         var exe =
             VpxSetup.FindExe(s)
             ?? throw new InvalidOperationException(
@@ -1060,13 +1103,17 @@ public static class Launcher
             return StartVpxProcess(psi, roomSwitchLaunch, s.UsePupPlugin, pinemhi);
         }
 
-        if (vr)
+        switch (mode)
         {
-            VpxSetup.EnsureVrIni(s);
-        }
-        else
-        {
-            VpxSetup.EnsureDesktopIni(s);
+            case PlayMode.Vr:
+                VpxSetup.EnsureVrIni(s);
+                break;
+            case PlayMode.Cabinet:
+                VpxSetup.EnsureCabinetIni(s);
+                break;
+            default:
+                VpxSetup.EnsureDesktopIni(s);
+                break;
         }
         // Only in this launch's play file, not the overrides: the next table gets its own pick.
         var extra = new List<(string, string, string)>();
@@ -1132,7 +1179,7 @@ public static class Launcher
         }
         var play = VpxIniLayers.Build(
             s,
-            vr,
+            mode,
             extra: extra,
             notKept: notKept,
             // A position the table keeps for itself isn't everyone's, and a height change in the headset is this
@@ -1327,8 +1374,9 @@ public static class Launcher
         return args;
     }
 
-    public static Process StartFp(AppSettings s, string tablePath, bool vr)
+    public static Process StartFp(AppSettings s, string tablePath, PlayMode mode)
     {
+        var vr = mode == PlayMode.Vr;
         var loader = FpSetup.LoaderPath(s, vr);
         if (!File.Exists(loader))
         {
@@ -1341,7 +1389,7 @@ public static class Launcher
 
         if (s.ApplyFpRecommendedSettings)
         {
-            FuturePinballProfile.Apply(vr);
+            FuturePinballProfile.Apply(mode);
         }
 
         return Process.Start(FpStartInfo(s, tablePath, vr))!;

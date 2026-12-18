@@ -38,6 +38,13 @@ public sealed partial class LeaderboardsViewModel(MainViewModel app) : ChildView
     [ObservableProperty]
     public partial bool Installed { get; set; }
 
+    /// <summary>Why PINemHi didn't run in the last game (empty when it did).</summary>
+    [ObservableProperty]
+    public partial string Problem { get; set; } = "";
+
+    /// <summary>Reads what the last game noted; called when the page is shown.</summary>
+    public void RefreshProblem() => Problem = Pinemhi.Problem() ?? "";
+
     [ObservableProperty]
     public partial bool IsInstalling { get; set; }
 
@@ -46,8 +53,7 @@ public sealed partial class LeaderboardsViewModel(MainViewModel app) : ChildView
     async Task Install()
     {
         // A copy of the player's own with a program missing (an antivirus) is repaired where it is.
-        var dir =
-            !Installed && File.Exists(Pinemhi.IniPath(Dir)) ? Dir : PinemhiSetup.DefaultDir;
+        var dir = !Installed && File.Exists(Pinemhi.IniPath(Dir)) ? Dir : PinemhiSetup.DefaultDir;
         if (Pinemhi.IsInstall(dir))
         {
             Dir = dir;
@@ -78,7 +84,9 @@ public sealed partial class LeaderboardsViewModel(MainViewModel app) : ChildView
                 job.Cts.Token
             );
             Dir = dir;
-            job.Finish($"✓ PINemHi {version} installed. Enter your account in Setup → Leaderboards.");
+            job.Finish(
+                $"✓ PINemHi {version} installed. Enter your account in Setup → Leaderboards."
+            );
         }
         catch (OperationCanceledException) when (job.Cts.IsCancellationRequested)
         {
@@ -142,6 +150,7 @@ public sealed partial class LeaderboardsViewModel(MainViewModel app) : ChildView
 
     void ReadInstall()
     {
+        RefreshProblem();
         Installed = Pinemhi.IsInstall(Dir);
         AccountCode = "";
         if (!Installed)
@@ -150,9 +159,9 @@ public sealed partial class LeaderboardsViewModel(MainViewModel app) : ChildView
             Status =
                 Dir.Length == 0
                     ? "Click INSTALL PINEMHI, or choose the folder of a copy you already have."
-                    : File.Exists(Pinemhi.IniPath(Dir))
-                        ? "PINemHi is there but incomplete. Windows Defender may have removed one of its programs; INSTALL PINEMHI or your own download puts it back."
-                        : "That folder doesn't have PINemHi in it (pinemhi_rom_monitor.exe, pinemhi.ini, romfind.ini…).";
+                : File.Exists(Pinemhi.IniPath(Dir))
+                    ? "PINemHi is there but incomplete. Windows Defender may have removed one of its programs; INSTALL PINEMHI or your own download puts it back."
+                : "That folder doesn't have PINemHi in it (pinemhi_rom_monitor.exe, pinemhi.ini, romfind.ini…).";
             return;
         }
 
@@ -219,7 +228,11 @@ public sealed partial class LeaderboardsViewModel(MainViewModel app) : ChildView
         }
 
         item.RefreshPinemhi(Settings);
-        if (choice.Use != false && item.Table.IsVpx && Pinemhi.Unsupported(Settings, item.Table) != null)
+        if (
+            choice.Use != false
+            && item.Table.IsVpx
+            && Pinemhi.Unsupported(Settings, item.Table) != null
+        )
         {
             // A table PINemHi doesn't take yet: its code for a table without a ROM, if pinemhi.com has it for this game.
             await Task.Run(() => PinemhiRomless.LookupAsync(item.Table.Manifest));

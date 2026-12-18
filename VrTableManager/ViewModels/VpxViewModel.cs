@@ -789,6 +789,18 @@ public sealed partial class VpxViewModel(MainViewModel app) : ChildViewModel(app
     }
 
     [RelayCommand]
+    void OpenCabinetIni()
+    {
+        var ini = VpxSetup.CabinetIniPath(Settings);
+        if (!File.Exists(ini))
+        {
+            VpxSetup.EnsureCabinetIni(Settings);
+        }
+
+        Ui.OpenExternal(ini);
+    }
+
+    [RelayCommand]
     void OpenDesktopIni()
     {
         var ini = VpxSetup.DesktopIniPath(Settings);

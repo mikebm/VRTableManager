@@ -37,6 +37,11 @@ public sealed record PinemhiLaunch(
     )
     {
         var name = Path.GetFileName(vpx);
+        if (!s.PinemhiEnabled)
+        {
+            Pinemhi.SetProblem(null); // a note from when it was on is no longer true
+        }
+
         try
         {
             var wanted = table != null && Pinemhi.EnabledFor(s, table);
@@ -243,6 +248,7 @@ public sealed class PinemhiSession
 {
     const string MonitorName = "pinemhi_rom_monitor";
     const string LockName = "VrTableManager.PINemHi";
+    const int ElevationRequired = 740; // ERROR_ELEVATION_REQUIRED
 
     readonly ManualResetEventSlim ready = new();
     readonly ManualResetEventSlim started = new();
@@ -372,9 +378,12 @@ public sealed class PinemhiSession
         // One from another folder is another install the player runs; two would fight over the same window.
         if (Monitors().Any(m => !SameFolder(m.Dir, launch.Dir)))
         {
-            log(
-                "PINemHi: skipped, a monitor from another folder (or run as administrator) is already running"
-            );
+            var unreadable = Monitors().Any(m => m.Dir.Length == 0);
+            var why = unreadable
+                ? "A PINemHi monitor is running that this app can't look at, most likely one started as administrator. Close it (or start it without administrator rights) and scores can be sent from here."
+                : "A PINemHi monitor from another folder is already running. Close it, or choose that folder here, and scores can be sent from here.";
+            log("PINemHi: skipped. " + why);
+            Pinemhi.SetProblem(why);
             return;
         }
 
@@ -393,13 +402,26 @@ public sealed class PinemhiSession
             var logPath = Pinemhi.LogPath(launch.Dir);
             // The player's log stays as it is; only what is added from here on is read as this game's.
             var from = LogLength(logPath);
-            monitor = Process.Start(
-                new ProcessStartInfo(Path.Combine(launch.Dir, Pinemhi.MonitorExe))
-                {
-                    WorkingDirectory = launch.Dir,
-                    UseShellExecute = false,
-                }
-            );
+            try
+            {
+                monitor = Process.Start(
+                    new ProcessStartInfo(Path.Combine(launch.Dir, Pinemhi.MonitorExe))
+                    {
+                        WorkingDirectory = launch.Dir,
+                        UseShellExecute = false,
+                    }
+                );
+            }
+            catch (Win32Exception e) when (e.NativeErrorCode == ElevationRequired)
+            {
+                const string why =
+                    "PINemHi's monitor is set to run as administrator, which this app can't do for it. Right-click pinemhi_rom_monitor.exe, choose Properties, then Compatibility, and untick Run this program as an administrator.";
+                log("PINemHi: skipped. " + why);
+                Pinemhi.SetProblem(why);
+                return;
+            }
+
+            Pinemhi.SetProblem(null);
             if (launch.Title != null && OperatingSystem.IsWindows())
             {
                 window = CreateStandIn("VPinMAME: " + launch.Title);

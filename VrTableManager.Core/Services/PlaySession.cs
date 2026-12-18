@@ -5,7 +5,7 @@ namespace VrTableManager.Services;
 
 /// <summary>
 /// Headless "play a table, then go back" mode, used by the VR lobby:
-/// <c>VrTableManager.exe --play &lt;table&gt; [--vr] [--settings &lt;json&gt;] [--status &lt;json&gt;] [--lobby-pid &lt;pid&gt;]
+/// <c>VrTableManager.exe --play &lt;table&gt; [--vr | --cabinet] [--settings &lt;json&gt;] [--status &lt;json&gt;] [--lobby-pid &lt;pid&gt;]
 /// [--return &lt;exe&gt; [--return-arg &lt;a&gt;]...]</c>.
 /// This launches the table through the same engine the manager's Play button uses, waits for it to exit,
 /// then starts the lobby again. Meanwhile the lobby shows a loading screen in the headset and quits once the
@@ -19,7 +19,7 @@ public static class PlaySession
 
     public static List<string> BuildArgs(
         string tablePath,
-        bool vr,
+        PlayMode mode,
         string? settingsPath,
         string? returnExe,
         IEnumerable<string> returnArgs,
@@ -28,9 +28,14 @@ public static class PlaySession
     )
     {
         var a = new List<string> { PlayFlag, tablePath };
-        if (vr)
+        // Neither is desktop play.
+        if (mode == PlayMode.Vr)
         {
             a.Add("--vr");
+        }
+        else if (mode == PlayMode.Cabinet)
+        {
+            a.Add("--cabinet");
         }
 
         if (!string.IsNullOrEmpty(settingsPath))
@@ -61,7 +66,7 @@ public static class PlaySession
 
     public sealed record Request(
         string TablePath,
-        bool Vr,
+        PlayMode Mode,
         string? SettingsPath,
         string? ReturnExe,
         List<string> ReturnArgs,
@@ -74,7 +79,7 @@ public static class PlaySession
         string? settings = null,
             ret = null,
             status = null;
-        var vr = false;
+        var mode = PlayMode.Desktop;
         var lobbyPid = 0;
         var retArgs = new List<string>();
         for (var i = 2; i < args.Length; i++)
@@ -82,7 +87,10 @@ public static class PlaySession
             switch (args[i])
             {
                 case "--vr":
-                    vr = true;
+                    mode = PlayMode.Vr;
+                    break;
+                case "--cabinet":
+                    mode = PlayMode.Cabinet;
                     break;
                 case "--settings" when i + 1 < args.Length:
                     settings = args[++i];
@@ -101,7 +109,7 @@ public static class PlaySession
                     break;
             }
         }
-        return new Request(args[1], vr, settings, ret, retArgs, status, lobbyPid);
+        return new Request(args[1], mode, settings, ret, retArgs, status, lobbyPid);
     }
 
     public static async Task<int> RunAsync(string[] args)
@@ -130,8 +138,8 @@ public static class PlaySession
                     "Table not found in the manager's folders: " + req.TablePath
                 );
             var engine = Engines.For(table.Manifest.Engine);
-            Log($"start {engine.DisplayName}: {req.TablePath} (vr={req.Vr})");
-            using var proc = await engine.LaunchAsync(s, table, req.Vr, CancellationToken.None);
+            Log($"start {engine.DisplayName}: {req.TablePath} (mode={req.Mode})");
+            using var proc = await engine.LaunchAsync(s, table, req.Mode, CancellationToken.None);
             Status(PlayStatus.Running);
             var stats = PlayStats.PathBeside(req.SettingsPath);
             var started = DateTime.Now;

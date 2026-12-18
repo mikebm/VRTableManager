@@ -13,7 +13,7 @@
       </Grid.ColumnDefinitions>
       <StackPanel Classes="setupPage">
         <StackPanel Classes="setupHead">
-          <TextBlock Classes="eyebrow" Text="09 · GENERAL" />
+          <TextBlock Classes="eyebrow" Text="10 · GENERAL" />
           <TextBlock Classes="display" FontSize="42" Text="Maintenance" />
           <TextBlock Classes="body" Text="When something goes wrong, what's using space, and a backup of what you can't download again." />
         </StackPanel>

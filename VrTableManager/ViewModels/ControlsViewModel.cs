@@ -7,10 +7,7 @@ using VrTableManager.Services;
 namespace VrTableManager.ViewModels;
 
 /// <summary>One VPX action on Setup → VPX controls: its desktop and VR bindings.</summary>
-public sealed partial class ControlRow(
-    VpxKeyMap.Control control,
-    bool firstInGroup
-)
+public sealed partial class ControlRow(VpxKeyMap.Control control, bool firstInGroup)
     : ObservableObject
 {
     public VpxKeyMap.Control Control { get; } = control;
@@ -24,6 +21,9 @@ public sealed partial class ControlRow(
 
     [ObservableProperty]
     public partial string VrKeys { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string CabinetKeys { get; set; } = "";
 
     /// <summary>Waiting for the key to give this action.</summary>
     [ObservableProperty]
@@ -64,6 +64,7 @@ public sealed partial class FuturePinballAnalogRow(
     public string Label { get; } = label;
     public string AxisSetting { get; } = axisSetting;
     public string GainSetting { get; } = gainSetting;
+
     [ObservableProperty]
     public partial IReadOnlyList<string> AxisChoices { get; set; } = axisChoices;
 
@@ -76,7 +77,8 @@ public sealed partial class FuturePinballAnalogRow(
     [ObservableProperty]
     public partial double Gain { get; set; } = gain;
 
-    public string GainDisplay => Gain.ToString("+0.##;-0.##;0.##", System.Globalization.CultureInfo.InvariantCulture);
+    public string GainDisplay =>
+        Gain.ToString("+0.##;-0.##;0.##", System.Globalization.CultureInfo.InvariantCulture);
 
     partial void OnGainChanged(double value) => OnPropertyChanged(nameof(GainDisplay));
 }
@@ -90,9 +92,7 @@ public sealed partial class ControlsViewModel(MainViewModel app) : ChildViewMode
     [
         "Not assigned",
         "Disabled",
-        .. Enumerable
-            .Range(1, FuturePinballGamepad.MaximumButtonNumber)
-            .Select(n => $"Button {n}"),
+        .. Enumerable.Range(1, FuturePinballGamepad.MaximumButtonNumber).Select(n => $"Button {n}"),
     ];
 
     public ObservableCollection<string> FuturePinballProfiles { get; } = [];
@@ -139,10 +139,14 @@ public sealed partial class ControlsViewModel(MainViewModel app) : ChildViewMode
                 );
             }
 
-            if (SelectedFuturePinballProfile is not { } profile
-                || FindFuturePinballBindings(profile) is not { } values)
+            if (
+                SelectedFuturePinballProfile is not { } profile
+                || FindFuturePinballBindings(profile) is not { } values
+            )
             {
-                throw new InvalidOperationException("Choose a Future Pinball controller profile first.");
+                throw new InvalidOperationException(
+                    "Choose a Future Pinball controller profile first."
+                );
             }
 
             FuturePinballGamepadStatus =
@@ -204,7 +208,12 @@ public sealed partial class ControlsViewModel(MainViewModel app) : ChildViewMode
 
     /// <summary>Where a key set here is saved, in <see cref="ControlsTarget"/> order.</summary>
     public string[] ControlsTargets { get; } =
-    ["Desktop and VR play (your own VPinballX.ini)", "VR play only", "Desktop play only"];
+    [
+        "Desktop, VR and cabinet play (your own VPinballX.ini)",
+        "VR play only",
+        "Desktop play only",
+        "Cabinet play only",
+    ];
 
     [ObservableProperty]
     public partial int ControlsTargetIndex { get; set; }
@@ -236,6 +245,7 @@ public sealed partial class ControlsViewModel(MainViewModel app) : ChildViewMode
     {
         ControlsTargetIndex = (int)Settings.ControlsTarget;
         RefreshFuturePinballProfiles();
+        var cabinet = VpxIniLayers.Effective(Settings, PlayMode.Cabinet);
         try
         {
             ControlsSupported = VpxKeyMap.IsSupported(Settings);
@@ -264,6 +274,11 @@ public sealed partial class ControlsViewModel(MainViewModel app) : ChildViewMode
                     c.DefaultKey,
                     d => ControllerName(d, vr)
                 );
+                row.CabinetKeys = VpxKeyMap.Describe(
+                    VpxKeyMap.Value(cabinet, c.Mapping),
+                    c.DefaultKey,
+                    d => ControllerName(d, cabinet)
+                );
             }
         }
         catch (Exception e)
@@ -274,9 +289,7 @@ public sealed partial class ControlsViewModel(MainViewModel app) : ChildViewMode
 
     void RefreshFuturePinballProfiles()
     {
-        Settings.FuturePinballGamepadBindings ??= new(
-            StringComparer.OrdinalIgnoreCase
-        );
+        Settings.FuturePinballGamepadBindings ??= new(StringComparer.OrdinalIgnoreCase);
         IReadOnlyList<string> profiles = FuturePinballGamepad.BuiltInProfiles;
         if (OperatingSystem.IsWindows())
         {
@@ -305,10 +318,7 @@ public sealed partial class ControlsViewModel(MainViewModel app) : ChildViewMode
                 catch (Exception e)
                 {
                     FuturePinballGamepadStatus =
-                        "Couldn't read Future Pinball's "
-                        + profile
-                        + " mappings: "
-                        + e.Message;
+                        "Couldn't read Future Pinball's " + profile + " mappings: " + e.Message;
                 }
             }
 
@@ -332,9 +342,7 @@ public sealed partial class ControlsViewModel(MainViewModel app) : ChildViewMode
             }
         }
 
-        if (
-            !FuturePinballProfiles.SequenceEqual(profiles, StringComparer.OrdinalIgnoreCase)
-        )
+        if (!FuturePinballProfiles.SequenceEqual(profiles, StringComparer.OrdinalIgnoreCase))
         {
             FuturePinballProfiles.Clear();
             foreach (var profile in profiles)
@@ -378,9 +386,11 @@ public sealed partial class ControlsViewModel(MainViewModel app) : ChildViewMode
     }
 
     Dictionary<string, int>? FindFuturePinballBindings(string profileName) =>
-        Settings.FuturePinballGamepadBindings.FirstOrDefault(pair =>
-            pair.Key.Equals(profileName, StringComparison.OrdinalIgnoreCase)
-        ).Value;
+        Settings
+            .FuturePinballGamepadBindings.FirstOrDefault(pair =>
+                pair.Key.Equals(profileName, StringComparison.OrdinalIgnoreCase)
+            )
+            .Value;
 
     void RefreshFuturePinballRows(IReadOnlyDictionary<string, int> settings)
     {
@@ -407,12 +417,7 @@ public sealed partial class ControlsViewModel(MainViewModel app) : ChildViewMode
                 };
                 foreach (var (label, axisSetting, gainSetting) in analogSettings)
                 {
-                    var row = NewAnalogRow(
-                        label,
-                        axisSetting,
-                        gainSetting,
-                        settings
-                    );
+                    var row = NewAnalogRow(label, axisSetting, gainSetting, settings);
                     row.PropertyChanged += SaveFuturePinballAnalogSetting;
                     FuturePinballAnalogRows.Add(row);
                 }
@@ -439,11 +444,7 @@ public sealed partial class ControlsViewModel(MainViewModel app) : ChildViewMode
                 );
                 if (settings.TryGetValue(row.AxisSetting, out var axis))
                 {
-                    row.Axis = FuturePinballGamepad.FormatAxis(
-                        profile,
-                        row.AxisSetting,
-                        axis
-                    );
+                    row.Axis = FuturePinballGamepad.FormatAxis(profile, row.AxisSetting, axis);
                 }
 
                 if (settings.TryGetValue(row.GainSetting, out var gain))
@@ -903,17 +904,18 @@ public sealed partial class ControlsViewModel(MainViewModel app) : ChildViewMode
     /// <summary>" Z also does: Nudge left." when other actions use the input where it now applies, else "".</summary>
     string AlsoDoes(ControlRow row, string input, ControlsTarget target)
     {
-        // The modes the key now applies in: both for "desktop and VR".
+        // The modes the key now applies in: all of them for "desktop and VR".
         var modes = target switch
         {
-            ControlsTarget.VrOnly => new[] { true },
-            ControlsTarget.DesktopOnly => [false],
-            _ => [false, true],
+            ControlsTarget.VrOnly => new[] { PlayMode.Vr },
+            ControlsTarget.DesktopOnly => [PlayMode.Desktop],
+            ControlsTarget.CabinetOnly => [PlayMode.Cabinet],
+            _ => [PlayMode.Desktop, PlayMode.Vr, PlayMode.Cabinet],
         };
         var shared = modes
-            .SelectMany(vr =>
+            .SelectMany(mode =>
                 VpxKeyMap.SharedWith(
-                    VpxIniLayers.Effective(Settings, vr),
+                    VpxIniLayers.Effective(Settings, mode),
                     row.Control.Mapping,
                     input
                 )

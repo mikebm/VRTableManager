@@ -25,6 +25,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     public LobbyMediaViewModel Media { get; }
     public PlayViewModel Play { get; }
     public LobbyViewModel Lobby { get; }
+    public CabinetSetupViewModel Cabinet { get; }
 
     // ---- Setup sections (Downloads, Play and Lobby above have theirs too) ----
     public VpxViewModel Vpx { get; }
@@ -64,6 +65,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
             Media = new(this),
             Play = new(this),
             Lobby = new(this),
+            Cabinet = new(this),
             Vpx = new(this),
             Controls = new(this),
             Headset = new(this),
@@ -174,6 +176,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
         Settings.VpxDir = s.VpxDir; // a restored folder is kept as it is, even an older VPX (Setup warns)
         Settings.TablesDir = s.TablesDir; // Setup's table folder list only shows these, it doesn't copy them back
         Settings.OtherTablesDirs = s.OtherTablesDirs;
+        Settings.LastPlayMode = s.LastPlayMode;
         Settings.LobbyPlayfieldScreen = s.LobbyPlayfieldScreen; // their lists are refilled without saving
         Settings.LobbyBackboxScreen = s.LobbyBackboxScreen;
         foreach (var c in _children)

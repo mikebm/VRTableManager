@@ -86,32 +86,6 @@
           </StackPanel>
         </Border>
 
-        <!-- A virtual pinball cabinet (CabinetLobby): the flat lobby on the playfield, art on the backbox. -->
-        <Border Classes="panel">
-          <StackPanel Spacing="10">
-            <TextBlock Classes="h2" Text="Pinball cabinet" />
-            <CheckBox IsChecked="{Binding LobbyCabinetMode}"
-                      Content="This is a pinball cabinet: show the lobby on its screens, without a headset"
-                      ToolTip.Tip="The lobby fills the playfield screen and the backbox shows the picked table's backglass. Tables play as they're set up for your cabinet in VPX, and the lobby always waits, open, behind them. LAUNCH IN VR on My Tables still opens the lobby in a headset." />
-            <StackPanel Spacing="10" IsVisible="{Binding LobbyCabinetMode}">
-              <Grid ColumnDefinitions="210,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="10">
-                <TextBlock Text="Playfield screen" VerticalAlignment="Center" FontWeight="SemiBold" />
-                <ComboBox Grid.Column="1" Width="320" ItemsSource="{Binding PlayfieldScreenChoices}" SelectedIndex="{Binding PlayfieldScreenIndex}" />
-                <TextBlock Grid.Row="1" Text="Turn the picture" VerticalAlignment="Center" FontWeight="SemiBold" />
-                <ComboBox Grid.Row="1" Grid.Column="1" Width="320" ItemsSource="{Binding RotationChoices}" SelectedIndex="{Binding RotationIndex}"
-                          ToolTip.Tip="If the lobby lies on its side on the playfield, turn it. Leave it at none when Windows already shows that screen as portrait." />
-                <TextBlock Grid.Row="2" Text="Backbox screen" VerticalAlignment="Center" FontWeight="SemiBold" />
-                <ComboBox Grid.Row="2" Grid.Column="1" Width="320" ItemsSource="{Binding BackboxScreenChoices}" SelectedIndex="{Binding BackboxScreenIndex}" />
-              </Grid>
-              <WrapPanel>
-                <Button Classes="small" Content="CREATE DESKTOP SHORTCUTS" Margin="0,0,8,0" Command="{Binding CreateLobbyShortcutsCommand}"
-                        ToolTip.Tip="Two shortcuts that start the lobby straight away, one for the cabinet's screens and one for VR. Put the cabinet one in your Startup folder to boot into the lobby." />
-              </WrapPanel>
-              <TextBlock Classes="mono" TextWrapping="Wrap" Text="{Binding ShortcutStatus}" />
-            </StackPanel>
-          </StackPanel>
-        </Border>
-
         <Border Classes="panel">
           <StackPanel Spacing="10">
             <TextBlock Classes="h2" Text="Starting tables" />
@@ -226,7 +200,7 @@
           </StackPanel>
         </Border>
 
-        <Button Classes="small setupNext" Content="NEXT: DOWNLOADS  ›" Command="{Binding App.ShowSetupSectionCommand}" CommandParameter="downloads" />
+        <Button Classes="small setupNext" Content="NEXT: PINBALL CABINET  ›" Command="{Binding App.ShowSetupSectionCommand}" CommandParameter="cabinet" />
       </StackPanel>
     </Grid>
   </ScrollViewer>

@@ -12,27 +12,32 @@
   <DockPanel>
     <StackPanel DockPanel.Dock="Top" Margin="28,14,28,6" Spacing="10">
       <!-- One line: title and count, buttons on the right. How Play works is the title's tooltip. -->
-      <Grid ColumnDefinitions="*,Auto">
+      <Grid ColumnDefinitions="Auto,*">
         <StackPanel Orientation="Horizontal" Spacing="14" VerticalAlignment="Center"
-                    ToolTip.Tip="Hit Play in VR, then put your headset on. This window gets out of the way and comes back when the table closes, so you can pick the next one.">
+                    ToolTip.Tip="Pick VR, Desktop or Cabinet, then hit Play. For VR, put your headset on. This window gets out of the way and comes back when the table closes, so you can pick the next one.">
           <TextBlock Classes="h2" Text="My Tables" VerticalAlignment="Center" />
           <TextBlock Classes="eyebrow" Text="{Binding InstalledTotal, StringFormat='{}{0} INSTALLED'}" VerticalAlignment="Center" />
+          <ListBox Classes="segmented" ItemsSource="{Binding App.Play.ModeChoices}" SelectedItem="{Binding App.Play.SelectedMode}" VerticalAlignment="Center">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:PlayModeChoice">
+                <TextBlock Text="{Binding Label}" ToolTip.Tip="{Binding Tip}" />
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
         </StackPanel>
-        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-          <Button Content="＋  ADD A TABLE FILE…" Command="{Binding AddTableFileCommand}"
+        <!-- Wraps onto a second line in a narrow window, rather than covering the switcher. -->
+        <WrapPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="10,0,-10,-6">
+          <Button Margin="0,0,10,6" Content="＋  ADD A TABLE FILE…" Command="{Binding AddTableFileCommand}"
                   ToolTip.Tip="Install a table zip (or .vpx / .fpt) you already downloaded yourself" />
-          <Button Content="⟳  RESCAN" Command="{Binding RefreshInstalledCommand}" />
-          <Button Content="◆  GET LOBBY MEDIA" Command="{Binding App.Media.GetAllLobbyMediaCommand}" IsVisible="{Binding !App.Media.IsBatchRecording}"
+          <Button Margin="0,0,10,6" Content="⟳  RESCAN" Command="{Binding RefreshInstalledCommand}" />
+          <Button Margin="0,0,10,6" Content="◆  GET LOBBY MEDIA" Command="{Binding App.Media.GetAllLobbyMediaCommand}" IsVisible="{Binding !App.Media.IsBatchRecording}"
                   ToolTip.Tip="For every table shown: fills in what's missing of its playfield video, loading video, attract audio and wheel art from the catalog's media packs, then can record playfield videos in VPX for the rest. Search or filter first to do only some tables." />
-          <Button Content="{Binding App.Media.BatchRecordingText}" Command="{Binding App.Media.StopBatchRecordingCommand}" IsVisible="{Binding App.Media.IsBatchRecording}"
+          <Button Margin="0,0,10,6" Content="{Binding App.Media.BatchRecordingText}" Command="{Binding App.Media.StopBatchRecordingCommand}" IsVisible="{Binding App.Media.IsBatchRecording}"
                   ToolTip.Tip="Stops the table that's being done (its download or VPX recording) and skips the rest" />
-          <Button Content="LAUNCH IN VR" Command="{Binding App.Lobby.LaunchVrLobbyCommand}"
-                  IsVisible="{Binding App.Lobby.LobbyCabinetMode}" IsEnabled="{Binding !App.Lobby.IsLobbyRunning}"
-                  ToolTip.Tip="The same lobby in your headset, for when you're wearing it" />
-          <Button Classes="primary" Content="{Binding App.Lobby.LaunchLobbyText}" Command="{Binding App.Lobby.LaunchLobbyCommand}"
+          <Button Margin="0,0,10,6" Classes="primary" Content="{Binding App.Lobby.LaunchLobbyText}" Command="{Binding App.Lobby.LaunchLobbyCommand}"
                   IsEnabled="{Binding !App.Lobby.IsLobbyRunning}"
                   ToolTip.Tip="Pick and play tables in the lobby: in your headset, or on a pinball cabinet's screens. First time: downloads Godot (117 MB) and builds the lobby." />
-        </StackPanel>
+        </WrapPanel>
       </Grid>
       <TextBlock Foreground="{StaticResource Lamp}" FontWeight="SemiBold" Text="{Binding PlayStatus}" TextWrapping="Wrap"
                  IsVisible="{Binding PlayStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />

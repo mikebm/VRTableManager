@@ -11,7 +11,7 @@
       </Grid.ColumnDefinitions>
       <StackPanel Classes="setupPage">
         <StackPanel Classes="setupHead">
-          <TextBlock Classes="eyebrow" Text="13 · OTHER" />
+          <TextBlock Classes="eyebrow" Text="14 · OTHER" />
           <TextBlock Classes="display" FontSize="42" Text="Leaderboards" />
           <TextBlock Classes="body" TextWrapping="Wrap"
                      Text="Optional online high scores through PINemHi (pinemhi.com), a free community service for Visual Pinball." />
@@ -31,6 +31,8 @@
               <Button Grid.Column="1" Content="BROWSE" Margin="8,0,0,0" Command="{Binding BrowseCommand}" />
             </Grid>
             <TextBlock Classes="body" TextWrapping="Wrap" Text="{Binding Status}" />
+            <TextBlock Classes="body" Foreground="{StaticResource Lamp}" TextWrapping="Wrap"
+                       Text="{Binding Problem}" IsVisible="{Binding Problem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
             <TextBlock Classes="h2" Text="Your account" Margin="0,8,0,0" />
             <TextBlock Classes="muted" TextWrapping="Wrap"
                        Text="Scores are sent under a pinemhi.com name. CREATE AN ACCOUNT opens the site's page for choosing one; enter the name and the code it gives you here." />

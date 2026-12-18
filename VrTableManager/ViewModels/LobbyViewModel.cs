@@ -267,11 +267,7 @@ public sealed partial class LobbyViewModel(MainViewModel app) : ChildViewModel(a
     /// the table) and is restarted afterwards, so this waits until neither is running.
     /// </summary>
     [RelayCommand]
-    Task LaunchLobbyAsync() => RunLobbyAsync(LobbyCabinetMode);
-
-    /// <summary>The headset lobby, on a cabinet set up to start the flat one.</summary>
-    [RelayCommand]
-    Task LaunchVrLobbyAsync() => RunLobbyAsync(cabinet: false);
+    Task LaunchLobbyAsync() => RunLobbyAsync(CabinetPlay);
 
     async Task RunLobbyAsync(bool cabinet)
     {

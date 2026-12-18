@@ -99,6 +99,10 @@ static class LobbyVideoChecks
             "recording settings: VR off, cabinet view, 1280x720 window, sound off, plugins as for VR play"
         );
         yield return (
+            v[("TableOverride", "ViewCabRotation")] == "0",
+            "recording settings: the cabinet view is unrotated, whatever the player's own rotation"
+        );
+        yield return (
             LobbyVideo
                 .CaptureArgs(ini, @"C:\t\x.vpx")
                 .SequenceEqual(["-Ini", ini, "-CaptureAttract", "180", "15", @"C:\t\x.vpx"]),

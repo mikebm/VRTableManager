@@ -13,7 +13,7 @@
       </Grid.ColumnDefinitions>
       <StackPanel Classes="setupPage">
         <StackPanel Classes="setupHead">
-          <TextBlock Classes="eyebrow" Text="12 · OTHER" />
+          <TextBlock Classes="eyebrow" Text="13 · OTHER" />
           <TextBlock Classes="display" FontSize="42" Text="Pinball FX &amp; M" />
           <TextBlock Classes="body" Text="Optional Zen pinball games, launched in VR through UEVR." />
         </StackPanel>

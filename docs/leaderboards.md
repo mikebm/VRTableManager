@@ -42,7 +42,7 @@ PINemHi's monitor takes its hotkeys away from every program while it runs. While
 
 The app also changes `VP=` (the nvram folder) to the table's own, because PINemHi reads only one folder; for a table without a ROM it changes `USER=` instead. All of these are put back after the game, or the next time VR Table Manager starts if a game ended in a crash. The first time, your `pinemhi.ini` is copied to `pinemhi.ini.vrtm-backup`.
 
-If a PINemHi monitor from another folder is already running, the app leaves it alone and sends nothing for that game. If you keep the monitor running yourself from the folder you chose (at sign-in, or from a front end), it's stopped for the game and started again afterwards with your settings.
+If a PINemHi monitor from another folder is already running, or one the app can't look at (started as administrator), the app leaves it alone and sends nothing for that game. If the monitor in your PINemHi folder is set to run as administrator (its Compatibility tab), the app can't start it either. In both cases Setup → Leaderboards says so, and tells you what to change. If you keep the monitor running yourself from the folder you chose (at sign-in, or from a front end), it's stopped for the game and started again afterwards with your settings.
 
 ## Seeing the leaderboards
 

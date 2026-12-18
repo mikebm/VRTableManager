@@ -295,10 +295,22 @@ public sealed class AppSettings
     public bool LobbyStaysOpen { get; set; } = true;
 
     /// <summary>
-    /// A virtual pinball cabinet: LAUNCH VR LOBBY starts the lobby flat on the playfield screen, with the picked
-    /// table's backglass on the backbox screen, and tables play as normal cabinet tables. VR stays a button away.
+    /// From versions that had a "this is a pinball cabinet" box. Not shown any more: it only starts someone who
+    /// ticked it in cabinet play, and copies their desktop settings into the cabinet file once
+    /// (<see cref="VpxSetup.SeedCabinetIni"/>).
     /// </summary>
     public bool LobbyCabinetMode { get; set; }
+
+    /// <summary>The play mode last picked on My Tables. Null until one is picked.</summary>
+    public PlayMode? LastPlayMode { get; set; }
+
+    /// <summary>
+    /// The mode tables are played in: the last one picked, else VR (cabinet play for someone who had ticked the old
+    /// cabinet box).
+    /// </summary>
+    [JsonIgnore]
+    public PlayMode CurrentPlayMode =>
+        LastPlayMode ?? (LobbyCabinetMode ? PlayMode.Cabinet : PlayMode.Vr);
 
     /// <summary>
     /// How far the cabinet lobby turns its picture clockwise (0, 90 or 270), for a playfield screen that Windows

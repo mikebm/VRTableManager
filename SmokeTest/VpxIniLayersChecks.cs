@@ -281,6 +281,97 @@ static class VpxIniLayersChecks
             var bloomBefore = d.GetValueOrDefault(("Player", "ForceBloomOff"));
             s.DesktopBloomOff = true;
             var bloomOff = VpxIniLayers.Build(s, vr: false);
+            // Cabinet play: a file of its own, started from the desktop one on a cabinet, without desktop's bloom switch.
+            s.LobbyCabinetMode = true;
+            IniFile.SetMany(VpxSetup.DesktopIniPath(s), "Player", [("SoundVolume", "37")]);
+            VpxSetup.EnsureCabinetIni(s);
+            IniFile.SetMany(VpxSetup.DesktopIniPath(s), "Player", [("SoundVolume", "12")]);
+            VpxSetup.EnsureCabinetIni(s);
+            var cabinetPlay = IniFile.Read(VpxIniLayers.Build(s, PlayMode.Cabinet).Path);
+            results.Add(
+                (
+                    cabinetPlay.GetValueOrDefault(("Player", "SoundVolume")) == "37"
+                        && cabinetPlay.GetValueOrDefault(("PlayerVR", "AskToTurnOn")) == "2"
+                        && cabinetPlay.GetValueOrDefault(("Player", "ForceBloomOff")) != "1",
+                    "cabinet play has its own settings file, copied from the desktop one once"
+                )
+            );
+            File.Delete(VpxSetup.CabinetIniPath(s));
+            // The cabinet page: the view and the screens, saved in the cabinet file; the cabinet view starts on.
+            var cabinetFile = VpxSetup.CabinetIniPath(s);
+            var viewOnFirst = CabinetSetup.ReadCabinetView(s);
+            CabinetSetup.SaveMeasure(s, "ScreenWidth", 120.5m);
+            CabinetSetup.SaveMeasure(s, "ScreenPlayerZ", 500m);
+            CabinetSetup.SaveAutofit(s, 2);
+            CabinetSetup.SaveWindow(
+                s,
+                CabinetWindow.Backglass,
+                new WindowSetup(1, "Test TV [1920, 0]", true, 270)
+            );
+            CabinetSetup.SaveWindow(s, CabinetWindow.Dmd, new WindowSetup(1, "", false, 0));
+            CabinetSetup.SaveWindow(
+                s,
+                CabinetWindow.Playfield,
+                new WindowSetup(1, "Test TV [0, 0]", true, 0)
+            );
+            var saved = IniFile.Read(cabinetFile);
+            var back = CabinetSetup.ReadWindow(s, CabinetWindow.Backglass);
+            results.Add(
+                (
+                    viewOnFirst
+                        && saved.GetValueOrDefault(("Player", "BGSet")) == "1"
+                        && CabinetSetup.ReadCabinetView(s)
+                        && CabinetSetup.ReadMeasure(s, "ScreenWidth") == 120.5m
+                        && CabinetSetup.ReadMeasure(s, "ScreenPlayerZ") == 100m
+                        && CabinetSetup.ReadAutofit(s) == 2
+                        && back == new WindowSetup(1, "Test TV [1920, 0]", true, 270)
+                        && saved.GetValueOrDefault(("Backglass", "BackglassOutput")) == "1"
+                        && saved.GetValueOrDefault(("Player", "PlayfieldDisplay"))
+                            == "Test TV [0, 0]"
+                        && saved.GetValueOrDefault(("Player", "PlayfieldFullScreen")) == "1"
+                        && saved.GetValueOrDefault(("Plugin.ScoreView", "Enable")) == "1"
+                        && !File.ReadAllText(VpxSetup.DesktopIniPath(s))
+                            .Contains("BackglassOutput"),
+                    "cabinet page: the view and each window's screen are saved in the cabinet file only"
+                )
+            );
+            CabinetSetup.SaveCabinetView(s, false);
+            var viewOff = !CabinetSetup.ReadCabinetView(s);
+            VpxSetup.EnsureCabinetIni(s);
+            results.Add(
+                (
+                    viewOff && !CabinetSetup.ReadCabinetView(s),
+                    "cabinet page: the cabinet view stays off once it's been turned off"
+                )
+            );
+            File.Delete(cabinetFile);
+            results.Add(
+                (
+                    Displays.All().All(m => m.Id.EndsWith($"[{m.X}, {m.Y}]") && m.Width > 0),
+                    "displays: each monitor is named the way VPX saves it"
+                )
+            );
+            var asked = PlaySession.Parse([
+                .. PlaySession.BuildArgs("t.vpx", PlayMode.Cabinet, null, null, []),
+            ]);
+            results.Add(
+                (
+                    asked.Mode == PlayMode.Cabinet
+                        && s.CurrentPlayMode == PlayMode.Cabinet
+                        && new AppSettings().CurrentPlayMode == PlayMode.Vr
+                        && new AppSettings { LastPlayMode = PlayMode.Cabinet }.CurrentPlayMode
+                            == PlayMode.Cabinet
+                        && new AppSettings
+                        {
+                            LastPlayMode = PlayMode.Vr,
+                            LobbyCabinetMode = true,
+                        }.CurrentPlayMode == PlayMode.Vr
+                        && new AppSettings { LastPlayMode = PlayMode.Desktop }.CurrentPlayMode
+                            == PlayMode.Desktop,
+                    "the play mode is passed to --play, and the old cabinet box only picks the first mode"
+                )
+            );
+            s.LobbyCabinetMode = false;
             var bloomForced = IniFile
                 .Read(bloomOff.Path)
                 .GetValueOrDefault(("Player", "ForceBloomOff"));

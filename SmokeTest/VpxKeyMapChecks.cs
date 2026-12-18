@@ -122,6 +122,29 @@ static class VpxKeyMapChecks
                 "keymap: desktop only writes the desktop file"
             );
 
+            // Cabinet only: the cabinet file, started from the desktop one, and nothing else.
+            var cabinetIni = VpxSetup.CabinetIniPath(s);
+            var desktopBefore = File.ReadAllText(desktopIni);
+            var vrBefore = File.ReadAllText(vrIni);
+            VpxKeyMap.Set(s, "Start", 6, ControlsTarget.CabinetOnly);
+            yield return (
+                Get(cabinetIni, "Start") == "Key;6"
+                    && VpxKeyMap.Value(VpxIniLayers.Effective(s, PlayMode.Cabinet), "Start")
+                        == "Key;6"
+                    && File.ReadAllText(own) == ownBefore
+                    && File.ReadAllText(desktopIni) == desktopBefore
+                    && File.ReadAllText(vrIni) == vrBefore,
+                "keymap: cabinet only writes the cabinet file"
+            );
+            // Every mode: the cabinet file too, once it exists.
+            VpxKeyMap.Set(s, "LeftMagna", 20, ControlsTarget.Everywhere);
+            yield return (
+                VpxKeyMap.Value(VpxIniLayers.Effective(s, PlayMode.Cabinet), "LeftMagna")
+                    == "Key;20",
+                "keymap: a key saved for every mode reaches the cabinet's too"
+            );
+            File.Delete(cabinetIni);
+
             IniFile.Set(vrIni, VpxInput.Section, "Devices", "OpenXR");
             VpxKeyMap.Set(s, "Tilt", 23, ControlsTarget.VrOnly);
             yield return (

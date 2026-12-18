@@ -382,10 +382,12 @@ public class ZenUevrEngine(ZenGame game) : IPinballEngine
     public async Task<Process> LaunchAsync(
         AppSettings s,
         InstalledTable table,
-        bool vr,
+        PlayMode mode,
         CancellationToken ct
     )
     {
+        // A cabinet plays the game flat, as desktop play does: the game has its own cabinet settings.
+        var vr = mode == PlayMode.Vr;
         var found =
             PfxSetup.Detect(Game)
             ?? throw new InvalidOperationException(

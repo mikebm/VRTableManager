@@ -55,6 +55,9 @@ public interface IUiHost
 
     /// <summary>The monitors, in desktop pixels.</summary>
     IReadOnlyList<VrTableManager.Lobby.CabinetScreen> Screens();
+
+    /// <summary>Shows each monitor's number and name on it for a few seconds, to tell which is which.</summary>
+    void ShowScreenLabels(IReadOnlyList<VrTableManager.Services.Display> displays);
     void HideForPlay();
     void ShowAfterPlay();
     void OpenExternal(string pathOrUrl);

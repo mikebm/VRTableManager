@@ -293,7 +293,12 @@ public partial class Main : Node3D
         Library = LobbyLibrary.Load(Settings);
         try
         {
-            _cabinet = CabinetButtons.Load(Settings, vr: !_onCabinet);
+            if (_onCabinet)
+            {
+                VpxSetup.SeedCabinetIni(Settings); // so its controls are read before the first table
+            }
+
+            _cabinet = CabinetButtons.Load(Settings, _onCabinet ? PlayMode.Cabinet : PlayMode.Vr);
             GD.Print("Cabinet buttons: " + _cabinet.Describe());
             foreach (var id in Input.GetConnectedJoypads())
             {
@@ -499,8 +504,11 @@ public partial class Main : Node3D
         {
             _xr = xr;
             // Virtual Desktop opens its menu when Menu is held, so holding it alone mustn't quit the lobby there.
-            _menuHoldIsTaken = xr!.GetSystemInfo().TryGetValue("XRRuntimeName", out var runtime)
-                && runtime.AsString().StartsWith("VirtualDesktop", StringComparison.OrdinalIgnoreCase);
+            _menuHoldIsTaken =
+                xr!.GetSystemInfo().TryGetValue("XRRuntimeName", out var runtime)
+                && runtime
+                    .AsString()
+                    .StartsWith("VirtualDesktop", StringComparison.OrdinalIgnoreCase);
             GetViewport().UseXR = true;
             DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled); // the headset paces frames
             // Cabinet boards that act as a keyboard (PinOne, Pinscape…) only reach the focused window, and the
@@ -2298,7 +2306,8 @@ public partial class Main : Node3D
                 Palette.Dmd,
                 Palette.DmdPanel,
                 // No fade in passthrough: see-through text would take on the key colour.
-                PassthroughOn ? (_flashTime > 0 ? 1f : 0f)
+                PassthroughOn
+                    ? (_flashTime > 0 ? 1f : 0f)
                     : Mathf.Clamp((float)(_flashTime / _flashFade), 0f, 0.85f)
             );
         }
@@ -2319,7 +2328,8 @@ public partial class Main : Node3D
                 _heightLabel,
                 Colors.White,
                 Colors.Black,
-                PassthroughOn ? (_heightShow > 0 ? 1f : 0f)
+                PassthroughOn
+                    ? (_heightShow > 0 ? 1f : 0f)
                     : Mathf.Clamp((float)_heightShow / 0.4f, 0f, 1f)
             );
         }

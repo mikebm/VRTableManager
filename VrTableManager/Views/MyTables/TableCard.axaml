@@ -96,10 +96,6 @@
                   IsEnabled="{Binding !IsBusy}" Command="{Binding Owner.Library.ReinstallCommand}" CommandParameter="{Binding}" />
           <WrapPanel Margin="0,4,0,0">
             <Panel IsVisible="{Binding !Compact}">
-              <Button Classes="small" Content="DESKTOP" Margin="0,0,6,6" IsVisible="{Binding CanPlayDesktop}"
-                      Command="{Binding Owner.Play.PlayDesktopCommand}" CommandParameter="{Binding}" />
-            </Panel>
-            <Panel IsVisible="{Binding !Compact}">
               <Button Classes="small primary" Content="GET ROM" Margin="0,0,6,6" IsVisible="{Binding CanGetRom}"
                       ToolTip.Tip="Download this table's ROM from the catalog (usually VPForums) and install it"
                       IsEnabled="{Binding !IsBusy}" Command="{Binding Owner.Roms.GetRomCommand}" CommandParameter="{Binding}" />
@@ -166,17 +162,33 @@
           <Grid ColumnDefinitions="*,Auto" Margin="0,4,0,0">
             <Button Grid.Column="0" Classes="primary" Content="{Binding Owner.Library.PlayLabel}" IsVisible="{Binding CanPlay}"
                     HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                    Command="{Binding Owner.Play.PlayVrCommand}" CommandParameter="{Binding}" />
+                    Command="{Binding Owner.Play.PlayCommand}" CommandParameter="{Binding}" />
           <Button Grid.Column="1" Classes="small" Content="⋯" FontSize="20" Padding="12,0" Margin="8,0,0,0" VerticalAlignment="Stretch" VerticalContentAlignment="Center" ToolTip.Tip="More: add-ons, collections, VR lobby media, artwork, table settings, folders">
             <Button.Flyout>
               <MenuFlyout Placement="BottomEdgeAlignedLeft">
-                <!-- Grouped: what the card's buttons do (compact cards only), add-ons, VR lobby media, artwork,
+                <!-- Grouped: playing in the other modes, what the card's buttons do (compact cards only), add-ons, VR lobby media, artwork,
                      the table's own settings, then folders and pages. Each group is a sub-menu. -->
+                <MenuItem Header="Play in VR" Command="{Binding Owner.Play.PlayVrCommand}" CommandParameter="{Binding}">
+                <MenuItem.IsVisible>
+                  <MultiBinding Converter="{x:Static BoolConverters.And}">
+                    <Binding Path="CanPlay" />
+                    <Binding Path="Owner.Play.ShowPlayVr" />
+                  </MultiBinding>
+                </MenuItem.IsVisible>
+                </MenuItem>
                 <MenuItem Header="Play on desktop" Command="{Binding Owner.Play.PlayDesktopCommand}" CommandParameter="{Binding}">
                 <MenuItem.IsVisible>
                   <MultiBinding Converter="{x:Static BoolConverters.And}">
-                    <Binding Path="Compact" />
                     <Binding Path="CanPlayDesktop" />
+                    <Binding Path="Owner.Play.ShowPlayDesktop" />
+                  </MultiBinding>
+                </MenuItem.IsVisible>
+                </MenuItem>
+                <MenuItem Header="Play on cabinet" Command="{Binding Owner.Play.PlayCabinetCommand}" CommandParameter="{Binding}">
+                <MenuItem.IsVisible>
+                  <MultiBinding Converter="{x:Static BoolConverters.And}">
+                    <Binding Path="CanPlay" />
+                    <Binding Path="Owner.Play.ShowPlayCabinet" />
                   </MultiBinding>
                 </MenuItem.IsVisible>
                 </MenuItem>

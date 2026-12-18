@@ -151,7 +151,9 @@ public static partial class Pinemhi
 
             // Our own copy of PINemHi's code is left out: it's not the table's call to romsub.exe.
             var name = RomlessNameIn(
-                PinemhiRomless.Without(source == vpx ? RomAudio.Script(vpx) : File.ReadAllText(sidecar))
+                PinemhiRomless.Without(
+                    source == vpx ? RomAudio.Script(vpx) : File.ReadAllText(sidecar)
+                )
             );
             lock (Romless)
             {
@@ -217,6 +219,40 @@ public static partial class Pinemhi
         }
 
         WriteIni(IniPath(dir), "user", values);
+    }
+
+    // ---- A problem the last game ran into ----
+
+    static string ProblemPath => Path.Combine(AppSettings.DataDir, "pinemhi-problem.txt");
+
+    /// <summary>What kept PINemHi from running in the last game, for Setup to show; null when it ran fine.</summary>
+    public static string? Problem()
+    {
+        try
+        {
+            return File.Exists(ProblemPath) ? File.ReadAllText(ProblemPath).Trim() : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Notes a problem for Setup to show, or clears it with null.</summary>
+    public static void SetProblem(string? text)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                File.Delete(ProblemPath);
+            }
+            else
+            {
+                File.WriteAllText(ProblemPath, text);
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 
     // ---- Settings changed while a table plays ----
@@ -288,7 +324,10 @@ public static partial class Pinemhi
             .Select(x => new Change(x.Item1, x.Item2, Value(ini, x.Item1, x.Item2), x.Item3))
             .Where(c => c.Before != c.Written)
             .ToList();
-        PlayStats.WriteAtomic(StatePath, JsonSerializer.Serialize(new Changes(dir, changes, restart)));
+        PlayStats.WriteAtomic(
+            StatePath,
+            JsonSerializer.Serialize(new Changes(dir, changes, restart))
+        );
         // Every wanted key, changed or not: that also mends a line left as "Key = value".
         foreach (var section in wanted.GroupBy(x => x.Item1))
         {
