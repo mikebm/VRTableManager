@@ -81,6 +81,19 @@ public static partial class TableFileMatch
 
     static List<string> NameWords(string s) => Words(s).Where(w => !Noise.Contains(w)).ToList();
 
+    [GeneratedRegex(@"\([^)]*\)|\[[^\]]*\]")]
+    private static partial Regex Bracketed();
+
+    /// <summary>
+    /// The words of a file name that name the game: not what's in brackets ("(Bally 1995)", "[VR]"), versions
+    /// ("2.0.1", "v2"), years or <see cref="Noise"/>. "Attack from Mars (Bally 1995) VPW v2.0" → attack, from, mars.
+    /// Other numbers stay: "Terminator 2" isn't "Terminator 3".
+    /// </summary>
+    public static List<string> TitleWords(string name) =>
+        NameWords(VersionNumber().Replace(Bracketed().Replace(name, " "), " "))
+            .Where(w => !IsYear(w) && !(w.Length > 1 && w[0] == 'v' && w[1..].All(char.IsDigit)))
+            .ToList();
+
     /// <summary>A machine year in a file name ("Stern 2014"), to tell a remake from the original.</summary>
     static bool IsYear(string w) =>
         w.Length == 4 && int.TryParse(w, out var y) && y is >= 1930 and <= 2039;

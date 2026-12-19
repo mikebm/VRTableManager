@@ -6,9 +6,11 @@ namespace VrTableManager.Services;
 /// Links a table that didn't come from the catalog (copied in by Import tables, or by an older version of it)
 /// to its catalog game, so it gets the catalog's picture, backglass, add-ons and rules. Only links when sure:
 /// <list type="bullet">
-/// <item>the table's ROM is listed for a catalog game whose name also matches the table's file or folder, or</item>
+/// <item>the table's ROM (or its parent set) is listed for a catalog game whose name also matches the table's file or
+/// folder, or</item>
 /// <item>the name alone matches one game clearly better than any other.</item>
 /// </list>
+/// When the file and folder names don't do it, a VPX table's Table Info name is tried the same way (see FindFor).
 /// <see cref="TryLink"/> (automatic, after every scan) never sets the table file id: a wrong version shows updates
 /// that aren't. <see cref="AutoLink"/> (when you ask: AUTO-LINK, or after Import tables) also links the version
 /// of VPX tables when <see cref="TableFileGuess"/> is sure of it.
@@ -16,7 +18,7 @@ namespace VrTableManager.Services;
 public static class CatalogLink
 {
     /// <summary>Bump when matching learns something new, so unlinked tables are tried again.</summary>
-    public const int Version = 2;
+    public const int Version = 3;
 
     /// <summary>Score the name alone needs (see <see cref="TableFileMatch.Score"/>; 1 ≈ every word of the game's name).</summary>
     const double NameOnly = 0.9;
@@ -86,6 +88,41 @@ public static class CatalogLink
     }
 
     /// <summary>
+    /// <see cref="Find"/> for an installed table: by its ROMs and their parent sets (a clone such as afm_113b is the
+    /// same machine as afm_113), and by <paramref name="names"/>. When those don't settle it, a VPX table is tried
+    /// by the name in its Table Info as well (VPX's Table Info dialog; <paramref name="info"/> when it's been read
+    /// already): "AFM_VPW.vpx" often says "Attack from Mars" inside. Only as a fallback, as a retheme can keep its
+    /// donor's name there.
+    /// </summary>
+    static VpsGame? FindFor(
+        InstalledTable t,
+        IReadOnlyList<string> names,
+        IReadOnlyList<VpsGame> games,
+        bool futurePinball = false,
+        TableFileGuess.TableInfo? info = null
+    )
+    {
+        var m = t.Manifest;
+        List<string> roms = [.. m.RomNames, .. m.RomParents];
+        if (Find(roms, names, games, futurePinball) is { } game)
+        {
+            return game;
+        }
+        if (futurePinball || !t.IsVpx)
+        {
+            return null;
+        }
+        var tableName = (info ?? TableFileGuess.ReadInfo(t.TablePath))?.Name;
+        if (string.IsNullOrWhiteSpace(tableName))
+        {
+            return null;
+        }
+        // Find takes file names: "AC/DC" mustn't lose "AC/" as a folder, nor "Flash 2.0" its ".0" as an extension.
+        var asFile = tableName.Replace('/', ' ').Replace('\\', ' ') + ".vpx";
+        return Find(roms, [asFile], games);
+    }
+
+    /// <summary>
     /// Tries to link an unlinked VPX or Future Pinball table and records that it tried. Returns true when the manifest changed
     /// (linked, or only marked as tried) and should be saved.
     /// </summary>
@@ -112,8 +149,8 @@ public static class CatalogLink
         }
 
         m.CatalogLink = Version;
-        var game = Find(
-            m.RomNames,
+        var game = FindFor(
+            t,
             [Path.GetFileName(t.TablePath), Path.GetFileName(t.Folder), m.GameName],
             games,
             futurePinball
@@ -165,16 +202,17 @@ public static class CatalogLink
         var hasManifest = File.Exists(Path.Combine(t.Folder, "vrtm.json"));
 
         string[] names = [Path.GetFileName(t.TablePath), Path.GetFileName(t.Folder)];
+        var info = TableFileGuess.ReadInfo(t.TablePath);
         var game =
             m.GameId != ""
                 ? games.FirstOrDefault(g => g.Id == m.GameId)
-                : Find(m.RomNames, [.. names, m.GameName], games);
+                : FindFor(t, [.. names, m.GameName], games, info: info);
         if (game == null)
         {
             return AutoLinkResult.NoGame;
         }
 
-        var guess = TableFileGuess.Find(game, names, TableFileGuess.ReadInfo(t.TablePath));
+        var guess = TableFileGuess.Find(game, names, info);
         if (guess == null && !hasManifest)
         {
             return AutoLinkResult.NoGame; // nothing written: see hasManifest

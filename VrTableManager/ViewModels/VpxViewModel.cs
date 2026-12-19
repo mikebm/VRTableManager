@@ -680,6 +680,11 @@ public sealed partial class VpxViewModel(MainViewModel app) : ChildViewModel(app
             var text =
                 $"✓ Copied {r.Copied.Count} table{(r.Copied.Count == 1 ? "" : "s")}."
                 + (r.Skipped.Count > 0 ? $" {r.Skipped.Count} already here, left as they are." : "")
+                + (
+                    r.Filled.Count > 0
+                        ? $" Added what {r.Filled.Count} of those {(r.Filled.Count == 1 ? "was" : "were")} missing (PuP pack, backglass, ROM) from the install."
+                        : ""
+                )
                 + (r.Failed.Count > 0 ? $" Couldn't copy: {string.Join("; ", r.Failed)}" : "")
                 + (r.Notes.Count > 0 ? $" Check: {string.Join(" ", r.Notes)}" : "");
             if (r.NotCopied.Count > 0)

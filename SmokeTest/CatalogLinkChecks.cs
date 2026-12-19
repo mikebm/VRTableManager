@@ -56,6 +56,27 @@ static class CatalogLinkChecks
             )
         );
 
+        // A clone ROM the catalog doesn't list, whose parent set it does.
+        var cloneFolder = Path.Combine(root, "catalog-link", "AFM clone");
+        Directory.CreateDirectory(cloneFolder);
+        var cloneVpx = Path.Combine(cloneFolder, "Attack From Mars VR.vpx");
+        File.WriteAllText(cloneVpx, "x");
+        File.WriteAllText(Path.Combine(cloneFolder, "vrtm.json"), "{}");
+        var cloneManifest = new TableManifest
+        {
+            GameName = "AFM",
+            VpxFile = "Attack From Mars VR.vpx",
+            RomNames = ["afm_11u"],
+            RomParents = ["afm_113"],
+        };
+        CatalogLink.TryLink(
+            new InstalledTable(cloneManifest, cloneVpx, cloneFolder),
+            [afm, attack]
+        );
+        results.Add(
+            (cloneManifest.GameId == "afm", "catalog link: a clone ROM links by its parent set")
+        );
+
         var fpJaws = new VpsGame
         {
             Id = "fp-jaws",

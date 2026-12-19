@@ -15,6 +15,12 @@ public sealed record ImportResult(List<string> Copied, List<string> Skipped, Lis
     /// The skipped tables that aren't really here: the folder of that name holds a different table file.
     /// </summary>
     public List<string> NotCopied { get; } = [];
+
+    /// <summary>
+    /// The skipped tables copied by an earlier import that got what they were missing from the install this time
+    /// (a PuP pack, a backglass, a ROM).
+    /// </summary>
+    public List<string> Filled { get; } = [];
 }
 
 /// <summary>
@@ -24,7 +30,10 @@ public sealed record ImportResult(List<string> Copied, List<string> Skipped, Lis
 /// <list type="bullet">
 /// <item>Table folders (already one folder per table) are copied whole.</item>
 /// <item>Loose .vpx files get their own folder, with the files named like them (.directb2s, .ini,
-/// .vbs …) and, from the install's shared folders, their ROM, NVRAM, AltSound, AltColor and PuP pack.</item>
+/// .vbs …) and, from the install's shared folders, their ROM, NVRAM, AltSound, AltColor and PuP pack.
+/// A backglass named differently is matched by name (<see cref="OtherNamedBackglass"/>).</item>
+/// <item>Tables an earlier import copied are left as they are, but get what they're still missing from the
+/// install's shared folders (a PuP pack, a backglass, a ROM): nothing already there is replaced.</item>
 /// </list>
 /// </summary>
 public static class TableImport
@@ -217,6 +226,104 @@ public static class TableImport
         var total = folders.Count + loose.Count;
         var done = 0;
 
+        // What each source table's script says (ROM, PuP pack), read once: the space check and the copy both need it.
+        var scripts = new Dictionary<string, VpxRomInfo?>(StringComparer.OrdinalIgnoreCase);
+        VpxRomInfo? Script(string vpx)
+        {
+            if (!scripts.TryGetValue(vpx, out var info))
+            {
+                try
+                {
+                    info = RomDetector.Inspect(vpx);
+                }
+                catch (Exception e)
+                    when (e is IOException or UnauthorizedAccessException or InvalidDataException)
+                {
+                    info = null; // the copy reports it
+                }
+                scripts[vpx] = info;
+            }
+            return info;
+        }
+
+        // All tables in one folder (as VPX 10.8 setups often have them): a backglass may be named differently from
+        // its table. Only one named like no table there is a candidate.
+        var unclaimed = UnclaimedBackglasses(tablesDir, loose);
+        string? OtherBackglass(string vpx) =>
+            unclaimed.Count == 0 || File.Exists(Path.ChangeExtension(vpx, Backglasses.Ext))
+                ? null
+                : OtherNamedBackglass(
+                    vpx,
+                    unclaimed,
+                    Script(vpx) is { NoRomNeeded: false } s ? s.RomName : null
+                );
+
+        // A table an earlier import (or a download) put here: the same file, in this app's tables folder, with a
+        // vrtm.json that isn't marked as a folder you set up yourself. It may still lack what the install has.
+        (string Folder, TableManifest Manifest)? Fillable(string folderName, string vpx)
+        {
+            var folder = Path.Combine(settings.TablesDir, folderName);
+            var same = Path.Combine(folder, Path.GetFileName(vpx));
+            var manifest = Path.Combine(folder, "vrtm.json");
+            try
+            {
+                return
+                    File.Exists(same)
+                    && new FileInfo(same).Length == new FileInfo(vpx).Length
+                    && File.Exists(manifest)
+                    && JsonSerializer.Deserialize<TableManifest>(File.ReadAllText(manifest))
+                        is { UserFolder: false } m
+                    ? (folder, m)
+                    : null;
+            }
+            catch (Exception e)
+                when (e is IOException or UnauthorizedAccessException or JsonException)
+            {
+                return null;
+            }
+        }
+
+        // What a table copied earlier lacks that the install has: its ROM and the parent sets it needs, NVRAM,
+        // AltSound, AltColor, PuP pack.
+        List<(string Src, string Dest)> Missing(string folder, string vpx, TableManifest m)
+        {
+            var parents = m
+                .RomParents.Where(p =>
+                    !string.IsNullOrWhiteSpace(p)
+                    && p.IndexOfAny(Path.GetInvalidFileNameChars()) < 0
+                )
+                .SelectMany(p =>
+                    pinmameDirs.Select(pm =>
+                        (
+                            Src: Path.Combine(pm, "roms", p + ".zip"),
+                            Dest: Path.Combine("pinmame", "roms", p + ".zip")
+                        )
+                    )
+                );
+            var parts = Script(vpx) is { } rom ? SharedParts(rom, pinmameDirs, pupDirs) : [];
+            return parts
+                .Concat(parents)
+                .Where(p => Path.Exists(p.Src))
+                .DistinctBy(p => p.Dest, StringComparer.OrdinalIgnoreCase)
+                .Where(p => !HasPart(folder, p.Dest))
+                .ToList();
+        }
+
+        // The backglass a loose table copied earlier lacks: named like it in the install, else matched by name.
+        string? MissingBackglass(string folder, string vpx)
+        {
+            if (
+                File.Exists(
+                    Path.Combine(folder, Path.GetFileNameWithoutExtension(vpx) + Backglasses.Ext)
+                )
+            )
+            {
+                return null;
+            }
+            var source = Path.ChangeExtension(vpx, Backglasses.Ext);
+            return File.Exists(source) ? source : OtherBackglass(vpx);
+        }
+
         // The folders of that name outside the source.
         List<string> Here(string name) =>
             settings
@@ -228,11 +335,24 @@ public static class TableImport
         bool AlreadyHere(string name) => Here(name).Count > 0;
 
         // A folder of the same name can hold a different table; only the same file counts as copied.
-        void Skip(string name, string folderName, IEnumerable<string> vpxFiles)
+        void Skip(string name, string folderName, IEnumerable<string> vpxFiles, bool isLoose)
         {
             result.Skipped.Add(name);
+            var filled = false;
             foreach (var vpx in vpxFiles)
             {
+                if (Fillable(folderName, vpx) is { } fill)
+                {
+                    try
+                    {
+                        filled |= Fill(fill.Folder, vpx, fill.Manifest, isLoose, name);
+                    }
+                    catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                    {
+                        result.Failed.Add($"{name}: couldn't add what it was missing: {e.Message}");
+                    }
+                }
+
                 var same = Here(folderName)
                     .Select(d => Path.Combine(d, Path.GetFileName(vpx)))
                     .FirstOrDefault(f =>
@@ -247,15 +367,37 @@ public static class TableImport
                     Moved(vpx, same);
                 }
             }
+            if (filled)
+            {
+                result.Filled.Add(name);
+            }
         }
+
+        // What filling a table copied earlier would add (see Fill).
+        long FillSize(string vpx, (string Folder, TableManifest Manifest) fill, bool isLoose) =>
+            Missing(fill.Folder, vpx, fill.Manifest).Sum(p => Size(p.Src))
+            + (isLoose && MissingBackglass(fill.Folder, vpx) is { } b2s ? Size(b2s) : 0);
 
         status("Checking the space needed…");
         var needed = 0L;
-        foreach (var src in folders.Where(f => !AlreadyHere(Path.GetFileName(f))))
+        foreach (var src in folders)
         {
             ct.ThrowIfCancellationRequested();
             try
             {
+                var name = Path.GetFileName(src);
+                if (AlreadyHere(name))
+                {
+                    // Only what it still lacks: the table itself is there.
+                    foreach (var vpx in Directory.EnumerateFiles(src, "*.vpx"))
+                    {
+                        if (Fillable(name, vpx) is { } fill)
+                        {
+                            needed += FillSize(vpx, fill, isLoose: false);
+                        }
+                    }
+                    continue;
+                }
                 needed += Size(src);
                 if (!File.Exists(Path.Combine(src, "vrtm.json")))
                 {
@@ -271,16 +413,24 @@ public static class TableImport
         {
             ct.ThrowIfCancellationRequested();
             var name = Path.GetFileNameWithoutExtension(vpx);
-            if (!AlreadyHere(TableInstaller.SafeName(name)))
+            var folderName = TableInstaller.SafeName(name);
+            try
             {
-                try
+                if (!AlreadyHere(folderName))
                 {
-                    needed += NamedLike(tablesDir, name).Sum(Size) + SharedSize(vpx, null);
+                    needed +=
+                        NamedLike(tablesDir, name).Sum(Size)
+                        + SharedSize(vpx, null)
+                        + (OtherBackglass(vpx) is { } b2s ? Size(b2s) : 0);
                 }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                else if (Fillable(folderName, vpx) is { } fill)
                 {
-                    // The copy reports it.
+                    needed += FillSize(vpx, fill, isLoose: true);
                 }
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // The copy reports it.
             }
         }
         if ((freeSpace ?? FreeSpace)(settings.TablesDir) is { } free && needed > free)
@@ -290,22 +440,76 @@ public static class TableImport
             );
         }
 
-        // The table's ROM, PuP pack and so on from the install's shared folders.
+        // The table's ROM, PuP pack and so on from the install's shared folders, less what the folder has.
         long SharedSize(string vpx, string? folder)
         {
             try
             {
-                return SharedParts(RomDetector.Inspect(vpx), pinmameDirs, pupDirs)
-                    .Where(p => folder == null || !Path.Exists(Path.Combine(folder, p.Dest)))
-                    .Where(p => Path.Exists(p.Src))
-                    .DistinctBy(p => p.Dest)
-                    .Sum(p => Size(p.Src));
+                return Script(vpx) is { } rom
+                    ? SharedParts(rom, pinmameDirs, pupDirs)
+                        .Where(p => folder == null || !HasPart(folder, p.Dest))
+                        .Where(p => Path.Exists(p.Src))
+                        .DistinctBy(p => p.Dest)
+                        .Sum(p => Size(p.Src))
+                    : 0;
             }
-            catch (Exception e)
-                when (e is IOException or UnauthorizedAccessException or InvalidDataException)
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
                 return 0; // the copy reports it
             }
+        }
+
+        // Brings a table copied earlier what it lacks from the install: its ROM, PuP pack and so on, and a loose
+        // table's backglass. Nothing there is replaced. True when anything was added.
+        bool Fill(string folder, string vpx, TableManifest m, bool isLoose, string name)
+        {
+            var added = false;
+            foreach (var (src, part) in Missing(folder, vpx, m))
+            {
+                ct.ThrowIfCancellationRequested();
+                var dest = Path.Combine(folder, part);
+                if (Directory.Exists(src))
+                {
+                    // Under another name until whole: a pack cut off half-way would count as there next time.
+                    var temp = dest + PartialSuffix;
+                    RemovePartial(temp);
+                    try
+                    {
+                        CopyTree(src, temp);
+                        Directory.Move(temp, dest);
+                    }
+                    finally
+                    {
+                        RemovePartial(temp);
+                    }
+                }
+                else
+                {
+                    CopyFile(src, dest);
+                }
+                added = true;
+            }
+
+            if (isLoose && MissingBackglass(folder, vpx) is { } from)
+            {
+                CopyFile(
+                    from,
+                    Path.Combine(folder, Path.GetFileNameWithoutExtension(vpx) + Backglasses.Ext)
+                );
+                added = true;
+                if (!SamePath(from, Path.ChangeExtension(vpx, Backglasses.Ext)))
+                {
+                    result.Notes.Add(
+                        $"{name}: its backglass is \"{Path.GetFileName(from)}\", matched by name."
+                    );
+                }
+            }
+
+            if (added)
+            {
+                AltPacks.FixLayout(folder);
+            }
+            return added;
         }
 
         foreach (var src in folders)
@@ -317,7 +521,7 @@ public static class TableImport
             var temp = dest + PartialSuffix;
             if (AlreadyHere(name))
             {
-                Skip(name, name, Directory.EnumerateFiles(src, "*.vpx"));
+                Skip(name, name, Directory.EnumerateFiles(src, "*.vpx"), isLoose: false);
                 continue;
             }
             try
@@ -366,7 +570,7 @@ public static class TableImport
             var temp = dest + PartialSuffix;
             if (AlreadyHere(folderName))
             {
-                Skip(name, folderName, [vpxSrc]);
+                Skip(name, folderName, [vpxSrc], isLoose: true);
                 continue;
             }
             try
@@ -376,6 +580,20 @@ public static class TableImport
                 foreach (var f in NamedLike(tablesDir, name))
                 {
                     CopyFile(f, Path.Combine(temp, Path.GetFileName(f)));
+                }
+                // VPX looks for the backglass under the table's own name, so it's copied in under that.
+                if (OtherBackglass(vpxSrc) is { } b2s)
+                {
+                    CopyFile(
+                        b2s,
+                        Path.ChangeExtension(
+                            Path.Combine(temp, Path.GetFileName(vpxSrc)),
+                            Backglasses.Ext
+                        )
+                    );
+                    result.Notes.Add(
+                        $"{name}: its backglass is \"{Path.GetFileName(b2s)}\", matched by name."
+                    );
                 }
 
                 FinishTable(
@@ -581,16 +799,133 @@ public static class TableImport
                 );
             }
         }
-        if ((rom.UsesPup ? rom.PupName ?? rom.GameName : null) is { } pupName)
+        // The pack the script opens; with no PuP in the script, one named after the ROM (or what it's an alias
+        // of), which PinUP Player starts from the DMD. Many ROM tables' packs are only that.
+        IEnumerable<string?> pupNames =
+            rom.UsesPup ? [rom.PupName ?? rom.GameName]
+            : rom.NoRomNeeded || rom.RomName == null ? []
+            : [rom.RomName, .. rom.AliasTargets];
+        foreach (
+            var pupName in pupNames
+                .Where(n =>
+                    !string.IsNullOrWhiteSpace(n)
+                    && n.IndexOfAny(Path.GetInvalidFileNameChars()) < 0
+                    && n is not ("." or "..")
+                )
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+        )
         {
             foreach (var pup in pupDirs)
             {
                 yield return (
-                    Path.Combine(pup, pupName),
-                    Path.Combine(PupPacks.FolderName, pupName)
+                    Path.Combine(pup, pupName!),
+                    Path.Combine(PupPacks.FolderName, pupName!)
                 );
             }
         }
+    }
+
+    /// <summary>
+    /// The table folder has that part already: an AltColor folder counts once <see cref="AltPacks.FixLayout"/> has
+    /// moved it to serum\ or vni\.
+    /// </summary>
+    static bool HasPart(string folder, string part)
+    {
+        if (Path.Exists(Path.Combine(folder, part)))
+        {
+            return true;
+        }
+        var altcolor = "altcolor" + Path.DirectorySeparatorChar;
+        if (!part.StartsWith(altcolor, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+        var rom = part[altcolor.Length..];
+        return Directory.Exists(Path.Combine(folder, AltPacks.SerumFolder, rom))
+            || Directory.Exists(Path.Combine(folder, AltPacks.VniFolder, rom));
+    }
+
+    /// <summary>The backglasses in <paramref name="dir"/> not named like any of its loose tables.</summary>
+    static List<string> UnclaimedBackglasses(string dir, IEnumerable<string> loose)
+    {
+        var tables = loose
+            .Select(Path.GetFileNameWithoutExtension)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            return Directory
+                .EnumerateFiles(dir, "*" + Backglasses.Ext)
+                .Where(f => !tables.Contains(Path.GetFileNameWithoutExtension(f)))
+                .ToList();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
+    }
+
+    /// <summary>
+    /// The backglass a loose table has under another name, from <paramref name="unclaimed"/> (backglasses not named
+    /// like any table in the folder), or null when none fits surely. In order:
+    /// <list type="bullet">
+    /// <item>named after the table's ROM ("afm_113b.directb2s");</item>
+    /// <item>the same game words, the rest aside: "Attack from Mars (Bally 1995).directb2s" for
+    /// "AttackFromMars VPW 2.0.vpx" (brackets, numbers and words like VPW, VR, mod don't count);</item>
+    /// <item>a backglass of three or more words, all in the table's name ("Attack from Mars" for
+    /// "Attack from Mars Chrome Edition"). Not of fewer: "Star Wars" isn't "Star Wars Episode I".</item>
+    /// </list>
+    /// Each only when exactly one backglass fits.
+    /// </summary>
+    public static string? OtherNamedBackglass(
+        string table,
+        IReadOnlyList<string> unclaimed,
+        string? rom
+    )
+    {
+        if (unclaimed.Count == 0)
+        {
+            return null;
+        }
+
+        if (
+            !string.IsNullOrWhiteSpace(rom)
+            && unclaimed.FirstOrDefault(f =>
+                Path.GetFileNameWithoutExtension(f).Equals(rom, StringComparison.OrdinalIgnoreCase)
+            )
+                is { } byRom
+        )
+        {
+            return byRom;
+        }
+
+        var mine = TableFileMatch.TitleWords(Path.GetFileNameWithoutExtension(table));
+        if (mine.Count == 0)
+        {
+            return null;
+        }
+        var mineSet = mine.ToHashSet();
+        var mineJoined = string.Concat(mine);
+        var words = unclaimed
+            .Select(f => (f, w: TableFileMatch.TitleWords(Path.GetFileNameWithoutExtension(f))))
+            .Where(x => x.w.Count > 0)
+            .ToList();
+
+        var same = words
+            .Where(x => string.Concat(x.w) == mineJoined || x.w.ToHashSet().SetEquals(mineSet))
+            .ToList();
+        if (same.Count > 0)
+        {
+            return same.Count == 1 ? same[0].f : null;
+        }
+
+        // "AttackFromMars_DarthVito" holds attack, from, mars run together.
+        var within = words
+            .Where(x =>
+                x.w.Count >= 3
+                && x.w.All(w => mineSet.Contains(w) || (w.Length >= 3 && mineJoined.Contains(w)))
+            )
+            .ToList();
+        return within.Count == 1 ? within[0].f : null;
     }
 
     /// <summary>
@@ -601,8 +936,7 @@ public static class TableImport
         Directory
             .EnumerateFiles(dir, name + ".*")
             .Where(f =>
-                Path.GetFileNameWithoutExtension(f)
-                    .Equals(name, StringComparison.OrdinalIgnoreCase)
+                Path.GetFileNameWithoutExtension(f).Equals(name, StringComparison.OrdinalIgnoreCase)
             );
 
     static long Size(string path) =>
