@@ -64,7 +64,7 @@ public sealed partial class LeaderboardsViewModel(MainViewModel app) : ChildView
             !await Ui.ConfirmAsync(
                 "Install PINemHi",
                 $"Download PINemHi (about 11 MB) from pinemhi.com into:\n{dir}\n\n"
-                    + "It is a separate free program by its own author. Windows Defender sometimes flags its monitor program, which is common for programs made with AutoHotkey.",
+                    + "It is a separate free program by its author. Windows Defender sometimes flags its monitor program, which is common for programs made with AutoHotkey.",
                 "Download and install"
             )
         )

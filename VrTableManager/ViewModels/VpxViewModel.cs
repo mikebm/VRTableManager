@@ -777,7 +777,7 @@ public sealed partial class VpxViewModel(MainViewModel app) : ChildViewModel(app
         else
         {
             SettingsFilesStatus =
-                "VPX hasn't saved settings of its own yet. Start VPinballX.exe on its own once (not from here) and it creates VPinballX.ini.";
+                "VPX hasn't saved settings yet. Start VPinballX.exe on its own once (not from here) and it creates VPinballX.ini.";
         }
     }
 

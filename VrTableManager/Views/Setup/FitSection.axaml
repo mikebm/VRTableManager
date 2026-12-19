@@ -59,7 +59,7 @@
               <TextBlock Grid.Row="3" Text="Table size" VerticalAlignment="Center" FontWeight="SemiBold" />
               <ComboBox Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" ItemsSource="{Binding FitSizes}" SelectedIndex="{Binding FitSizeIndex}"
                         MinWidth="300" HorizontalAlignment="Left"
-                        ToolTip.Tip="Real size: each table at its own width, worked out from its playfield every time it starts, so a widebody comes out wider than a standard table. Use it when you play standing in open space. The same width: every table fits one lockbar width. Use it on a cabinet or controller stand, so the table always lines up with the real thing. VPX's default sizing: what VPX does on its own, a 70 cm lockbar for every table, which makes a standard table about a fifth too big." />
+                        ToolTip.Tip="Real size: each table at its width, worked out from its playfield every time it starts, so a widebody comes out wider than a standard table. Use it when you play standing in open space. The same width: every table fits one lockbar width. Use it on a cabinet or controller stand, so the table always lines up with the real thing. VPX's default sizing: what VPX does on its own, a 70 cm lockbar for every table, which makes a standard table about a fifth too big." />
 
               <TextBlock Grid.Row="4" Text="Lockbar width" VerticalAlignment="Center" FontWeight="SemiBold" IsVisible="{Binding IsFitSameWidth}" />
               <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding FitSameWidthText}" Width="150" IsVisible="{Binding IsFitSameWidth}" />

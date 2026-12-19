@@ -58,7 +58,7 @@ Add-ons are matched to the table's ROM and installed where VPX's plugins look. T
 - **Pinball FX and Pinball M** launch in VR through UEVR, with pinball-tuned VR settings. See [Pinball FX and Pinball M](docs/pinball-fx-and-pinball-m.md).
 
 ### Setup
-- Setup is grouped into **VPX**, **General**, **Future Pinball**, and **Other**. VPX installation, controls and VR graphics stay together; shared headset and app settings are under General; Future Pinball has its own setup and controls pages.
+- Setup is grouped into **VPX**, **General**, **Future Pinball**, and **Other**. VPX installation, controls and VR graphics stay together; shared headset and app settings are under General; Future Pinball has separate setup and controls pages.
 - Installs the official VPX VR build, checks your OpenXR runtime (for example Meta Quest Link, Virtual Desktop, SteamVR or Windows Mixed Reality), and sets the refresh rate, spacewarp and graphics quality. If you would rather set up VPX by hand, switch the VR graphics off and VR play uses the settings in your VPinballX.ini.
 - Future Pinball runs through BAM, and Setup can install both. Set the desktop resolution and table view in Future Pinball itself. See [Future Pinball](docs/future-pinball.md).
 - **FIT VR TO ME** puts every table at the same height and at real size, so you don't have to adjust each one in the headset.

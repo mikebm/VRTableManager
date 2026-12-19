@@ -2,7 +2,7 @@
 
 How the VR lobby turns a `.vpx` into what you see: a playfield with depth, and a cabinet with the table's art on it. VPX has no field that says "this picture is the side art" or "this part is the back board", so all of this is worked out from names, shapes and where things stand. The code is in `VrTableManager.Core/Services/VpxCabinet.cs` and `VpxImages.cs` (reading the table) and `VrLobby/scripts/` (showing it).
 
-Units: VPX measures in its own units (50 units = 1 1/16 inch, about 0.54 mm each). VPX space has x to the right, y towards the player and z up, with the playfield's back edge at `Top` and its front at `Bottom`. The lobby's space has x right, y up and z towards the player.
+Units: VPX measures in VPX units (50 units = 1 1/16 inch, about 0.54 mm each). VPX space has x to the right, y towards the player and z up, with the playfield's back edge at `Top` and its front at `Bottom`. The lobby's space has x right, y up and z towards the player.
 
 ## 1. Reading the table
 

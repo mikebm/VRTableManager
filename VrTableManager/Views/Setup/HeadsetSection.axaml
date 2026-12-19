@@ -67,7 +67,7 @@
                          Text="When a frame is late, ASW shows a guessed one, which smears a fast ball. Off is usually better for pinball if your PC keeps up. Applied before each VR launch through the Oculus Debug Tool (it resets when the Oculus service restarts)." />
             </Grid>
             <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding !IsAswAvailable}"
-                       Text="ASW can only be set when the Meta Quest Link app is installed. Virtual Desktop and SteamVR have their own setting (Synchronous Spacewarp / Motion Smoothing)." />
+                       Text="ASW can only be set when the Meta Quest Link app is installed. Virtual Desktop and SteamVR have a separate setting (Synchronous Spacewarp / Motion Smoothing)." />
             <WrapPanel IsVisible="{Binding HasOculusDebugTool}">
               <Button Classes="small" Content="OPEN OCULUS DEBUG TOOL" Margin="0,0,8,0" Command="{Binding OpenOculusDebugToolCommand}"
                       ToolTip.Tip="Encode bitrate, resolution and more for Quest Link" />

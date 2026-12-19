@@ -216,7 +216,7 @@ public sealed partial class InstalledItem : ObservableObject
                 this,
                 "Automatic (off for VR tables)",
                 null,
-                "Adds it for desktop and cabinet tables, and leaves it off for tables tagged VR or Hybrid, which usually have a backbox of their own. Setup can turn this off, and then VPX's own Add Backglass setting decides."
+                "Adds it for desktop and cabinet tables, and leaves it off for tables tagged VR or Hybrid, which usually have a backbox built in. Setup can turn this off, and then VPX's own Add Backglass setting decides."
             ),
             new(
                 this,
@@ -228,7 +228,7 @@ public sealed partial class InstalledItem : ObservableObject
                 this,
                 "Off",
                 false,
-                "Never adds it. For a table with its own backbox or DMD that the extra panel gets in front of."
+                "Never adds it. For a table that already has a backbox or DMD the extra panel gets in front of."
             ),
         ];
         ScaleChoices =
@@ -293,7 +293,7 @@ public sealed partial class InstalledItem : ObservableObject
 
     public string GenericCabinetMenuHeader =>
         LobbyGenericCabinet
-            ? "Use its own VR cabinet in the VR lobby"
+            ? "Use the table's VR cabinet in the VR lobby"
             : "Use the generic cabinet in the VR lobby";
 
     // ---- Disk use and per-table render scale ----

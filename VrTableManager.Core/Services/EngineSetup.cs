@@ -1321,7 +1321,7 @@ public static class Launcher
                     foreach (var pack in PupPackOptions.DropCabinetFrames(pupDir))
                     {
                         PlaySession.Log(
-                            $"{Path.GetFileName(tablePath)}: PuP pack's speaker-panel frame or stranded FullDMD backdrop turned off ({pack}; its own screens.pup is in {PupPackOptions.FrameMarker})"
+                            $"{Path.GetFileName(tablePath)}: PuP pack's speaker-panel frame or stranded FullDMD backdrop turned off ({pack}; its screens.pup is in {PupPackOptions.FrameMarker})"
                         );
                     }
                 }

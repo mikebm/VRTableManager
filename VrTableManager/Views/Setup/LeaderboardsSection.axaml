@@ -64,7 +64,7 @@
             <TextBlock Classes="h2" Text="3. Panel in the headset" />
             <ComboBox ItemsSource="{Binding PanelChoices}" SelectedIndex="{Binding PanelIndex}" MinWidth="260" />
             <TextBlock Classes="muted" TextWrapping="Wrap"
-                       Text="A floating leaderboard beside the table in VR. To show it, the app adds it to the table file on the next VR launch and keeps a full copy of the original beside it; switching the table or the panel off takes it out again. Tables that draw their own DMD, or have no DMD display, don't get the panel; their scores are still sent." />
+                       Text="A floating leaderboard beside the table in VR. To show it, the app adds it to the table file on the next VR launch and keeps a full copy of the original beside it; switching the table or the panel off takes it out again. Tables that draw a DMD themselves, or have no DMD display, don't get the panel; their scores are still sent." />
           </StackPanel>
         </Border>
       </StackPanel>

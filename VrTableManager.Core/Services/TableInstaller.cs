@@ -299,7 +299,7 @@ public static class TableInstaller
             if (keepable && !CanKeepOriginal(replacing!, settings))
             {
                 throw new InvalidOperationException(
-                    $"{replacing!.Manifest.GameName} isn't in a folder of its own, so a remix can't replace it and "
+                    $"{replacing!.Manifest.GameName} isn't in a folder by itself, so a remix can't replace it and "
                         + "keep the original. Install the remix as a new table instead; nothing was changed."
                 );
             }

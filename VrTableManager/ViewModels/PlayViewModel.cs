@@ -357,7 +357,7 @@ public sealed partial class PlayViewModel(MainViewModel app) : ChildViewModel(ap
             "• UEVR's own menu: hold both thumbsticks for a moment (or press Insert). A quick click no longer opens it.",
             Settings.ApplyPinballUevrProfile
                 ? "• Pinball settings are applied: level table, menus in front of you. Change them on the Setup tab."
-                : "• Pinball settings are switched off on the Setup tab, so UEVR uses its own.",
+                : "• Pinball settings are switched off on the Setup tab, so UEVR uses its settings.",
         };
         string[] buttons = ["PLAY", "PLAY, DON'T SHOW AGAIN", "CANCEL"];
         var pick = await Ui.ChoiceAsync(

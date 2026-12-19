@@ -434,10 +434,10 @@ public sealed partial class LobbyViewModel(MainViewModel app) : ChildViewModel(a
         HasDefaultLoadingVideo = v != null;
         DefaultLoadingVideoText =
             v == null
-                ? "None: tables without their own loading video show only the table and its lamps."
+                ? "None: tables with no loading video show only the table and its lamps."
                 : $"{v.Info.Frames / (double)v.Info.Fps:0.#} s, {v.Info.Width}×{v.Info.Height}, "
                     + (v.Audio != null ? "with sound." : "no sound.")
-                    + " Plays for every table without its own.";
+                    + " Plays for every table that has none.";
     }
 
     [RelayCommand]
@@ -456,7 +456,7 @@ public sealed partial class LobbyViewModel(MainViewModel app) : ChildViewModel(a
             pick.QuarterTurns,
             LoadingVideo.DefaultFolder,
             "every table",
-            "while a table without its own starts"
+            "while a table with no loading video starts"
         );
         RefreshDefaultLoadingVideo();
     }
@@ -467,7 +467,7 @@ public sealed partial class LobbyViewModel(MainViewModel app) : ChildViewModel(a
         await App.Media.RotateLoadingVideoAsync(
             LoadingVideo.DefaultFolder,
             "every table",
-            "while a table without its own starts"
+            "while a table with no loading video starts"
         );
         RefreshDefaultLoadingVideo();
     }

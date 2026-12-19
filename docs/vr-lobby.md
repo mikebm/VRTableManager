@@ -140,7 +140,7 @@ While you play, the lobby waits hidden behind the table, so when you quit, it co
 
 - **Show a loading screen in the VR lobby while a table starts.** Turn it off if tables won't open in VR while the lobby is waiting. Some OpenXR runtimes only allow one VR app at a time.
 - **Keep the VR lobby open behind the table, for a quick return.** Turn it off if a big table runs short of graphics memory.
-- **Play a loading video on the loading screen**, and a loading video for every table that doesn't have its own.
+- **Play a loading video on the loading screen**, and a loading video for every table that doesn't have one.
 
 ## If your height looks wrong
 

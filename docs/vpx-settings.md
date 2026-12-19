@@ -131,7 +131,7 @@ Every other table's height is 0: each VR launch sets `TableZ` to 0 for every tab
 
 VPX's own **Save as Table Override** works too: the whole position is saved for that table only. When any table closes, VPX saves the position it ended at for every table, so the app checks which position values are saved for that table only, and doesn't save those for every table. The other tables stay where they were.
 
-The app also writes `[PlayerVR] OverrideLockbarHeight` and `OverrideLockbarWidth`, which VPX uses to decide whether your lockbar values apply. Future Pinball's BAM keeps its own VR position, which none of this changes.
+The app also writes `[PlayerVR] OverrideLockbarHeight` and `OverrideLockbarWidth`, which VPX uses to decide whether your lockbar values apply. Future Pinball's BAM keeps a separate VR position, which none of this changes.
 
 ## Controls
 

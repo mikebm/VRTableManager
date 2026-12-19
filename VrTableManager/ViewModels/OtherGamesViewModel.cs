@@ -236,7 +236,7 @@ public sealed partial class OtherGamesViewModel(MainViewModel app) : ChildViewMo
             UevrPinballProfile.IsApplied(g) ? "Pinball settings are in its UEVR profile."
             : Settings.ApplyPinballUevrProfile
                 ? "Pinball settings will be applied at the next VR launch."
-            : "Pinball settings are off; UEVR uses its own.",
+            : "Pinball settings are off; UEVR uses its settings.",
         };
         if (UevrPinballProfile.LastRuntime(g) is { } rt)
         {

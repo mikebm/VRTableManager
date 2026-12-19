@@ -80,7 +80,7 @@
           <StackPanel Spacing="8">
             <TextBlock Classes="h2" Text="Desktop controls in VR" />
             <TextBlock Classes="body" TextWrapping="Wrap"
-                       Text="VR play uses the controls in your own VPinballX.ini until it has its own: a remap made during VR play (in-game menu → Input) or a key saved here for VR only. To bring a gamepad or cabinet board mapped in desktop VPX into VR after that, copy the desktop controls across." />
+                       Text="VR play uses the controls in your own VPinballX.ini until VR is set up separately: a remap made during VR play (in-game menu → Input) or a key saved here for VR only. To bring a gamepad or cabinet board mapped in desktop VPX into VR after that, copy the desktop controls across." />
             <WrapPanel>
               <Button Classes="small" Content="USE MY DESKTOP VPX CONTROLS" Margin="0,0,8,0" Command="{Binding ImportDesktopControlsCommand}"
                       ToolTip.Tip="Copies the [Input] section of your VPinballX.ini into the VR settings file, keeping the VR controller buttons." />

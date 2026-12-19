@@ -209,7 +209,7 @@ public partial class Main : Node3D
         if (_template == null)
         {
             GD.PushWarning(
-                $"No default cabinet at {DefaultCabinetFile}: tables without their own use the drawn cabinet."
+                $"No default cabinet at {DefaultCabinetFile}: tables with no VR cabinet use the drawn cabinet."
             );
         }
         // --settings / --state (or VRLOBBY_SETTINGS / VRLOBBY_STATE) point elsewhere; used by the self-test.

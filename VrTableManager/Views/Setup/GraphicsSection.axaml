@@ -65,7 +65,7 @@
               </Grid.Styles>
               <TextBlock Classes="k" Text="Render scale" />
               <ComboBox Grid.Column="1" ItemsSource="{Binding RenderScales}" SelectedItem="{Binding GfxRenderScale}" />
-              <TextBlock Grid.Column="2" Classes="muted" Text="Biggest effect on speed and sharpness. 100% = the headset's own resolution. Heavy tables can have their own (My Tables → More)." />
+              <TextBlock Grid.Column="2" Classes="muted" Text="Biggest effect on speed and sharpness. 100% = the headset's own resolution. Heavy tables can be set separately (My Tables → More)." />
 
               <TextBlock Grid.Row="1" Classes="k" Text="Anti-aliasing (MSAA)" />
               <ComboBox Grid.Row="1" Grid.Column="1" ItemsSource="{Binding MsaaNames}" SelectedIndex="{Binding GfxMsaa}" />
@@ -98,7 +98,7 @@
             <TextBlock Classes="body" Foreground="{StaticResource Lamp}" Text="{Binding GraphicsStatus}"
                        IsVisible="{Binding GraphicsStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
             <TextBlock Classes="muted" TextWrapping="Wrap"
-                       Text="Saved in the VR settings file, on top of your own VPinballX.ini, so desktop play keeps its own settings. A table's own .ini can still override these." />
+                       Text="Saved in the VR settings file, on top of your own VPinballX.ini, so desktop play keeps separate settings. A table's .ini can still override these." />
             <WrapPanel>
               <Button Classes="small" Content="OPEN VR SETTINGS FILE" Margin="0,0,8,0" Command="{Binding App.Vpx.OpenVrIniCommand}" />
             </WrapPanel>

@@ -470,7 +470,7 @@ public static class VpxKeyMap
             if (VpxIniLayers.BasePath(s) is not { } own)
             {
                 throw new InvalidOperationException(
-                    "VPX hasn't saved settings of its own yet. Start VPinballX.exe on its own once (not from here) and it creates VPinballX.ini, or save to VR or desktop only."
+                    "VPX hasn't saved settings yet. Start VPinballX.exe on its own once (not from here) and it creates VPinballX.ini, or save to VR or desktop only."
                 );
             }
 

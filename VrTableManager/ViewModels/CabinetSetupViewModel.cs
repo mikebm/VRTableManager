@@ -178,7 +178,7 @@ public sealed partial class CabinetWindowViewModel(
     public bool HasOutput => window != CabinetWindow.Playfield;
 
     public IReadOnlyList<string> OutputChoices { get; } =
-    ["Off", "On a screen of its own", "Inside the playfield"];
+    ["Off", "On a separate screen", "Inside the playfield"];
 
     public IReadOnlyList<string> RotationChoices { get; } =
     ["No turn", "A quarter turn clockwise", "Half a turn", "A quarter turn counterclockwise"];

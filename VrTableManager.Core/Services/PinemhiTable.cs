@@ -68,7 +68,7 @@ public static class PinemhiTable
 
         if (info.UsesOwnDmd)
         {
-            return "the table draws its own DMD (FlexDMD or UltraDMD)";
+            return "the table draws the DMD itself (FlexDMD or UltraDMD)";
         }
 
         var code = ScriptText.WithoutComments(RomAudio.Script(vpx));
@@ -97,7 +97,7 @@ public static class PinemhiTable
 
             if (Name(d).Equals("PinEmHiFlasher", StringComparison.OrdinalIgnoreCase))
             {
-                return "the table has a PINemHi panel of its own";
+                return "the table has a PINemHi panel built in";
             }
 
             var mode = Int(d, "RDMD");
