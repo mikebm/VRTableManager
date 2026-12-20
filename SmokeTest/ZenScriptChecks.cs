@@ -240,6 +240,7 @@ static class ZenScriptChecks
         local parts = {
             part("playfield_obj", { x = 1, y = 6, z = 0 }, none, { x = 32, y = 63, z = 0 }),
             part("backbox", { x = 0, y = -56, z = 40 }, none, { x = 38, y = 1, z = 9 }),
+            part("cabinet", { x = 1, y = 10, z = 16 }, none, { x = 34, y = 70, z = 16 }),
         }
         -- The intro room blueprint's parts, there once it has been loaded.
         local blueprint = {
@@ -252,7 +253,7 @@ static class ZenScriptChecks
         }
         local statics = {
             BeginDeferredActorSpawnFromClass = function(_, _, _, transform)
-                local made = { at = transform.Translation, turn = transform.Rotation }
+                local made = { at = transform.Translation, turn = transform.Rotation, size = transform.Scale3D }
                 SPAWNED[#SPAWNED + 1] = made
                 return { StaticMeshComponent = {
                     SetMobility = function() end,
@@ -485,6 +486,7 @@ static class ZenScriptChecks
                     local made = SPAWNED[1]
                     check(made.mesh.name == "intro" and made.material == "art", "not the table's cabinet")
                     check(made.turn.X > 0, "the slope isn't levelled")
+                    check(made.size.x > 1.05 and made.size.y > 1.05, "not stretched to the table")
                     check(made.at.z < -80 and made.at.y > 10, "not lined up on the playfield")
                     check(HIDDEN, "the table's speaker panel is still floating there")
                     VRTM_table_id = nil tick(1)
@@ -492,7 +494,7 @@ static class ZenScriptChecks
                     check(#SPAWNED == 2, "a second visit got no cabinet")
                     """
                 );
-                return Log(lua).Contains("VRTM cabinet: placed");
+                return Log(lua).Contains("VRTM cabinet: placed") && !Log(lua).Contains("VRTM art: failed");
             }
         );
 

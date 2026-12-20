@@ -13,6 +13,7 @@ local WAIT = 4.0 -- seconds on a table first
 -- and this point of it (near the middle) is what goes on the table's flat playfield.
 local SLOPE = 6.5 -- degrees
 local INSIDE_Y, INSIDE_Z = 3.0, 83.0
+local INSIDE_WIDE, INSIDE_LONG = 66.0, 126.0 -- the room between its walls
 local WIDE, LONG, TOP = 76.0, 150.0, 192.0
 
 local BODY = 34.0 -- cm of frame body under the playfield
@@ -204,7 +205,7 @@ local function template(folder)
 end
 
 -- The intro room's cabinet round the table: the table's own if its blueprint loads, else the plain one.
-local function intro_cabinet(game_folder, playfield)
+local function intro_cabinet(game_folder, playfield, walls)
     local mesh, materials, from
     if game_folder then
         local folder = "/Game/Tables/" .. game_folder .. "/Cabinet/"
@@ -229,16 +230,24 @@ local function intro_cabinet(game_folder, playfield)
     if not mesh then
         return false
     end
+    -- Stretched to take the table's own walls, which are a little wider and longer than the intro cabinet's.
+    local wide, long = 1.0, 1.0
+    local middle = playfield
+    if walls then
+        wide = math.max(1.0, (walls.ex * 2 + 6) / INSIDE_WIDE)
+        long = math.max(1.0, (walls.ey * 2 + 3) / INSIDE_LONG)
+        middle = { x = walls.x, y = walls.y }
+    end
     local turn = math.rad(SLOPE)
     local at = {
-        playfield.x,
-        playfield.y - (INSIDE_Y * math.cos(turn) - INSIDE_Z * math.sin(turn)),
+        middle.x,
+        middle.y - (INSIDE_Y * long * math.cos(turn) - INSIDE_Z * math.sin(turn)),
         playfield.z - INSIDE_Z * math.cos(turn) - 1.0,
     }
-    if not spawn(mesh, materials, at, { 1, 1, 1 }, 0, -SLOPE) then
+    if not spawn(mesh, materials, at, { wide, long, 1 }, 0, -SLOPE) then
         return false
     end
-    say(string.format("placed %s at %.0f, %.0f, %.0f", from, at[1], at[2], at[3]))
+    say(string.format("placed %s at %.0f, %.0f, %.0f, stretched %.2f x %.2f", from, at[1], at[2], at[3], wide, long))
     return true
 end
 
@@ -289,40 +298,6 @@ local function frame(parts, playfield, head)
     say(string.format("built a frame, %d of %d parts", made, wanted))
 end
 
-local function build(map)
-    local parts = parts_of(map, { "cabinet", "cabinet_sidewall_left", "cabinet_sidewall_right", "cabinet_frames",
-        "backbox", "playfield_obj" })
-    local playfield = parts.playfield_obj and world_box(parts.playfield_obj)
-    if not playfield then
-        local shell = parts.cabinet and world_box(parts.cabinet)
-        if not shell then
-            say("no cabinet or playfield part in " .. map)
-            return
-        end
-        playfield = { x = shell.x, y = shell.y, z = shell.z - shell.ez }
-    end
-    local head = parts.backbox and world_box(parts.backbox)
-    say(string.format("playfield middle %.0f, %.0f, %.0f", playfield.x, playfield.y, playfield.z))
-
-    local game_folder = full_name(parts.playfield_obj or parts.cabinet):match("/Game/Tables/([^/]+)/")
-    if game_folder then
-        local done_art, wrong = pcall(art, game_folder)
-        if not done_art then
-            log("VRTM art: failed: " .. tostring(wrong))
-        end
-    end
-    local ok, placed = pcall(intro_cabinet, game_folder, playfield)
-    if not ok then
-        say("intro cabinet failed: " .. tostring(placed))
-    end
-    if ok and placed then
-        -- The intro cabinet has its own speaker panel where the table's floats. The table's textured sides stay.
-        try(function() parts.backbox:SetVisibility(false, false) end)
-        return
-    end
-    frame(parts, playfield, head)
-end
-
 -- How the intro room puts a table's artwork on its cabinet isn't known yet: record what the table's cabinet
 -- data holds, and what the cabinet classes can be told to do ("VRTM art:").
 local function members(class, label, object)
@@ -363,6 +338,44 @@ local function art(game_folder)
     for _, name in ipairs({ "PFXPlayRoomCabinetActor", "PFXPlayRoomCabinetManager" }) do
         members(find("Class /Script/PinballFX." .. name), "class")
     end
+end
+
+local function build(map)
+    local parts = parts_of(map, { "cabinet", "cabinet_sidewall_left", "cabinet_sidewall_right", "cabinet_frames",
+        "backbox", "playfield_obj" })
+    local playfield = parts.playfield_obj and world_box(parts.playfield_obj)
+    if not playfield then
+        local shell = parts.cabinet and world_box(parts.cabinet)
+        if not shell then
+            say("no cabinet or playfield part in " .. map)
+            return
+        end
+        playfield = { x = shell.x, y = shell.y, z = shell.z - shell.ez }
+    end
+    local head = parts.backbox and world_box(parts.backbox)
+    say(string.format("playfield middle %.0f, %.0f, %.0f", playfield.x, playfield.y, playfield.z))
+
+    local game_folder = full_name(parts.playfield_obj or parts.cabinet):match("/Game/Tables/([^/]+)/")
+    if game_folder then
+        local done_art, wrong = pcall(art, game_folder)
+        if not done_art then
+            log("VRTM art: failed: " .. tostring(wrong))
+        end
+    end
+    local ok, placed = pcall(intro_cabinet, game_folder, playfield,
+        parts.cabinet and world_box(parts.cabinet))
+    if not ok then
+        say("intro cabinet failed: " .. tostring(placed))
+    end
+    if ok and placed then
+        -- The intro cabinet has its own speaker panel where the table's floats, and its own rails: the table's
+        -- plain ones would double them. The table's textured sides stay.
+        for _, name in ipairs({ "backbox", "cabinet_frames" }) do
+            try(function() parts[name]:SetVisibility(false, false) end)
+        end
+        return
+    end
+    frame(parts, playfield, head)
 end
 
 -- The widgets and render targets the game could be drawing its displays with.
