@@ -105,6 +105,16 @@ public class LobbyVideoTests
             v[("TableOverride", "ViewCabRotation")] == "0",
             "recording settings: the cabinet view is unrotated, whatever the player's own rotation"
         );
+        CabinetSetup.SaveMeasure(s, "ScreenWidth", 80m); // a 4:3 cabinet screen
+        CabinetSetup.SaveMeasure(s, "ScreenHeight", 60m);
+        CabinetSetup.SaveMeasure(s, "ScreenPlayerZ", 50m);
+        v = IniFile.Read(LobbyVideo.WriteCaptureIni(s));
+        yield return (
+            v[("Player", "ScreenWidth")] == "95.89"
+                && v[("Player", "ScreenHeight")] == "53.94"
+                && v[("Player", "ScreenPlayerZ")] == "70",
+            "recording settings: VPX's 16:9 screen and eye position, whatever the player's cabinet measures"
+        );
         yield return (
             LobbyVideo
                 .CaptureArgs(ini, @"C:\t\x.vpx")

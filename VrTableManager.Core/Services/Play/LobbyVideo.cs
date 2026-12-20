@@ -360,8 +360,17 @@ public static class LobbyVideo
                 // camera, which a VR edition sets up for its room: g5k's Attack from Mars filmed a whole city block
                 // with the table a speck in the middle. Fitted, every recording is the playfield edge to edge.
                 ("CabinetAutofitMode", "1"),
-                ("ScreenInclination", "0"),
             ]
+        );
+        // Window mode projects for the physical screen and eye position in these, not the window's pixels: a
+        // player's own cabinet screen (4:3, 16:10, portrait) squeezed into the 16:9 window would stretch every frame.
+        // VPX's defaults are a 16:9 screen, the shape of the capture window.
+        IniFile.SetMany(
+            ini,
+            "Player",
+            CabinetSetup.Measures.Select(m =>
+                (m.Key, m.Default.ToString(System.Globalization.CultureInfo.InvariantCulture))
+            )
         );
         IniFile.Set(ini, "TableOverride", "ViewCabMode", "2"); // "Window", the cabinet projection autofit works in
         // FromCapture turns every frame a fixed quarter, so the view must come out unrotated. A player whose cabinet
