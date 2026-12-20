@@ -209,9 +209,9 @@ public partial class Main
 
         if (!WindowFocus.IsInFront())
         {
-            if (_loadingVideo.SoundPlaying)
+            if (_loadingScreen.VideoSound)
             {
-                _loadingVideo.Mute();
+                _loadingScreen.MuteVideo();
             }
 
             _unfocused += 0.25;

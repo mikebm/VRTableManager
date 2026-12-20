@@ -70,7 +70,6 @@ public partial class Main : Node3D
     Vector2 _padStick; // a game controller's left stick (up = +Y)
     AttractSound _attract = null!;
     CabinetVideos _videos = null!;
-    readonly LoadingScreenVideo _loadingVideo = new(); // the loading screen's big screen (LoadingVideo)
 
     // Wheel art (WheelArt): the selected game's logo, floating over its title.
     WheelLogo _wheel = null!;
@@ -151,8 +150,7 @@ public partial class Main : Node3D
     double _loadingTime,
         _loadingPoll,
         _unfocused;
-    readonly Node3D _chase = new();
-    readonly List<StandardMaterial3D> _chaseLamps = [];
+    readonly LoadingScreen _loadingScreen = new();
     const double LoadingGiveUp = 180; // seconds; then the lobby closes anyway, as it used to straight away
 
     // Playing (StartPlaying): the table has the headset and the lobby waits behind it, everything hidden, so
@@ -248,7 +246,7 @@ public partial class Main : Node3D
         _cabs.Keep = RealCabinetLoader.KeepFor(_layout.Count);
         _art.KeepTextures = ArtLoader.KeepFor(_layout.Count);
         BuildRoom();
-        BuildChase();
+        _loadingScreen.BuildLamps(this, new Vector3(0, 2.1f, -1.8f) + AboveCabinet);
         AddChild(_art);
         _art.Loaded += OnArtLoaded;
         AddChild(_cabs);
@@ -277,7 +275,7 @@ public partial class Main : Node3D
         );
         _videos = new CabinetVideos(this, Settings, Trace);
         _videos.Build(PoolSize);
-        AddChild(_loadingVideo);
+        _loadingScreen.AddVideo(this);
         for (var s = 0; s < PoolSize; s++)
         {
             var cab = new Cabinet { Scale = Vector3.One * CabinetScale };
@@ -2403,41 +2401,6 @@ public partial class Main : Node3D
 
     // ---- Loading screen --------------------------------------------------------------
 
-    /// <summary>The loading screen's lamps: a row of bulbs under the status text, lit one after another like an attract-mode chase.</summary>
-    void BuildChase()
-    {
-        const int count = 15;
-        const float gap = 0.075f;
-        var mesh = new SphereMesh
-        {
-            Radius = 0.016f,
-            Height = 0.032f,
-            RadialSegments = 12,
-            Rings = 6,
-        };
-        for (var i = 0; i < count; i++)
-        {
-            var mat = new StandardMaterial3D
-            {
-                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-                AlbedoColor = Palette.DmdPanel,
-            };
-            _chaseLamps.Add(mat);
-            _chase.AddChild(
-                new MeshInstance3D
-                {
-                    Mesh = mesh,
-                    MaterialOverride = mat,
-                    CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-                    Position = new Vector3((i - (count - 1) / 2f) * gap, 0, 0),
-                }
-            );
-        }
-        _chase.Position = new Vector3(0, 2.1f, -1.8f) + AboveCabinet;
-        _chase.Visible = false;
-        AddChild(_chase);
-    }
-
     /// <summary>
     /// Shows the table you picked, alone in the room, while it loads: the ring, rail and help go dark (which
     /// also leaves the GPU to the table). The lobby keeps its OpenXR session until the table opens its own and
@@ -2458,61 +2421,18 @@ public partial class Main : Node3D
 
         _rail.Visible = _hint.Visible = false;
         _scores.HideForLoading();
-        _chase.Visible = true;
+        _loadingScreen.LampsVisible = true;
         _header.Text = t.Title;
         _wheel.Place();
         _status.Modulate = Palette.Text;
         ShowLoadingText();
-        StartLoadingVideo(t);
+        _loadingScreen.StartVideo(t, Settings, _pool, AboveCabinet.Z);
         GD.Print($"Lobby waiting for {t.Title} to take over the headset");
     }
 
-    /// <summary>
-    /// The table's loading video (or the one for every table), on a big screen where the cabinet stood: the cabinet
-    /// steps aside for it, and its title, lamps and logo stay above the screen.
-    /// </summary>
-    void StartLoadingVideo(LobbyTable t)
-    {
-        LoadingVideo.Video? video;
-        try
-        {
-            video = LobbyArt.LoadingVideoFor(t, Settings);
-        }
-        catch (Exception e)
-        {
-            GD.PushWarning($"Loading video for {t.Title}: {e.Message}");
-            return;
-        }
-        if (video == null)
-        {
-            return;
-        }
-
-        foreach (var cab in _pool)
-        {
-            cab.Visible = false;
-        }
-
-        _loadingVideo.Play(video);
-        // Its top just under the lamps (which rise with bigger cabinets), so the screen sits a little below
-        // eye level, the comfortable way to watch, and nothing floats over the picture.
-        var top = Math.Min(LoadingScreenTop, _chase.Position.Y - 0.12f);
-        _loadingVideo.Position = new Vector3(
-            0,
-            top - _loadingVideo.Size.Y / 2,
-            LoadingScreenZ + AboveCabinet.Z
-        );
-        GD.Print(
-            $"Loading video: {video.Folder} ({video.Info.Frames} frames{(video.Audio != null ? ", with sound" : "")})"
-        );
-    }
-
-    const float LoadingScreenTop = 2.0f,
-        LoadingScreenZ = -2.7f;
-
-    public string? LoadingVideoPlaying => _loadingVideo.Playing;
-    public int LoadingVideoFrames => _loadingVideo.FramesShown;
-    public bool LoadingVideoSound => _loadingVideo.SoundPlaying;
+    public string? LoadingVideoPlaying => _loadingScreen.VideoPlaying;
+    public int LoadingVideoFrames => _loadingScreen.VideoFrames;
+    public bool LoadingVideoSound => _loadingScreen.VideoSound;
 
     /// <summary>Self-test: the loading screen for the selected table, reading <paramref name="statusFile"/>, without launching anything.</summary>
     /// <summary>What a launch does to the playfield video (LaunchAsync), without launching anything.</summary>
@@ -2539,7 +2459,7 @@ public partial class Main : Node3D
         _loading = null;
         _statusFile = null;
         _launching = false;
-        _loadingVideo.Stop();
+        _loadingScreen.StopVideo();
         foreach (var cab in _pool)
         {
             cab.Visible = cab.Index >= 0;
@@ -2547,7 +2467,7 @@ public partial class Main : Node3D
 
         _rail.Visible = _hint.Visible = true;
         _scores.ShowAfterLoading();
-        _chase.Visible = false;
+        _loadingScreen.LampsVisible = false;
         UpdateSelection();
         _dof.Start(Settings); // the table closed or never started: the cabinet's feedback is the lobby's again
         if (_onCabinet)
@@ -2558,26 +2478,12 @@ public partial class Main : Node3D
 
     OpenXRInterface.SessionState? _loggedXrState;
 
-    void ShowLoadingText() =>
-        _status.Text =
-            $"Loading{new string('.', 1 + (int)(_loadingTime * 2) % 3), -3}  {(int)_loadingTime} s";
+    void ShowLoadingText() => _status.Text = LoadingScreen.Text(_loadingTime);
 
     void UpdateLoading(double delta)
     {
         _loadingTime += delta;
-        var n = _chaseLamps.Count;
-        var head = (int)(_loadingTime * 12) % n;
-        for (var i = 0; i < n; i++)
-        {
-            var glow = ((head - i + n) % n) switch
-            {
-                0 => 1f,
-                1 => 0.5f,
-                2 => 0.22f,
-                _ => 0.06f,
-            };
-            _chaseLamps[i].AlbedoColor = Palette.DmdPanel.Lerp(Palette.Lamp, glow);
-        }
+        _loadingScreen.Animate(_loadingTime);
 
         _loadingPoll -= delta;
         if (_loadingPoll > 0)
@@ -2603,10 +2509,10 @@ public partial class Main : Node3D
             return;
         }
         ShowLoadingText();
-        if (_loadingVideo.Failed)
+        if (_loadingScreen.VideoFailed)
         {
             // Not one of its frames could be read: the plain loading screen, with the table back in place.
-            _loadingVideo.Stop();
+            _loadingScreen.StopVideo();
             foreach (var cab in _pool)
             {
                 cab.Visible = cab.Index == Selected && cab.Table == t;
@@ -2651,9 +2557,9 @@ public partial class Main : Node3D
         {
             // The table has the focus: the picture can stay up while it loads, but not the sound, which could
             // otherwise play on under the table if the runtime keeps showing the lobby.
-            if (_loadingVideo.SoundPlaying)
+            if (_loadingScreen.VideoSound)
             {
-                _loadingVideo.Mute();
+                _loadingScreen.MuteVideo();
             }
             _unfocused += 0.25;
             if (LobbyHandover.StepAside(running, shown, _unfocused))
@@ -2695,7 +2601,7 @@ public partial class Main : Node3D
         _cabinetHeld.Clear();
         _padStick = Vector2.Zero;
         _loadingPoll = 0.5;
-        _loadingVideo.Stop(); // its sound would play on under the table: hiding doesn't stop sound
+        _loadingScreen.StopVideo(); // its sound would play on under the table: hiding doesn't stop sound
         _hidden.Clear();
         foreach (var child in GetChildren())
         {
