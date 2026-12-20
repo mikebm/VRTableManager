@@ -23,7 +23,7 @@ A couple of things to know:
 
 The game flies its camera about, which in a headset moves the whole room and the menus with it. With **Stop the game's camera flying about** ticked (the default), the app installs a small script, `vrtm_camera.lua`, in the game's UEVR profile. It should hold the view still and level, and lets you place yourself. None of this has been tried on a headset yet. Other scripts in the profile are left alone, and an edited copy of this one is kept as `vrtm_camera.lua.bak`.
 
-Hold **Back** on a gamepad and press:
+Hold **Back** on a gamepad and press the buttons below. They are named as on an Xbox pad: on a PlayStation pad, Back is **Share**, X is **Square**, Y is **Triangle**, B is **Circle**, LB and RB are **L1** and **R1**, and LT and RT are **L2** and **R2**.
 
 | Button | Number pad | What it does |
 |---|---|---|
