@@ -239,6 +239,8 @@ static class ZenScriptChecks
         end
         local parts = {
             part("playfield_obj", { x = 1, y = 6, z = 0 }, none, { x = 32, y = 63, z = 0 }),
+            part("cabinet_sidewall_left", { x = -30, y = 24, z = 14 }, none, { x = 0, y = 54, z = 14 }),
+            part("cabinet_sidewall_right", { x = 32, y = 19, z = 14 }, none, { x = 1, y = 59, z = 14 }),
             part("backbox", { x = 0, y = -56, z = 40 }, none, { x = 38, y = 1, z = 9 }),
             part("cabinet", { x = 1, y = 10, z = 16 }, none, { x = 34, y = 70, z = 16 }),
         }
@@ -252,7 +254,8 @@ static class ZenScriptChecks
             GetMaterial = function() return "art" end,
         }
         local statics = {
-            BeginDeferredActorSpawnFromClass = function(_, _, _, transform)
+            BeginDeferredActorSpawnFromClass = function(_, _, class, transform)
+                if MANAGER and class == MANAGER.class then return MANAGER end
                 local made = { at = transform.Translation, turn = transform.Rotation, size = transform.Scale3D }
                 SPAWNED[#SPAWNED + 1] = made
                 return { StaticMeshComponent = {
@@ -266,6 +269,7 @@ static class ZenScriptChecks
         local loader = { GetAsset = function(_, data)
             LOADED[#LOADED + 1] = data.PackageName
             if not CAN_LOAD then return nil end
+            if data.AssetName == "BP_CabinetManager_C" then return MANAGER and MANAGER.class end
             if data.AssetName == "BP_Cabinet_T_C" then parts[#parts + 1] = blueprint end
             return { name = data.AssetName, get_class = function() return {} end }
         end }
@@ -486,7 +490,8 @@ static class ZenScriptChecks
                     local made = SPAWNED[1]
                     check(made.mesh.name == "intro" and made.material == "art", "not the table's cabinet")
                     check(made.turn.X > 0, "the slope isn't levelled")
-                    check(made.size.x > 1.05 and made.size.y > 1.05, "not stretched to the table")
+                    check(made.size.y > 1.05, "not stretched to the table's length")
+                    check(made.size.x < 1.05, "wider than the table's side walls call for")
                     check(made.at.z < -80 and made.at.y > 10, "not lined up on the playfield")
                     check(HIDDEN, "the table's speaker panel is still floating there")
                     VRTM_table_id = nil tick(1)
@@ -495,6 +500,35 @@ static class ZenScriptChecks
                     """
                 );
                 return Log(lua).Contains("VRTM cabinet: placed") && !Log(lua).Contains("VRTM art: failed");
+            }
+        );
+
+        yield return Scenario(
+            "the cabinet script has the intro room's manager put the table's art on the cabinet",
+            () =>
+            {
+                using var lua = Start(ZenScripts.ScriptText(ZenScripts.CabinetScript));
+                Do(
+                    lua,
+                    "CAN_LOAD = true\n" + CabinetGame + """
+
+                    MANAGER = { class = { name = "manager" } }
+                    function MANAGER:SetCabinetByTableID(id)
+                        ASKED = id
+                        self.CustomCabinet = { CabinetMesh = {
+                            StaticMesh = { name = "dressed" },
+                            GetNumMaterials = function() return 1 end,
+                            GetMaterial = function() return "x-men art" end,
+                        } }
+                    end
+                    tick(0) tick(5) tick(0.1)
+                    check(ASKED == 59 and #SPAWNED == 0, "didn't ask and wait")
+                    tick(2)
+                    check(#SPAWNED == 1 and SPAWNED[1].mesh.name == "dressed", "not the dressed cabinet")
+                    check(SPAWNED[1].material == "x-men art", "not its art")
+                    """
+                );
+                return Log(lua).Contains("VRTM cabinet: placed the dressed");
             }
         );
 

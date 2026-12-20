@@ -154,7 +154,7 @@ local function clear(component, index, glass)
     say(ok and "cleared the glass" or "the glass stayed: " .. tostring(problem))
 end
 
-local function spawn(mesh, materials, at, scale, yaw, roll)
+local function spawn(mesh, materials, at, scale, yaw, roll, glass)
     local world = uevr.api:get_engine().GameViewport.World
     local statics = find("Class /Script/Engine.GameplayStatics"):get_class_default_object()
     local transform = StructObject.new(find("ScriptStruct /Script/CoreUObject.Transform"))
@@ -178,7 +178,7 @@ local function spawn(mesh, materials, at, scale, yaw, roll)
     component:SetMobility(2) -- movable, or the mesh can't be set
     component:SetStaticMesh(mesh)
     for index, material in pairs(materials or {}) do
-        if full_name(material):find("Glass", 1, true) then
+        if (glass and glass[index]) or full_name(material):find("Glass", 1, true) then
             clear(component, index - 1, material)
         else
             component:SetMaterial(index - 1, material)
@@ -205,8 +205,9 @@ local function template(folder)
 end
 
 -- The intro room's cabinet round the table: the table's own if its blueprint loads, else the plain one.
-local function intro_cabinet(game_folder, playfield, walls)
+local function intro_cabinet(game_folder, playfield, walls, live)
     local mesh, materials, from
+    local glass = {}
     if game_folder then
         local folder = "/Game/Tables/" .. game_folder .. "/Cabinet/"
         load("BlueprintGeneratedClass", folder .. "BP_Cabinet_" .. game_folder,
@@ -223,6 +224,21 @@ local function intro_cabinet(game_folder, playfield, walls)
             end
         end
     end
+    for index, material in pairs(materials or {}) do
+        glass[index] = full_name(material):find("Glass", 1, true) ~= nil
+    end
+    local dressed_mesh = live and try(function() return live.CabinetMesh.StaticMesh end)
+    if dressed_mesh then
+        mesh, from, materials = dressed_mesh, "the dressed " .. full_name(live), {}
+        local count = try(function() return live.CabinetMesh:GetNumMaterials() end) or 0
+        for index = 1, count do
+            materials[index] = try(function() return live.CabinetMesh:GetMaterial(index - 1) end)
+            local parent = try(function() return materials[index].Parent end)
+            local named = full_name(materials[index]) .. " " .. (parent and full_name(parent) or "")
+            glass[index] = glass[index] or named:find("Glass", 1, true) ~= nil
+            say("dressed material " .. index .. " " .. named)
+        end
+    end
     if not mesh then
         mesh = load("StaticMesh", "/Game/PlayRoom/Meshes/S_MyTablesPinballCab")
         from = "the plain intro cabinet"
@@ -234,9 +250,9 @@ local function intro_cabinet(game_folder, playfield, walls)
     local wide, long = 1.0, 1.0
     local middle = playfield
     if walls then
-        wide = math.max(1.0, (walls.ex * 2 + 6) / INSIDE_WIDE)
+        wide = walls.wide and math.max(0.95, (walls.wide + 4) / INSIDE_WIDE) or 1.0
         long = math.max(1.0, (walls.ey * 2 + 3) / INSIDE_LONG)
-        middle = { x = walls.x, y = walls.y }
+        middle = { x = walls.x or playfield.x, y = walls.y }
     end
     local turn = math.rad(SLOPE)
     local at = {
@@ -244,7 +260,7 @@ local function intro_cabinet(game_folder, playfield, walls)
         middle.y - (INSIDE_Y * long * math.cos(turn) - INSIDE_Z * math.sin(turn)),
         playfield.z - INSIDE_Z * math.cos(turn) - 1.0,
     }
-    if not spawn(mesh, materials, at, { wide, long, 1 }, 0, -SLOPE) then
+    if not spawn(mesh, materials, at, { wide, long, 1 }, 0, -SLOPE, glass) then
         return false
     end
     say(string.format("placed %s at %.0f, %.0f, %.0f, stretched %.2f x %.2f", from, at[1], at[2], at[3], wide, long))
@@ -298,46 +314,68 @@ local function frame(parts, playfield, head)
     say(string.format("built a frame, %d of %d parts", made, wanted))
 end
 
--- How the intro room puts a table's artwork on its cabinet isn't known yet: record what the table's cabinet
--- data holds, and what the cabinet classes can be told to do ("VRTM art:").
-local function members(class, label, object)
-    local seen = 0
-    while class and seen < 80 do
-        local name = try(function() return class:get_fname():to_string() end) or "?"
-        if name == "Actor" or name == "Object" or name == "DataAsset" or name == "PrimaryDataAsset" then
-            return
-        end
-        local property = try(function() return class:get_child_properties() end)
-        while property and seen < 80 do
-            seen = seen + 1
-            local field = property:get_fname():to_string()
-            local kind = try(function() return property:get_class():get_fname():to_string() end) or "?"
-            local value = object and try(function() return object[field] end)
-            local shown = value ~= nil and (full_name(value) ~= "" and full_name(value) or tostring(value)) or ""
-            log("VRTM art: " .. label .. " " .. name .. "." .. field .. " : " .. kind .. " " .. shown)
-            property = try(function() return property:get_next() end)
-        end
-        local child = try(function() return class:get_children() end)
-        while child and seen < 80 do
-            seen = seen + 1
-            log("VRTM art: " .. label .. " function " .. name .. "." .. tostring(try(function()
-                return child:get_fname():to_string()
-            end)))
-            child = try(function() return child:get_next() end)
-        end
-        class = try(function() return class:get_super_struct() end)
-    end
+-- The intro room's cabinet manager puts a table's artwork on its cabinet. One is made on the table, out of
+-- sight below it, and asked for this table; the cabinet it dresses is then copied to the table.
+local asking -- { manager, since, deadline, seen }
+
+local function out_of_sight(actor)
+    try(function() actor:SetActorHiddenInGame(true) end)
+    try(function() actor:SetActorEnableCollision(false) end)
 end
 
-local function art(game_folder)
-    local data = load("PFXPlayRoomCabinetActorData",
-        "/Game/Tables/" .. game_folder .. "/Cabinet/CabinetData_" .. game_folder)
-    if data then
-        members(data:get_class(), "data", data)
+local function ask_manager(table_id)
+    local class = load("BlueprintGeneratedClass", "/Game/PlayRoom/CabinetManager/BP_CabinetManager",
+        "BP_CabinetManager_C")
+    if not class then
+        return nil
     end
-    for _, name in ipairs({ "PFXPlayRoomCabinetActor", "PFXPlayRoomCabinetManager" }) do
-        members(find("Class /Script/PinballFX." .. name), "class")
+    local statics = find("Class /Script/Engine.GameplayStatics"):get_class_default_object()
+    local transform = StructObject.new(find("ScriptStruct /Script/CoreUObject.Transform"))
+    transform.Translation = Vector3f.new(0, 0, -5000)
+    transform.Rotation.W = 1.0
+    transform.Scale3D = Vector3f.new(1, 1, 1)
+    local world = uevr.api:get_engine().GameViewport.World
+    local manager = statics:BeginDeferredActorSpawnFromClass(world, class, transform, 1, nil)
+    if not manager then
+        return nil
     end
+    statics:FinishSpawningActor(manager, transform)
+    out_of_sight(manager)
+
+    -- What the function takes, in case it isn't just the table's number.
+    local takes = try(function()
+        local property = manager:get_class():find_function("SetCabinetByTableID"):get_child_properties()
+        local all = {}
+        while property and #all < 8 do
+            all[#all + 1] = property:get_fname():to_string() .. " : " .. property:get_class():get_fname():to_string()
+            property = property:get_next()
+        end
+        return table.concat(all, ", ")
+    end)
+    say("the manager's SetCabinetByTableID takes " .. tostring(takes))
+    manager:SetCabinetByTableID(table_id)
+    return manager
+end
+
+-- The dressed cabinet, once the manager has had time to load it; nil while still waiting.
+local function dressed()
+    local custom = try(function() return asking.manager.CustomCabinet end)
+    local plain = try(function() return asking.manager.DefaultCabinet end)
+    for _, actor in pairs({ custom, plain }) do
+        out_of_sight(actor)
+    end
+    local now = os.clock()
+    if custom then
+        asking.seen = asking.seen or now
+    end
+    -- A moment more for the artwork once the cabinet is there.
+    if asking.seen and now - asking.seen > 1.5 then
+        return custom
+    end
+    if now > asking.deadline then
+        return custom or plain or false
+    end
+    return nil
 end
 
 local function build(map)
@@ -356,26 +394,39 @@ local function build(map)
     say(string.format("playfield middle %.0f, %.0f, %.0f", playfield.x, playfield.y, playfield.z))
 
     local game_folder = full_name(parts.playfield_obj or parts.cabinet):match("/Game/Tables/([^/]+)/")
-    if game_folder then
-        local done_art, wrong = pcall(art, game_folder)
-        if not done_art then
-            log("VRTM art: failed: " .. tostring(wrong))
-        end
+    local shell = parts.cabinet and world_box(parts.cabinet)
+    local walls = shell and { y = shell.y, ey = shell.ey }
+    local first = parts.cabinet_sidewall_left and world_box(parts.cabinet_sidewall_left)
+    local second = parts.cabinet_sidewall_right and world_box(parts.cabinet_sidewall_right)
+    if walls and first and second then
+        walls.wide, walls.x = math.abs(second.x - first.x), (first.x + second.x) / 2
     end
-    local ok, placed = pcall(intro_cabinet, game_folder, playfield,
-        parts.cabinet and world_box(parts.cabinet))
+
+    local function place(live)
+        local ok, placed = pcall(intro_cabinet, game_folder, playfield, walls, live)
+        if not ok then
+            say("intro cabinet failed: " .. tostring(placed))
+        end
+        if ok and placed then
+            -- The intro cabinet has its own speaker panel where the table's floats, and its own rails: the
+            -- table's plain ones would double them. The table's textured sides stay.
+            for _, name in ipairs({ "backbox", "cabinet_frames" }) do
+                try(function() parts[name]:SetVisibility(false, false) end)
+            end
+            return
+        end
+        frame(parts, playfield, head)
+    end
+
+    local ok, manager = pcall(ask_manager, VRTM_table_id)
     if not ok then
-        say("intro cabinet failed: " .. tostring(placed))
+        say("asking the manager failed: " .. tostring(manager))
     end
-    if ok and placed then
-        -- The intro cabinet has its own speaker panel where the table's floats, and its own rails: the table's
-        -- plain ones would double them. The table's textured sides stay.
-        for _, name in ipairs({ "backbox", "cabinet_frames" }) do
-            try(function() parts[name]:SetVisibility(false, false) end)
-        end
+    if ok and manager then
+        asking = { manager = manager, deadline = os.clock() + 8.0, place = place }
         return
     end
-    frame(parts, playfield, head)
+    place(nil)
 end
 
 -- The widgets and render targets the game could be drawing its displays with.
@@ -399,7 +450,19 @@ uevr.sdk.callbacks.on_pre_engine_tick(function()
     -- Both are set by vrtm_table.lua.
     local map = rawget(_G, "VRTM_table_id") and rawget(_G, "VRTM_level")
     if map ~= level then
-        level, since, done = map, os.clock(), false
+        level, since, done, asking = map, os.clock(), false, nil
+        return
+    end
+    if asking then
+        local cabinet = dressed()
+        if cabinet ~= nil then
+            local place = asking.place
+            asking = nil
+            local placed, wrong = pcall(place, cabinet or nil)
+            if not placed then
+                say("failed: " .. tostring(wrong))
+            end
+        end
         return
     end
     if not map or done or os.clock() - since < WAIT then
