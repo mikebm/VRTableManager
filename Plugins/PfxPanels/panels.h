@@ -60,6 +60,15 @@ struct WindowInfo {
     int height = 0;
 };
 
+// One row of the mouse cursor: a picture one pixel high, or a little more, and where it goes.
+struct CursorRow {
+    Image image;
+    Box box{};
+};
+
+// An arrow with its tip at (x, y), white with a dark edge, sized for the texture and cut off at its edges.
+std::vector<CursorRow> CursorArrow(int x, int y, int textureWidth, int textureHeight);
+
 std::vector<WindowInfo> WindowsOfThisProcess();
 
 // The window to show in each panel, or null. The main game window is never chosen.

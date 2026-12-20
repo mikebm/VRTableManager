@@ -27,6 +27,7 @@ panels::Settings g_settings;
 // Never destroyed at exit: releasing Direct3D objects while the process is being torn down can crash.
 panels::Painter* g_painter = nullptr;
 bool g_failed = false;
+bool g_cursorOnly = false;
 
 // Set by the present callback for the capture thread.
 std::atomic<HWND> g_mainWindow{nullptr};
@@ -74,7 +75,7 @@ DWORD WINAPI CaptureLoop(LPVOID) {
             continue;
         }
         HWND chosen[panels::PanelCount]{};
-        if (!g_settings.testPattern) {
+        if (!g_settings.testPattern && !g_cursorOnly) {
             const auto windows = panels::WindowsOfThisProcess();
             panels::ChooseWindows(windows, main, g_settings, chosen);
 
@@ -126,6 +127,33 @@ void OnDeviceReset() {
     g_mainWindow = nullptr;
 }
 
+// The game's mouse pointer is Windows' own, which never reaches the headset: draw one where it is while it is being
+// moved, and for a few seconds after.
+std::vector<panels::CursorRow> Cursor(int textureWidth, int textureHeight) {
+    static POINT last{};
+    static ULONGLONG movedAt = 0;
+    static bool seen = false;
+    POINT at{};
+    RECT client{};
+    const auto window = g_mainWindow.load();
+    if (!window || !GetCursorPos(&at)) {
+        return {};
+    }
+    const auto now = GetTickCount64();
+    if (seen && (at.x != last.x || at.y != last.y)) {
+        movedAt = now;
+    }
+    seen = true;
+    last = at;
+    if (!movedAt || now - movedAt > 3000 || !ScreenToClient(window, &at) || !GetClientRect(window, &client) ||
+        client.right <= 0 || client.bottom <= 0 || at.x >= client.right || at.y >= client.bottom || at.x < 0 ||
+        at.y < 0) {
+        return {};
+    }
+    return panels::CursorArrow(MulDiv(at.x, textureWidth, client.right), MulDiv(at.y, textureHeight, client.bottom),
+                               textureWidth, textureHeight);
+}
+
 void OnPresent() {
     const auto renderer = g_param->renderer;
     if (g_failed || renderer->renderer_type != UEVR_RENDERER_D3D12) {
@@ -168,12 +196,17 @@ void OnPresent() {
     // UEVR leaves its UI texture readable by shaders between frames.
     constexpr auto state = static_cast<D3D12_RESOURCE_STATES>(D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE |
                                                               D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+    const auto cursor = Cursor(static_cast<int>(desc.Width), static_cast<int>(desc.Height));
     std::lock_guard<std::mutex> hold(g_lock);
     std::vector<panels::Painter::Item> items;
     for (const auto& panel : g_panels) {
         if (!panel.image.empty()) {
             items.push_back({&panel.image, panel.box});
         }
+    }
+    // Last, so it is over the panels.
+    for (const auto& row : cursor) {
+        items.push_back({&row.image, row.box});
     }
     if (!items.empty() && !g_painter->Draw(target, state, items, error)) {
         Log("off: " + error);
@@ -202,6 +235,11 @@ extern "C" __declspec(dllexport) void uevr_plugin_required_version(UEVR_PluginVe
 extern "C" __declspec(dllexport) bool uevr_plugin_initialize(const UEVR_PluginInitializeParam* param) {
     g_param = param;
     LoadSettings();
+    wchar_t self[MAX_PATH]{};
+    GetModuleFileNameW(g_module, self, MAX_PATH);
+    std::wstring off = self;
+    off.replace(off.find_last_of(L'.'), std::wstring::npos, L".off");
+    g_cursorOnly = GetFileAttributesW(off.c_str()) != INVALID_FILE_ATTRIBUTES;
     param->callbacks->on_present(OnPresent);
     param->callbacks->on_device_reset(OnDeviceReset);
 

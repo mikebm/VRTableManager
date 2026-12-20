@@ -110,6 +110,9 @@ public sealed class AppSettings
     /// <summary>Camera positions for single tables, by engine id and the game's table id.</summary>
     public Dictionary<string, Dictionary<int, ZenCamera>> ZenTableCameras { get; set; } = [];
 
+    /// <summary>The view each map's menus are seen from, by engine id and map name.</summary>
+    public Dictionary<string, Dictionary<string, ZenSpot>> ZenMenuSpots { get; set; } = [];
+
     /// <summary>The games' short names for their tables, by engine id and table id, as last logged.</summary>
     public Dictionary<string, Dictionary<int, string>> ZenTableNames { get; set; } = [];
 

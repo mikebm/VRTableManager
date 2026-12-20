@@ -18,7 +18,9 @@
 --   cuts    hold the view while the game's camera is moving, then jump to where it stops. A slow
 --           drift isn't followed. With table detection on, one view is then kept for as long as
 --           you stay in the menus, or on a table; Back + X takes the game's current view again.
---           On a table that view is the first one the camera rests on.
+--           On a table that view is the first one the camera rests on. The first menu view of a map is
+--           saved as its spot, and used from then on whatever the game's camera does; Back + X on a
+--           better view replaces it.
 --   locked  hold the view as it is now
 --   off     the game's own camera
 -- This runs before UEVR adds your head movement, so looking around always works.
@@ -49,6 +51,8 @@ local START_MODE, START_HEIGHT, START_TURN, START_FORWARD, START_SIDE = "cuts", 
 local KEYBOARD = false
 -- Saved positions by table id, as { mode, height, turn, forward, side }.
 local TABLE_PLACES = {}
+-- The menu spot of each of the game's maps, as { x, y, z, yaw }: the view every menu there is seen from.
+local MENU_SPOTS = {}
 
 local mode = 1
 for index, name in ipairs(MODES) do
@@ -131,6 +135,13 @@ local function cut_to(game, now)
             shown, changed = game, false -- the old place's view means nothing here
         end
     end
+    -- The game's menus fly its camera between chairs and corners: with a spot for this map, none of that matters.
+    local level = type(here) == "string" and not passing(here) and rawget(_G, "VRTM_level")
+    local spot = level and MENU_SPOTS[level]
+    if spot then
+        shown, changed, kept = { spot[1], spot[2], spot[3], 0, spot[4] }, false, true
+        return
+    end
     if kept then
         return
     end
@@ -150,6 +161,10 @@ local function cut_to(game, now)
     -- Only a settled view is kept: a camera still moving (leaving a table, say) is never taken mid-move.
     if here and not passing(here) and now - scene_since >= MENU_HOLD and settled then
         kept = true
+        if level then
+            MENU_SPOTS[level] = { shown[1], shown[2], shown[3], shown[5] }
+            log(string.format("spot %s %.0f %.0f %.0f %.0f", level, shown[1], shown[2], shown[3], shown[5]))
+        end
     end
 end
 
@@ -216,6 +231,10 @@ local function press(button)
     elseif button == X then
         uevr.params.vr.recenter_view()
         shown = nil -- and take the game's view as it is now
+        -- In the menus, that view becomes the spot.
+        if rawget(_G, "VRTM_in_menu") == true then
+            MENU_SPOTS[rawget(_G, "VRTM_level") or ""] = nil
+        end
         -- Nothing to save, and saving would pin this table to the position it happens to have now.
         if current then
             return

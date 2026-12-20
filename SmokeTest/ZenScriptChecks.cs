@@ -332,6 +332,44 @@ static class ZenScriptChecks
         );
 
         yield return Scenario(
+            "every menu in a map is seen from its spot, which is saved and can be taken again",
+            () =>
+            {
+                using var lua = Start(ZenScripts.CameraScriptText(new ZenCamera(), false));
+                Do(
+                    lua,
+                    """
+                    VRTM_in_menu, VRTM_level = true, "PlayRoom"
+                    for i = 1, 5 do view(300) end
+                    view(900) view(900)
+                    check(view(900) == 300, "a menu's camera move was followed")
+                    VRTM_in_menu, VRTM_table_id, VRTM_level = false, 3, "Map"
+                    view(40) view(40) view(40)
+                    VRTM_in_menu, VRTM_table_id, VRTM_level = true, nil, "PlayRoom"
+                    check(view(900) == 300, "not back at the spot after a table")
+                    press(0x4000)
+                    for i = 1, 3 do view(700) end
+                    view(100) view(100)
+                    check(view(100) == 700, "X didn't move the spot")
+                    """
+                );
+                var spot = ZenCamera.SpotsFromLog(Log(lua))["PlayRoom"];
+                var next = ZenScripts.CameraScriptText(
+                    new ZenCamera(),
+                    false,
+                    null,
+                    new Dictionary<string, ZenSpot> { ["PlayRoom"] = spot }
+                );
+                using var again = Start(next);
+                Do(
+                    again,
+                    "VRTM_in_menu, VRTM_level = true, 'PlayRoom' check(view(20) == 700, 'the saved spot isnt used')"
+                );
+                return spot.Z == 700;
+            }
+        );
+
+        yield return Scenario(
             "without the table script the camera behaves as before",
             () =>
             {

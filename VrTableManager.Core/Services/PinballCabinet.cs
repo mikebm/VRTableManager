@@ -10,6 +10,9 @@ public static class PinballCabinet
 {
     const string PluginSettings = "pfx_panels.ini";
 
+    // Beside the plugin when it should draw the mouse cursor and nothing else.
+    const string CursorOnly = "pfx_panels.off";
+
     // The window sizes the plugin also uses to tell the two apart when their titles don't.
     const int BackglassWidth = 960,
         BackglassHeight = 540,
@@ -84,6 +87,7 @@ public static class PinballCabinet
     static void InstallPlugin(string profileDir, string shipped)
     {
         UevrPlugins.Install(profileDir, shipped);
+        File.Delete(Path.Combine(profileDir, "plugins", CursorOnly));
         var settings = Path.Combine(profileDir, "plugins", PluginSettings);
         // Written once: the panels' places can be tuned by hand and stay.
         if (!File.Exists(settings))
@@ -101,6 +105,13 @@ public static class PinballCabinet
                 ]
             );
         }
+    }
+
+    /// <summary>The plugin for its mouse cursor alone, leaving the game's cabinet settings as they are.</summary>
+    public static void SetUpCursorOnly(string profileDir, string shipped)
+    {
+        UevrPlugins.Install(profileDir, shipped);
+        File.WriteAllText(Path.Combine(profileDir, "plugins", CursorOnly), "");
     }
 
     /// <summary>Both halves before a VR launch. Throws, leaving neither, when one can't be done.</summary>

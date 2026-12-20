@@ -53,6 +53,21 @@ public sealed record ZenCamera
         RegexOptions.Multiline
     );
 
+    static readonly Regex SpotLine = new(
+        @"VRTM camera: spot (\w{1,80}) (-?\d{1,7}) (-?\d{1,7}) (-?\d{1,7}) (-?\d{1,6})\s*$",
+        RegexOptions.Multiline
+    );
+
+    /// <summary>The last menu spot logged for each map, by the map's name.</summary>
+    public static Dictionary<string, ZenSpot> SpotsFromLog(string log) =>
+        SpotLine
+            .Matches(log)
+            .GroupBy(m => m.Groups[1].Value)
+            .ToDictionary(
+                g => g.Key,
+                g => new ZenSpot(Number(g.Last(), 2), Number(g.Last(), 3), Number(g.Last(), 4), Number(g.Last(), 5))
+            );
+
     static int Number(Match m, int group) =>
         int.Parse(m.Groups[group].Value, CultureInfo.InvariantCulture);
 
@@ -116,6 +131,9 @@ public sealed record ZenCamera
     }
 }
 
+/// <summary>The view a map's menus are seen from: a place (game units) and a direction (degrees).</summary>
+public sealed record ZenSpot(int X, int Y, int Z, int Yaw);
+
 /// <summary>Each game's saved placement in the app's settings.</summary>
 public static class ZenCameraStore
 {
@@ -130,6 +148,9 @@ public static class ZenCameraStore
     public static IReadOnlyDictionary<int, string> TableNames(AppSettings s, ZenGame g) =>
         s.ZenTableNames.GetValueOrDefault(g.EngineId) ?? [];
 
+    public static IReadOnlyDictionary<string, ZenSpot> Spots(AppSettings s, ZenGame g) =>
+        s.ZenMenuSpots.GetValueOrDefault(g.EngineId) ?? [];
+
     /// <summary>Keeps the placement for no table in particular.</summary>
     public static void Set(AppSettings s, ZenGame g, ZenCamera camera)
     {
@@ -137,7 +158,7 @@ public static class ZenCameraStore
         Change(s, x => x.ZenCameras = new(x.ZenCameras) { [g.EngineId] = camera });
     }
 
-    /// <summary>Drops every table's own position, so they all use the game's again.</summary>
+    /// <summary>Drops every table's own position, and the menu spots, so the game's views are taken again.</summary>
     public static void ForgetTables(AppSettings s, ZenGame g)
     {
         var now = DateTime.UtcNow;
@@ -146,6 +167,7 @@ public static class ZenCameraStore
             x =>
             {
                 x.ZenTableCameras = new(x.ZenTableCameras) { [g.EngineId] = [] };
+                x.ZenMenuSpots = new(x.ZenMenuSpots) { [g.EngineId] = [] };
                 x.ZenTablesForgotten = new(x.ZenTablesForgotten) { [g.EngineId] = now };
             }
         );
@@ -179,6 +201,22 @@ public static class ZenCameraStore
         if (written > Get(s, g).SavedUtc && ZenCamera.FromLog(log) is { } found)
         {
             Set(s, g, found with { SavedUtc = written });
+        }
+
+        var spots = Spots(s, g);
+        var moved =
+            written > s.ZenTablesForgotten.GetValueOrDefault(g.EngineId)
+                ? ZenCamera.SpotsFromLog(log).Where(n => spots.GetValueOrDefault(n.Key) != n.Value).ToDictionary()
+                : [];
+        if (moved.Count > 0)
+        {
+            var all = spots.ToDictionary();
+            foreach (var (level, spot) in moved)
+            {
+                all[level] = spot;
+            }
+
+            Change(s, x => x.ZenMenuSpots = new(x.ZenMenuSpots) { [g.EngineId] = all });
         }
 
         var saved = Tables(s, g);

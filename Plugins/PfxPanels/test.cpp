@@ -308,7 +308,17 @@ static void Plugin(Gpu& gpu) {
     DestroyWindow(game);
 }
 
+static void Arrow() {
+    const auto arrow = panels::CursorArrow(100, 100, 3840, 2160);
+    const auto corner = panels::CursorArrow(3838, 2158, 3840, 2160);
+    Check(arrow.size() == 48 && arrow[0].box.x == 100 && arrow[0].box.y == 100 && arrow[24].image.pixels[0] == 0xFF101010 &&
+              arrow[24].image.pixels[8] == 0xFFFFFFFF,
+          "the cursor is an arrow with a dark edge, its tip where the mouse is");
+    Check(corner.size() == 2 && corner[1].box.x + corner[1].box.w <= 3840, "and it is cut off at the edges");
+}
+
 int main() {
+    Arrow();
     Layout();
     Choosing();
     CaptureWindow();

@@ -19,6 +19,7 @@ public static class ZenScripts
 
     static readonly Regex StartLine = new(@"^local START_MODE, [^\r\n]*", RegexOptions.Multiline);
     static readonly Regex KeyboardLine = new(@"^local KEYBOARD = [^\r\n]*", RegexOptions.Multiline);
+    static readonly Regex SpotsLine = new(@"^local MENU_SPOTS = [^\r\n]*", RegexOptions.Multiline);
     static readonly Regex TablesLine = new(
         @"^local TABLE_PLACES = [^\r\n]*",
         RegexOptions.Multiline
@@ -43,16 +44,31 @@ public static class ZenScripts
     public static string CameraScriptText(
         ZenCamera camera,
         bool keyboard,
-        IReadOnlyDictionary<int, ZenCamera>? tables = null
-    ) => Fill(CameraScriptText(), camera.Normalized(), keyboard, tables);
+        IReadOnlyDictionary<int, ZenCamera>? tables = null,
+        IReadOnlyDictionary<string, ZenSpot>? spots = null
+    ) => Fill(CameraScriptText(), camera.Normalized(), keyboard, tables, spots);
 
     static string Fill(
         string script,
         ZenCamera camera,
         bool keyboard,
-        IReadOnlyDictionary<int, ZenCamera>? tables
+        IReadOnlyDictionary<int, ZenCamera>? tables,
+        IReadOnlyDictionary<string, ZenSpot>? spots = null
     )
     {
+        var menus = string.Concat(
+            (spots ?? new Dictionary<string, ZenSpot>())
+                // The names are written into Lua: nothing but letters, digits and _ .
+                .Where(s => s.Key.Length > 0 && s.Key.All(c => char.IsAsciiLetterOrDigit(c) || c == '_'))
+                .OrderBy(s => s.Key, StringComparer.Ordinal)
+                .Select(s =>
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $" [\"{s.Key}\"] = {{ {s.Value.X}, {s.Value.Y}, {s.Value.Z}, {s.Value.Yaw} }},"
+                    )
+                )
+        );
+        script = SpotsLine.Replace(script, "local MENU_SPOTS = {" + menus + (menus == "" ? "}" : " }"));
         var places = string.Concat(
             (tables ?? new Dictionary<int, ZenCamera>())
                 .OrderBy(t => t.Key)
@@ -88,12 +104,13 @@ public static class ZenScripts
         bool wanted,
         ZenCamera? camera = null,
         bool keyboard = false,
-        IReadOnlyDictionary<int, ZenCamera>? tables = null
+        IReadOnlyDictionary<int, ZenCamera>? tables = null,
+        IReadOnlyDictionary<string, ZenSpot>? spots = null
     ) =>
         Install(
             profileDir,
             CameraScript,
-            wanted ? CameraScriptText(camera ?? new ZenCamera(), keyboard, tables) : null,
+            wanted ? CameraScriptText(camera ?? new ZenCamera(), keyboard, tables, spots) : null,
             existing => Fill(existing, new ZenCamera(), false, null) == CameraScriptText()
         );
 

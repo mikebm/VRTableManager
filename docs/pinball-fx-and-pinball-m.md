@@ -53,7 +53,7 @@ UEVR 1.05 gives scripts no key presses, so the script asks the game which keys a
 
 ### Per-table positions (experimental)
 
-Off unless you tick **Detect the loaded table, and keep a camera position for each**. A second script, `vrtm_table.lua`, then asks the game once a second which table is active and writes it to UEVR's log. What you change with Back held while a table is loaded is saved for that table; what you change in the menus is the game's position, used by every table without its own. It also keeps one view for as long as you stay in the menus (taken after about 3 seconds) or on a table (the first place its camera sits still for a second and a half). **Back + X** takes the game's current view again. Detection has found a table in Pinball FX (Deadpool); it only chooses the camera position, and does not change the table or the room around it. **Setup** lists the saved tables, with **FORGET TABLE POSITIONS** to drop them.
+Off unless you tick **Detect the loaded table, and keep a camera position for each**. A second script, `vrtm_table.lua`, then asks the game once a second which table is active and writes it to UEVR's log. What you change with Back held while a table is loaded is saved for that table; what you change in the menus is the game's position, used by every table without its own. It also keeps one view for as long as you stay in the menus (taken after about 3 seconds) or on a table (the first place its camera sits still for a second and a half). The first menu view it takes is saved, and every menu is then seen from there, however the game moves its camera between chairs and corners. **Back + X** on a better view replaces it. **Back + X** takes the game's current view again. Detection has found a table in Pinball FX (Deadpool); it only chooses the camera position, and does not change the table or the room around it. **Setup** lists the saved tables, with **FORGET TABLE POSITIONS** to drop them.
 
 The script looks inside the game's objects, which can bring on the startup crash below on a UEVR the fix does not know.
 
@@ -84,6 +84,10 @@ If something doesn't show, UEVR's log (`log.txt` in the profile folder) lists th
 ## The startup crash
 
 UEVR 1.05 has a bug that crashed Pinball FX a few seconds after injection, about half the time. Before each VR launch the app puts a small plugin, `pfx_fix.dll`, in the game's UEVR profile, which corrects that one step while the game runs. UEVR's own files are not changed. In testing without a headset, the game crashed in 3 of 6 launches without it and in none of 12 with it. A different version of UEVR is left alone, and its log then says so (`VRTM fix:`).
+
+## The mouse cursor
+
+For a VR launch, `pfx_panels.dll` draws an arrow on the menu screen where the mouse is, and hides it 3 seconds after the mouse stops. It should show in the headset; that has not been tried.
 
 ## The crash on closing
 

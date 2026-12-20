@@ -441,7 +441,8 @@ public class ZenUevrEngine(ZenGame game) : IPinballEngine
                     // With detection off the script never learns the table, so these wouldn't be used.
                     s.ZenTableDetection
                         ? ZenCameraStore.Tables(s, Game)
-                        : null
+                        : null,
+                    s.ZenTableDetection ? ZenCameraStore.Spots(s, Game) : null
                 );
                 ZenScripts.ApplyFixed(profile, ZenScripts.TableScript, s.ZenTableDetection);
                 ZenScripts.ApplyFixed(profile, ZenScripts.InventoryScript, s.ZenTableInventory);
@@ -493,6 +494,19 @@ public class ZenUevrEngine(ZenGame game) : IPinballEngine
         {
             // A desktop launch, or the option off: the player's own cabinet settings again.
             PinballCabinet.TearDown(cabinet, PfxSetup.ProfileDirFor(Game));
+            // The same plugin draws the mouse cursor in the headset, which is wanted without the panels too.
+            var cursor = UevrPlugins.Shipped(UevrPlugins.Panels);
+            if (vr && File.Exists(cursor))
+            {
+                try
+                {
+                    PinballCabinet.SetUpCursorOnly(PfxSetup.ProfileDirFor(Game), cursor);
+                }
+                catch (Exception e)
+                {
+                    Note("no mouse cursor in VR: " + e.Message);
+                }
+            }
         }
 
         Process? running = null;

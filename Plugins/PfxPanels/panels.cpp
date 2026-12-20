@@ -200,3 +200,31 @@ bool Capture(HWND window, Image& into) {
 }
 
 } // namespace panels
+
+namespace panels {
+
+// Rows rather than one square picture: what is drawn replaces the menu, so only the arrow itself may be.
+std::vector<CursorRow> CursorArrow(int x, int y, int textureWidth, int textureHeight) {
+    std::vector<CursorRow> rows;
+    const int height = textureHeight / 45;
+    const int edge = height / 16 > 1 ? height / 16 : 1;
+    if (x < 0 || y < 0 || x >= textureWidth) {
+        return rows;
+    }
+    for (int row = 0; row < height && y + row < textureHeight; row++) {
+        const int full = 1 + row * 2 / 3;
+        const int width = x + full > textureWidth ? textureWidth - x : full;
+        CursorRow out;
+        out.box = {x, y + row, width, 1};
+        out.image.width = width;
+        out.image.height = 1;
+        for (int i = 0; i < width; i++) {
+            const bool dark = row < edge || row >= height - edge || i < edge || i >= full - edge;
+            out.image.pixels.push_back(dark ? 0xFF101010 : 0xFFFFFFFF);
+        }
+        rows.push_back(std::move(out));
+    }
+    return rows;
+}
+
+} // namespace panels
