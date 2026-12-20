@@ -862,12 +862,7 @@ static class ToyCache
             }
 
             using var r = new BinaryReader(File.OpenRead(file));
-            if (
-                !r.ReadBytes(Magic.Length).AsSpan().SequenceEqual(Magic)
-                || r.ReadInt32() != Version
-                || r.ReadInt64() != fi.Length
-                || r.ReadInt64() != fi.LastWriteTimeUtc.Ticks
-            )
+            if (!CabinetCache.Header.TryRead(r, Magic, Version, fi))
             {
                 return false;
             }
@@ -895,12 +890,7 @@ static class ToyCache
             }
 
             using var r = new BinaryReader(new BufferedStream(File.OpenRead(file), 1 << 16));
-            if (
-                !r.ReadBytes(Magic.Length).AsSpan().SequenceEqual(Magic)
-                || r.ReadInt32() != Version
-                || r.ReadInt64() != fi.Length
-                || r.ReadInt64() != fi.LastWriteTimeUtc.Ticks
-            )
+            if (!CabinetCache.Header.TryRead(r, Magic, Version, fi))
             {
                 return false;
             }
@@ -943,10 +933,7 @@ static class ToyCache
             Directory.CreateDirectory(dir);
             using (var w = new BinaryWriter(new BufferedStream(File.Create(tmp), 1 << 16)))
             {
-                w.Write(Magic);
-                w.Write(Version);
-                w.Write(fi.Length);
-                w.Write(fi.LastWriteTimeUtc.Ticks);
+                CabinetCache.Header.Write(w, Magic, Version, fi);
                 w.Write(read.Vertices);
                 w.Write(read.Primitives);
                 w.Write(read.OverBudget);

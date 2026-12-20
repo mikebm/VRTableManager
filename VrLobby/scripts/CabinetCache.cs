@@ -46,10 +46,7 @@ static class CabinetCache
             }
 
             using var r = new BinaryReader(File.OpenRead(file));
-            return r.ReadBytes(Magic.Length).AsSpan().SequenceEqual(Magic)
-                && r.ReadInt32() == Version
-                && r.ReadInt64() == fi.Length
-                && r.ReadInt64() == fi.LastWriteTimeUtc.Ticks;
+            return Header.TryRead(r, Magic, Version, fi);
         }
         catch
         {
@@ -71,12 +68,7 @@ static class CabinetCache
             }
 
             using var r = new BinaryReader(new BufferedStream(File.OpenRead(file), 1 << 16));
-            if (
-                !r.ReadBytes(Magic.Length).AsSpan().SequenceEqual(Magic)
-                || r.ReadInt32() != Version
-                || r.ReadInt64() != fi.Length
-                || r.ReadInt64() != fi.LastWriteTimeUtc.Ticks
-            )
+            if (!Header.TryRead(r, Magic, Version, fi))
             {
                 return false;
             }
@@ -112,10 +104,7 @@ static class CabinetCache
             Directory.CreateDirectory(dir);
             using (var w = new BinaryWriter(new BufferedStream(File.Create(tmp), 1 << 16)))
             {
-                w.Write(Magic);
-                w.Write(Version);
-                w.Write(fi.Length);
-                w.Write(fi.LastWriteTimeUtc.Ticks);
+                Header.Write(w, Magic, Version, fi);
                 w.Write(parsed != null);
                 if (parsed != null)
                 {
@@ -174,6 +163,28 @@ static class CabinetCache
         {
             return false;
         }
+    }
+
+    /// <summary>
+    /// The start every cache file shares: its magic, its format version, then the length and last write time of
+    /// the table it was read from. A different table file or a newer format makes the cache not apply.
+    /// </summary>
+    internal static class Header
+    {
+        public static void Write(BinaryWriter w, byte[] magic, int version, FileInfo source)
+        {
+            w.Write(magic);
+            w.Write(version);
+            w.Write(source.Length);
+            w.Write(source.LastWriteTimeUtc.Ticks);
+        }
+
+        /// <summary>True if the header is this cache's and was written for this exact table file.</summary>
+        public static bool TryRead(BinaryReader r, byte[] magic, int version, FileInfo source) =>
+            r.ReadBytes(magic.Length).AsSpan().SequenceEqual(magic)
+            && r.ReadInt32() == version
+            && r.ReadInt64() == source.Length
+            && r.ReadInt64() == source.LastWriteTimeUtc.Ticks;
     }
 
     internal static Parsed ReadBody(BinaryReader r)
