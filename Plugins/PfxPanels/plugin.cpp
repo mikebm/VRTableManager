@@ -159,7 +159,7 @@ DWORD WINAPI CaptureLoop(LPVOID) {
             if (!picture.empty()) {
                 panels::Rect place = g_settings.place[i];
                 if (i == 1 && !chosen[0] && !g_settings.testPattern) {
-                    place.y = g_settings.place[0].y; // no backglass: the DMD takes the top
+                    place = g_settings.dmdAlone;
                 }
                 panel.box = panels::Fit(place, width, height, picture.width, picture.height);
                 panel.image = panels::Scale(picture, panel.box.w, panel.box.h);

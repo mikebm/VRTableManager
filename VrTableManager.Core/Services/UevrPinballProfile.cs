@@ -33,7 +33,7 @@ public static class UevrPinballProfile
             "true",
             "Keeps the table level instead of tilting and skewing with the game camera's pitch (the usual fix players report)."
         ),
-        new("VR_DecoupledPitchUIAdjust", "true", "Keeps menus lined up with the level view."),
+        new("VR_DecoupledPitchUIAdjust", "false", "Keeps menus straight ahead, not tilted down with a table's camera."),
         new(
             "VR_EnableGUI",
             "true",

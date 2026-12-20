@@ -34,6 +34,8 @@ constexpr int PanelCount = 2;
 
 struct Settings {
     Rect place[PanelCount] = {{0.32f, 0.02f, 0.36f, 0.34f}, {0.36f, 0.37f, 0.28f, 0.12f}};
+    // Where the DMD goes when there is no backglass: high, clear of the playfield.
+    Rect dmdAlone = {0.36f, 0.12f, 0.28f, 0.12f};
     // The client size each cabinet window is given, used to tell them apart when their titles don't.
     int windowWidth[PanelCount] = {960, 640};
     int windowHeight[PanelCount] = {540, 160};

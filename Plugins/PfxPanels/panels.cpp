@@ -20,11 +20,11 @@ Settings ParseSettings(const std::string& text) {
         }
         const auto key = line.substr(0, eq);
         const auto value = line.substr(eq + 1);
-        if (key == "backglass" || key == "dmd") {
+        if (key == "backglass" || key == "dmd" || key == "dmd_alone") {
             Rect r{};
             if (sscanf_s(value.c_str(), "%f,%f,%f,%f", &r.x, &r.y, &r.w, &r.h) == 4 && r.x >= 0 && r.y >= 0 &&
                 r.w > 0 && r.h > 0 && r.x + r.w <= 1.0001f && r.y + r.h <= 1.0001f) {
-                s.place[key == "dmd" ? 1 : 0] = r;
+                (key == "dmd_alone" ? s.dmdAlone : s.place[key == "dmd" ? 1 : 0]) = r;
             }
         } else if (key == "backglass_window" || key == "dmd_window") {
             int w = 0, h = 0;

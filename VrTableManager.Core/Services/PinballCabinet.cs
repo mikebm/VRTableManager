@@ -101,6 +101,8 @@ public static class PinballCabinet
                     "# Where each panel sits on UEVR's menu screen: left,top,width,height as fractions of it.",
                     "backglass=0.32,0.02,0.36,0.34",
                     "dmd=0.36,0.37,0.28,0.12",
+                    "# Where the DMD goes when there is no backglass.",
+                    "dmd_alone=0.36,0.12,0.28,0.12",
                     "# The sizes VR Table Manager gives the game's cabinet windows.",
                     $"backglass_window={BackglassWidth}x{BackglassHeight}",
                     $"dmd_window={DmdWidth}x{DmdHeight}",

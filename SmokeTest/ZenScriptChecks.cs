@@ -370,6 +370,58 @@ static class ZenScriptChecks
         );
 
         yield return Scenario(
+            "the block experiment places one block above a table's backbox, and only once",
+            () =>
+            {
+                using var lua = Start(ZenScripts.ScriptText(ZenScripts.BlockScript));
+                Do(
+                    lua,
+                    """
+                    SPAWNED, MESH = 0, nil
+                    Vector3f = { new = function(x, y, z) return { x = x, y = y, z = z } end }
+                    StructObject = { new = function() return { Rotation = {} } end }
+                    local backbox = {
+                        get_full_name = function() return "StaticMeshComponent /Game/Map.Map.PersistentLevel.backbox.Mesh0" end,
+                        K2_GetComponentLocation = function() return { x = 0, y = -56, z = 40 } end,
+                    }
+                    local statics = {
+                        BeginDeferredActorSpawnFromClass = function(_, _, _, transform)
+                            SPAWNED, AT = SPAWNED + 1, transform.Translation
+                            return {
+                                get_full_name = function() return "StaticMeshActor new" end,
+                                StaticMeshComponent = {
+                                    SetMobility = function() end,
+                                    SetStaticMesh = function(_, mesh) MESH = mesh end,
+                                },
+                            }
+                        end,
+                        FinishSpawningActor = function() end,
+                    }
+                    uevr.api = {
+                        get_engine = function() return { GameViewport = { World = {} } } end,
+                        find_uobject = function(_, name)
+                            if name == "Class /Script/Engine.StaticMeshComponent" then
+                                return { get_objects_matching = function() return { backbox } end }
+                            end
+                            if name == "Class /Script/Engine.GameplayStatics" then
+                                return { get_class_default_object = function() return statics end }
+                            end
+                            return name
+                        end,
+                    }
+                    tick(5)
+                    check(SPAWNED == 0, "placed something with no table")
+                    VRTM_table_id, VRTM_level = 59, "Map"
+                    tick(1) tick(5) tick(5)
+                    check(SPAWNED == 1 and MESH:find("Cube"), "not one cube")
+                    check(AT.y == -56 and AT.z > 80, "not above the backbox")
+                    """
+                );
+                return Log(lua).Contains("VRTM block: placed");
+            }
+        );
+
+        yield return Scenario(
             "without the table script the camera behaves as before",
             () =>
             {
