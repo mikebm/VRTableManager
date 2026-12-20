@@ -267,7 +267,7 @@ static class ZenScriptChecks
             LOADED[#LOADED + 1] = data.PackageName
             if not CAN_LOAD then return nil end
             if data.AssetName == "BP_Cabinet_T_C" then parts[#parts + 1] = blueprint end
-            return { name = data.AssetName }
+            return { name = data.AssetName, get_class = function() return {} end }
         end }
         local function cdo(object) return { get_class_default_object = function() return object end } end
         uevr.api = {
@@ -281,7 +281,7 @@ static class ZenScriptChecks
                 if name == "Class /Script/UMG.UserWidget" or name == "Class /Script/Engine.TextureRenderTarget2D" then
                     return { get_objects_matching = function() return {} end }
                 end
-                if name:find("^StaticMesh ") or name:find("^BlueprintGeneratedClass ") then return nil end
+                if name:find("^StaticMesh ") or name:find("^BlueprintGeneratedClass ") or name:find("^PFXPlayRoom") then return nil end
                 return name
             end,
         }
