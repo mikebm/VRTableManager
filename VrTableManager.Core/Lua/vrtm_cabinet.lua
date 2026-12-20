@@ -439,6 +439,70 @@ local function ask_manager(table_id)
     return manager
 end
 
+-- What the game keeps about a table's cabinet (the data the menu room fits a playfield into its cabinet with):
+-- every property of an object and its value where that can be read, logged as "VRTM cabinet data:".
+local function value_text(value)
+    if type(value) ~= "userdata" then
+        return tostring(value)
+    end
+    local x = try(function() return value.x end) or try(function() return value.X end)
+    if x then
+        local y = try(function() return value.y end) or try(function() return value.Y end)
+        local z = try(function() return value.z end) or try(function() return value.Z end)
+        return string.format("(%s, %s, %s)", tostring(x), tostring(y), tostring(z))
+    end
+    for _, field in ipairs({ "Translation", "Location", "Scale3D", "Scale" }) do
+        local inner = try(function() return value[field] end)
+        if inner then
+            return field .. " " .. value_text(inner)
+        end
+    end
+    local name = full_name(value)
+    return name ~= "" and name or "a struct"
+end
+
+local function dump_properties(object, label)
+    if not object then
+        log("VRTM cabinet data: " .. label .. " is missing")
+        return
+    end
+    log("VRTM cabinet data: " .. label .. " = " .. full_name(object))
+    local class, lines = try(function() return object:get_class() end), 0
+    while class and lines < 120 do
+        local of = try(function() return class:get_fname():to_string() end) or "?"
+        if of == "Actor" or of == "Object" or of == "DataAsset" or of == "PrimaryDataAsset" then
+            break
+        end
+        local property = try(function() return class:get_child_properties() end)
+        while property and lines < 120 do
+            lines = lines + 1
+            local field = property:get_fname():to_string()
+            local kind = try(function() return property:get_class():get_fname():to_string() end) or "?"
+            local value = try(function() return object[field] end)
+            log(string.format("VRTM cabinet data:   %s.%s : %s %s", of, field, kind,
+                value ~= nil and value_text(value) or ""))
+            property = try(function() return property:get_next() end)
+        end
+        class = try(function() return class:get_super_struct() end)
+    end
+end
+
+-- Where each part of a cabinet actor sits on it, and how big.
+local function dump_parts(actor)
+    local owner = full_name(actor)
+    for _, component in ipairs(objects_of("Class /Script/Engine.StaticMeshComponent")) do
+        if try(function() return full_name(component:get_outer()) end) == owner then
+            local mesh = try(function() return component.StaticMesh end)
+            local origin, extent = mesh_bounds(mesh)
+            log(string.format("VRTM cabinet data: part %s at %s scale %s mesh %s half %s",
+                try(function() return component:get_fname():to_string() end) or "?",
+                value_text(try(function() return component.RelativeLocation end)),
+                value_text(try(function() return component.RelativeScale3D end)),
+                full_name(mesh), extent and value_text(extent) or "?"))
+        end
+    end
+end
+
 -- The dressed cabinet's mesh, once the manager has had time to load it: nil while still waiting, false if
 -- there is none.
 local function dressed()
@@ -471,6 +535,10 @@ local function dressed()
         return nil
     end
     say("the manager made " .. full_name(actor) .. (artwork and ", with artwork" or ", no artwork seen"))
+    try(function() dump_properties(try(function() return asking.manager.CabinetActorData end), "the manager's data") end)
+    try(function() dump_properties(try(function() return actor.CabinetActorData end), "the cabinet's data") end)
+    try(function() dump_parts(actor) end)
+    try(function() dump_parts(plain) end)
     for _, line in ipairs(listed) do
         say("  part " .. line)
     end
