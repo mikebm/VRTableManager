@@ -71,15 +71,18 @@ end
 
 -- Tables don't all name their parts alike: the first of each list that a table has.
 local ALSO = {
-    playfield_obj = { "coll_playfield", "playfield" },
+    playfield_obj = { "coll_playfield", "playfield", "playfield_collision", "playfield_4" },
+    cabinet_sidewall_left = { "cabinet_sidewall_left_HIGH" }, -- Doom
+    cabinet_sidewall_right = { "right_sidewall_HIGH" },
     cabinet_frames = { "cabinet_metal" },
-    outline = { "cabinet", "side_back_wall_HIGH", "coll_cabinet", "col_cabinet" },
+    outline = { "cabinet", "side_back_wall_HIGH", "coll_cabinet", "col_cabinet", "cabinet_sidewall_left_HIGH" },
 }
 
 local function named_parts(map)
     local wanted = { "cabinet", "cabinet_sidewall_left", "cabinet_sidewall_right", "cabinet_frames", "backbox",
         "playfield_obj", "sidewalls", "side_back_wall_HIGH", "coll_playfield", "playfield", "cabinet_metal",
-        "coll_cabinet", "col_cabinet" }
+        "coll_cabinet", "col_cabinet", "playfield_collision", "playfield_4", "cabinet_sidewall_left_HIGH",
+        "right_sidewall_HIGH" }
     local parts = parts_of(map, wanted)
     for part, others in pairs(ALSO) do
         for _, other in ipairs(others) do
@@ -559,6 +562,19 @@ local function list_long_parts(map)
     end
 end
 
+-- A table's own top rails stick out of the front of the cabinet: "cabinet_frame" on Epic Quest,
+-- "metal_sidewall_top_5" on Star Wars.
+local function hide_rails(map)
+    for _, component in ipairs(objects_of("Class /Script/Engine.StaticMeshComponent")) do
+        local name = full_name(component)
+        local part = name:find(map, 1, true) and name:match("%.PersistentLevel%.([^%.]+)%.")
+        if part and (part == "cabinet_frame" or part:find("^metal_sidewall_top")) then
+            try(function() component:SetVisibility(false, false) end)
+            say("hid " .. part)
+        end
+    end
+end
+
 local function build(map)
     local parts = named_parts(map)
     local playfield = parts.playfield_obj and world_box(parts.playfield_obj)
@@ -597,6 +613,7 @@ local function build(map)
             for _, name in ipairs({ "backbox", "cabinet_frames" }) do
                 try(function() parts[name]:SetVisibility(false, false) end)
             end
+            try(function() hide_rails(map) end)
             shown_parts = parts
             show_sides()
             return
@@ -776,6 +793,7 @@ uevr.sdk.callbacks.on_pre_engine_tick(function()
         say("failed: " .. tostring(problem))
     elseif problem == false then
         say("no cabinet or playfield part in " .. map)
+        try(function() list_long_parts(map) end)
     end
     ok, problem = pcall(displays)
     if not ok then
