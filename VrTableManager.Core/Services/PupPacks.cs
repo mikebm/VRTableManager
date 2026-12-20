@@ -33,8 +33,7 @@ public static class PupPacks
     /// <summary>The pack root: per-table for VPX, shared PinUPSystem storage for Future Pinball.</summary>
     public static string? VideosDirFor(InstalledTable table, AppSettings? settings = null) =>
         table.IsVpx ? Path.Combine(table.Folder, FolderName)
-        : table.Manifest.Engine == TableManifest.FuturePinball
-        && !string.IsNullOrWhiteSpace(settings?.FpPupVideosDir)
+        : table.EngineInfo.SharedPupFolder && !string.IsNullOrWhiteSpace(settings?.FpPupVideosDir)
             ? settings.FpPupVideosDir
         : null;
 
@@ -119,7 +118,7 @@ public static class PupPacks
         {
             folders.Add(mediaOnly.Folder);
         }
-        if (t.Manifest.Engine == TableManifest.FuturePinball)
+        if (t.EngineInfo.SharedPupFolder)
         {
             // PUPVideos is shared by all FP tables; only a pack this table tracks (or names) belongs on its card.
             var names = PupNamesForState(t);
@@ -319,7 +318,7 @@ public static class PupPacks
                 );
             var dest = Path.Combine(pupDir, TableInstaller.SafeName(name));
             status?.Invoke(
-                table.Manifest.Engine == TableManifest.FuturePinball
+                table.EngineInfo.SharedPupFolder
                     ? $"Installing to {dest}…"
                     : $"Installing to {FolderName}\\{Path.GetFileName(dest)}…"
             );
@@ -342,7 +341,7 @@ public static class PupPacks
 
             // An update may come under another folder name; the old one would only take up space.
             if (
-                table.Manifest.Engine != TableManifest.FuturePinball
+                !table.EngineInfo.SharedPupFolder
                 && table.Manifest.PupPack is { Folder: { Length: > 0 } old }
                 && !old.Equals(Path.GetFileName(dest), StringComparison.OrdinalIgnoreCase)
             )
@@ -496,7 +495,7 @@ public static class PupPacks
         // Leftovers of an update that was cut short (Addons.SwapIn) go with it.
         Addons.DeleteFolder(Path.Combine(pupDir, folder) + Addons.OldSuffix);
         Addons.DeleteFolder(Path.Combine(pupDir, folder) + Addons.NewSuffix);
-        if (table.Manifest.Engine != TableManifest.FuturePinball)
+        if (!table.EngineInfo.SharedPupFolder)
         {
             Addons.DeleteIfEmpty(pupDir);
         }
@@ -507,10 +506,10 @@ public static class PupPacks
         string folder,
         IEnumerable<InstalledTable> tables
     ) =>
-        table.Manifest.Engine == TableManifest.FuturePinball
+        table.EngineInfo.SharedPupFolder
         && tables.Any(other =>
             !ReferenceEquals(other, table)
-            && other.Manifest.Engine == TableManifest.FuturePinball
+            && other.EngineInfo.SharedPupFolder
             && (
                 string.Equals(
                     other.Manifest.PupPack?.Folder,

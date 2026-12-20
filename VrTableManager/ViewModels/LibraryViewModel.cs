@@ -887,11 +887,7 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
         var sizes = await Task.Run(() =>
             items
                 .Select(i =>
-                    i.Table.Manifest.Engine
-                        is Models.TableManifest.Vpx
-                            or Models.TableManifest.FuturePinball
-                        ? DiskUsage.SizeOf(i.Table, Settings)
-                        : 0
+                    i.Table.EngineInfo.ManagesFiles ? DiskUsage.SizeOf(i.Table, Settings) : 0
                 )
                 .ToList()
         );

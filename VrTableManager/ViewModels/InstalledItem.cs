@@ -71,9 +71,7 @@ public sealed partial class InstalledItem : ObservableObject
     public bool CanTrackUpdates => CanRename && Table.Manifest.TableFileId != "";
     public bool IsUpdateTrackingOff =>
         Table.Manifest.TableFileId != "" && !Table.Manifest.TrackUpdates;
-    public bool IsUnlinked =>
-        Table.Manifest.TableFileId == ""
-        && Table.Manifest.Engine is TableManifest.Vpx or TableManifest.FuturePinball;
+    public bool IsUnlinked => Table.Manifest.TableFileId == "" && Table.EngineInfo.ManagesFiles;
     public string UpdateTrackingMenuHeader =>
         Table.Manifest.TrackUpdates ? "Turn off update tracking" : "Turn on update tracking";
 

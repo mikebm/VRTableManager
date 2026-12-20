@@ -27,6 +27,9 @@ public sealed record InstalledTable(TableManifest Manifest, string TablePath, st
 {
     public bool IsVpx => Manifest.Engine == TableManifest.Vpx;
 
+    /// <summary>What the table's engine can do (see <see cref="IPinballEngine"/>).</summary>
+    public IPinballEngine EngineInfo => Engines.For(Manifest.Engine);
+
     /// <summary>
     /// The table shares its folder with other tables (a loose .vpx straight in the tables folder, a Future Pinball
     /// table in FP's Tables folder), so nothing kept per folder (lobby video, add-ons) can be this table's alone.

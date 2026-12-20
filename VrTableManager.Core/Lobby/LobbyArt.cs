@@ -34,8 +34,7 @@ public static class LobbyArt
         return index;
     }
 
-    static bool IsStoreGame(LobbyTable t) =>
-        t.Engine is TableManifest.PinballFx or TableManifest.PinballM;
+    static bool IsStoreGame(LobbyTable t) => !Engines.For(t.Engine).ManagesFiles;
 
     /// <summary>
     /// Picture for the cabinet's playfield: the table's own image (VPS table shots are portrait).

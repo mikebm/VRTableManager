@@ -529,7 +529,7 @@ public sealed partial class PlayViewModel(MainViewModel app) : ChildViewModel(ap
         }
 
         // Future Pinball's BAM uses OpenVR (SteamVR) on purpose; the runtime check is for OpenXR games.
-        var usesOpenXr = engine.Id != TableManifest.FuturePinball;
+        var usesOpenXr = engine.UsesOpenXr;
         if (
             usesOpenXr
             && Settings.WarnSteamVrRuntime

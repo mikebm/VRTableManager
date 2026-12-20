@@ -118,8 +118,7 @@ public sealed partial class LibraryViewModel
     public partial string AutoLinkProgress { get; set; } = "";
 
     static bool IsUnlinked(InstalledItem i) =>
-        i.Table.Manifest.TableFileId == ""
-        && i.Table.Manifest.Engine is TableManifest.Vpx or TableManifest.FuturePinball;
+        i.Table.Manifest.TableFileId == "" && i.Table.EngineInfo.ManagesFiles;
 
     /// <summary>
     /// Links every table it can to its catalog version (<see cref="CatalogLink.AutoLink"/>), then says how many
@@ -318,11 +317,7 @@ public sealed partial class LibraryViewModel
     void ApplyRules()
     {
         // Store games (Pinball FX, Pinball M) are whole collections, not one machine.
-        foreach (
-            var item in _allInstalled.Where(i =>
-                i.Table.Manifest.Engine is TableManifest.Vpx or TableManifest.FuturePinball
-            )
-        )
+        foreach (var item in _allInstalled.Where(i => i.Table.EngineInfo.ManagesFiles))
         {
             var m = item.Table.Manifest;
             var game = App.Catalog.CatalogGame(m.GameId);

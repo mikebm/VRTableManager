@@ -64,7 +64,7 @@ public sealed partial class AddonsViewModel(MainViewModel app) : ChildViewModel(
             slot.ScriptWantsIt = slot.Kind switch
             {
                 AddonKind.Pup => !string.IsNullOrEmpty(item.Table.Manifest.PupName)
-                    || item.Table.Manifest.Engine == TableManifest.FuturePinball,
+                    || item.Table.EngineInfo.SharedPupFolder,
                 AddonKind.Backglass => true,
                 _ => hasRom,
             };
@@ -151,7 +151,7 @@ public sealed partial class AddonsViewModel(MainViewModel app) : ChildViewModel(
     {
         if (
             kind == AddonKind.Pup
-            && table.Manifest.Engine == TableManifest.FuturePinball
+            && table.EngineInfo.SharedPupFolder
             && string.IsNullOrWhiteSpace(Settings.FpPupVideosDir)
         )
         {
@@ -468,7 +468,7 @@ public sealed partial class AddonsViewModel(MainViewModel app) : ChildViewModel(
                     table.Manifest.PupName ??= names.Script;
                     note =
                         (
-                            table.Manifest.Engine == TableManifest.FuturePinball
+                            table.EngineInfo.SharedPupFolder
                                 ? " The pack is installed in Future Pinball's configured shared PinUP Player PUPVideos folder."
                                 : (
                                     names.ScriptTurnsPupOff
@@ -479,7 +479,7 @@ public sealed partial class AddonsViewModel(MainViewModel app) : ChildViewModel(
                                 )
                         )
                         + installedPup.Layout.Note(
-                            table.Manifest.Engine == TableManifest.FuturePinball
+                            table.EngineInfo.SharedPupFolder
                                 ? Path.Combine(Settings.FpPupVideosDir, pupRecord.Folder)
                                 : $"{PupPacks.FolderName}\\{pupRecord.Folder}"
                         );
@@ -601,7 +601,7 @@ public sealed partial class AddonsViewModel(MainViewModel app) : ChildViewModel(
         if (
             !await Ui.ConfirmAsync(
                 $"Remove {slot.Name}?",
-                slot.Kind == AddonKind.Pup && table.Manifest.Engine == TableManifest.FuturePinball
+                slot.Kind == AddonKind.Pup && table.EngineInfo.SharedPupFolder
                     ? $"Remove {shown} from Future Pinball's shared PinUP Player folder?"
                         + (
                             sharedInUse

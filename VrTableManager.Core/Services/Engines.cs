@@ -25,6 +25,15 @@ public interface IPinballEngine
     /// <summary>False when the tables belong to a store (Steam/Epic), so the app must not remove files.</summary>
     bool ManagesFiles => true;
 
+    /// <summary>
+    /// PuP packs live in one folder shared by all this engine's tables (a configured PUPVideos folder), not in each
+    /// table's own folder, so a pack on disk can't be taken as belonging to one table.
+    /// </summary>
+    bool SharedPupFolder => false;
+
+    /// <summary>False when the engine runs through OpenVR, so the OpenXR runtime check doesn't apply.</summary>
+    bool UsesOpenXr => true;
+
     /// <summary>Starts the table and returns the process whose exit means "back to the picker".</summary>
     Task<Process> LaunchAsync(
         AppSettings s,
@@ -61,6 +70,10 @@ public sealed class FuturePinballEngine : IPinballEngine
     public string DisplayName => "Future Pinball (BAM)";
 
     public bool SupportsDesktopMode => true;
+    public bool SharedPupFolder => true;
+
+    // BAM-OpenVR goes through SteamVR on purpose.
+    public bool UsesOpenXr => false;
 
     public string DescribeSetup(AppSettings s) => FpSetup.Describe(s);
 
