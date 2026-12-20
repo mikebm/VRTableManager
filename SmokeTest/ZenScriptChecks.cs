@@ -514,7 +514,7 @@ static class ZenScriptChecks
                         return all(self, name)
                     end
                     tick(0) tick(5)
-                    check(#LOADED == 2, "tried to load " .. #LOADED)
+                    check(#LOADED == 3, "tried to load " .. #LOADED) -- cabinet data, blueprint, mesh
                     check(#SPAWNED == 9, "made " .. #SPAWNED)
                     """
                 );
