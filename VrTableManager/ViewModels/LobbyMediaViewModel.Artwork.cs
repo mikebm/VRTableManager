@@ -169,7 +169,7 @@ public sealed partial class LobbyMediaViewModel
     void RefreshArtwork(string tablePath)
     {
         foreach (
-            var i in App.Library._allInstalled.Where(i =>
+            var i in App.Library.AllInstalled.Where(i =>
                 string.Equals(i.Table.TablePath, tablePath, StringComparison.OrdinalIgnoreCase)
             )
         )

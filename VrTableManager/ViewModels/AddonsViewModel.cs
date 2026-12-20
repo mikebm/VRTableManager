@@ -74,17 +74,17 @@ public sealed partial class AddonsViewModel(MainViewModel app) : ChildViewModel(
     /// <summary>Catalog add-ons and their updates for every card (from the loaded catalog; cheap).</summary>
     internal void ApplyAddons()
     {
-        if (App.Catalog._allGames.Count == 0)
+        if (App.Catalog.AllGames.Count == 0)
         {
             return;
         }
 
         var updates = Addons.FindUpdates(
-            App.Library._allInstalled.Select(i => i.Table),
-            App.Catalog._allGames,
+            App.Library.AllInstalled.Select(i => i.Table),
+            App.Catalog.AllGames,
             Settings
         );
-        foreach (var item in App.Library._allInstalled)
+        foreach (var item in App.Library.AllInstalled)
         {
             foreach (var slot in item.Addons)
             {
@@ -101,7 +101,7 @@ public sealed partial class AddonsViewModel(MainViewModel app) : ChildViewModel(
         }
 
         AddonUpdateCount = updates.Count;
-        var tracked = App.Library._allInstalled.Sum(i =>
+        var tracked = App.Library.AllInstalled.Sum(i =>
             Enum.GetValues<AddonKind>().Count(k => Addons.Record(i.Table, k) != null)
         );
         AddonUpdateText = updates.Count switch
@@ -131,7 +131,7 @@ public sealed partial class AddonsViewModel(MainViewModel app) : ChildViewModel(
         // at once"). One table's add-ons go one after another, as a table takes one job at a time (a second would
         // be skipped as busy).
         var byTable = App
-            .Library._allInstalled.Select(i =>
+            .Library.AllInstalled.Select(i =>
                 i.Addons.Select(s => s.Update).OfType<AddonUpdate>().ToList()
             )
             .Where(us => us.Count > 0)
@@ -275,7 +275,7 @@ public sealed partial class AddonsViewModel(MainViewModel app) : ChildViewModel(
             }
         }
         var game =
-            App.Catalog._allGames.FirstOrDefault(g => g.Id == table.Manifest.GameId)
+            App.Catalog.AllGames.FirstOrDefault(g => g.Id == table.Manifest.GameId)
             ?? new VpsGame { Id = table.Manifest.GameId, Name = table.Manifest.MatchName };
 
         if (!App.Status.TryBeginBusy(table.TablePath))
@@ -433,7 +433,7 @@ public sealed partial class AddonsViewModel(MainViewModel app) : ChildViewModel(
                             table,
                             Addons.Record(table, kind),
                             mediaOnlyFolder,
-                            App.Library._allInstalled.Select(i => i.Table),
+                            App.Library.AllInstalled.Select(i => i.Table),
                             Settings
                         );
                         record = Addons.NewRecord(file, PupPacks.FolderName, mediaOnlyFolder);
@@ -590,7 +590,7 @@ public sealed partial class AddonsViewModel(MainViewModel app) : ChildViewModel(
             && PupPacks.IsUsedByAnotherFuturePinballTable(
                 table,
                 folder,
-                App.Library._allInstalled.Select(i => i.Table)
+                App.Library.AllInstalled.Select(i => i.Table)
             );
         var shown = slot.Kind switch
         {
@@ -671,7 +671,7 @@ public sealed partial class AddonsViewModel(MainViewModel app) : ChildViewModel(
     )
     {
         var kind = PendingDownload.AddonKindOf(d.Kind);
-        var game = App.Catalog._allGames.FirstOrDefault(g => g.Id == d.GameId);
+        var game = App.Catalog.AllGames.FirstOrDefault(g => g.Id == d.GameId);
         var file =
             game == null || kind == null
                 ? null

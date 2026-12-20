@@ -14,7 +14,7 @@ public sealed partial class CatalogViewModel(MainViewModel app) : ChildViewModel
     /// <summary>Every machine in the catalog (empty until it has loaded).</summary>
     public IReadOnlyList<VpsGame> AllGames => _allGames;
 
-    internal List<VpsGame> _allGames = [];
+    List<VpsGame> _allGames = [];
 
     Dictionary<string, VpsGame> _gamesById = [];
     List<VpsGame>? _gamesByIdFor;
@@ -362,7 +362,7 @@ public sealed partial class CatalogViewModel(MainViewModel app) : ChildViewModel
         var selectedId = selected?.Game.Id;
         var selectedOffset = selected == null ? -1 : Games.IndexOf(selected);
         var previousPageStart = _pageStart;
-        _installedIds = App.Library._allInstalled.Select(i => i.Table.Manifest.GameId).ToHashSet();
+        _installedIds = App.Library.AllInstalled.Select(i => i.Table.Manifest.GameId).ToHashSet();
         var search = TableSearch.Parse(SearchText);
         var scored = _allGames
             .Where(g => g.TableFiles!.Any(IsVisible))

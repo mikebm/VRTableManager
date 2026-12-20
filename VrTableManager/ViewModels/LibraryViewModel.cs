@@ -115,8 +115,17 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
         InstalledFilterChanged(value);
     }
 
-    internal List<InstalledItem> _allInstalled = [];
-    internal PlayStats _stats = new();
+    List<InstalledItem> _allInstalled = [];
+
+    /// <summary>Every installed table, whatever My Tables' search and filters show (empty until the first scan is in).</summary>
+    internal IReadOnlyList<InstalledItem> AllInstalled => _allInstalled;
+    PlayStats _stats = new();
+
+    /// <summary>The play counts, favourites and last-played times (read from the stats file).</summary>
+    internal PlayStats Stats => _stats;
+
+    /// <summary>Changes the stats file and keeps the result as the current stats. Throws if the file can't be written.</summary>
+    internal void MutateStats(Action<PlayStats> change) => _stats = PlayStats.Mutate(change);
 
     /// <summary>False until the first scan is in: My Tables says it's loading, and nothing is filtered.</summary>
     [ObservableProperty]
@@ -266,7 +275,7 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
     }
 
     /// <summary>The last scan's automatic game linking: AUTO-LINK waits for it, so the two don't both write vrtm.json.</summary>
-    internal Task _gameLinking = Task.CompletedTask;
+    Task _gameLinking = Task.CompletedTask;
 
     /// <summary>Links after any pass still running, so two don't write the same vrtm.json.</summary>
     internal void StartLinking() => _gameLinking = LinkAfterAsync(_gameLinking);
@@ -283,12 +292,12 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
     /// </summary>
     internal async Task LinkImportedTablesAsync()
     {
-        if (App.Catalog._allGames.Count == 0 || App.Catalog.IsAwaitingNewCatalog)
+        if (App.Catalog.AllGames.Count == 0 || App.Catalog.IsAwaitingNewCatalog)
         {
             return;
         }
 
-        var games = App.Catalog._allGames;
+        var games = App.Catalog.AllGames;
         var tables = _allInstalled.Select(i => i.Table).ToList();
         var linked = await Task.Run(() =>
         {
@@ -502,7 +511,7 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
             {
                 "Favourites" =>
                     "No favourites yet. Tap the ☆ on a table (or press the right grip on it in the VR lobby).",
-                UpdatesFilter when App.Catalog._allGames.Count == 0 =>
+                UpdatesFilter when App.Catalog.AllGames.Count == 0 =>
                     "Updates are checked once the catalog has loaded.",
                 UpdatesFilter => "No tracked table has a newer version.",
                 NotTrackedFilter => "Every catalog-linked table has update tracking turned on.",
@@ -736,7 +745,7 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
         var marker = item.Table.IncompleteInstall;
         var gameId = marker?.GameId ?? item.Table.Manifest.GameId;
         var fileId = marker?.TableFileId ?? item.Table.Manifest.TableFileId;
-        var game = App.Catalog._allGames.FirstOrDefault(g => g.Id == gameId);
+        var game = App.Catalog.AllGames.FirstOrDefault(g => g.Id == gameId);
         var tf = game?.TableFiles?.FirstOrDefault(f => f.Id == fileId);
         if (game == null || tf == null)
         {

@@ -743,7 +743,7 @@ public sealed partial class VpxViewModel(MainViewModel app) : ChildViewModel(app
         // Copied tables have no catalog version, so no update checks: offer to link them.
         if (
             copied > 0
-            && App.Catalog._allGames.Count > 0
+            && App.Catalog.AllGames.Count > 0
             && await Ui.ChoiceAsync(
                 "Link the copied tables?",
                 $"Copied tables aren't linked to the catalog, so they aren't checked for updates. AUTO-LINK links each "

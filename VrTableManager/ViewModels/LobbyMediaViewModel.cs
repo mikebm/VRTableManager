@@ -292,8 +292,7 @@ public sealed partial class LobbyMediaViewModel(MainViewModel app) : ChildViewMo
             return;
         }
 
-        var filtered =
-            App.Library.Installed.Count < App.Library._allInstalled.Count ? " shown" : "";
+        var filtered = App.Library.Installed.Count < App.Library.AllInstalled.Count ? " shown" : "";
         var message =
             $"{shown.Count} of the tables{filtered} are missing some VR lobby media: a playfield video, loading video, "
             + "attract audio or wheel art. Only what's missing is added; nothing you have is replaced.\n\n"
@@ -362,7 +361,7 @@ public sealed partial class LobbyMediaViewModel(MainViewModel app) : ChildViewMo
         }
 
         IsBatchRecording = true;
-        _batchUsesVpx = record;
+        BatchUsesVpx = record;
         _batchStop = false;
         int filled = 0,
             recorded = 0,
@@ -446,7 +445,7 @@ public sealed partial class LobbyMediaViewModel(MainViewModel app) : ChildViewMo
         finally
         {
             IsBatchRecording = false;
-            _batchUsesVpx = false;
+            BatchUsesVpx = false;
             _batchJob = null;
         }
 

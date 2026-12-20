@@ -23,7 +23,7 @@ public sealed partial class LobbyMediaViewModel
             return true;
         }
 
-        var without = App.Library._allInstalled.Count(i =>
+        var without = App.Library.AllInstalled.Count(i =>
             i.CanHaveLobbyVideo && !i.Table.IsIncomplete && !i.HasLobbyVideo
         );
         if (without == 0)
@@ -209,7 +209,7 @@ public sealed partial class LobbyMediaViewModel
     bool _batchStop;
 
     /// <summary>The running batch records tables in VPX: the VR lobby can't start until it's done.</summary>
-    internal bool _batchUsesVpx;
+    internal bool BatchUsesVpx { get; private set; }
 
     /// <summary>
     /// Records a lobby video in VPX for every VPX table that has none, one after another, so their cabinets get
@@ -230,7 +230,7 @@ public sealed partial class LobbyMediaViewModel
             return;
         }
         var without = App
-            .Library._allInstalled.Where(i =>
+            .Library.AllInstalled.Where(i =>
                 i.CanHaveLobbyVideo
                 && !i.Table.IsIncomplete
                 && LobbyVideo.Existing(i.Table.Folder) == null
@@ -275,7 +275,7 @@ public sealed partial class LobbyMediaViewModel
     async Task RecordLobbyVideosAsync(List<InstalledItem> todo)
     {
         IsBatchRecording = true;
-        _batchUsesVpx = true;
+        BatchUsesVpx = true;
         _batchStop = false;
         int recorded = 0,
             failed = 0;
@@ -309,7 +309,7 @@ public sealed partial class LobbyMediaViewModel
         finally
         {
             IsBatchRecording = false;
-            _batchUsesVpx = false;
+            BatchUsesVpx = false;
             _batchJob = null;
         }
         App.Status.Text =
@@ -353,7 +353,7 @@ public sealed partial class LobbyMediaViewModel
     void SetHasLobbyVideo(string tablePath, bool on)
     {
         foreach (
-            var i in App.Library._allInstalled.Where(i =>
+            var i in App.Library.AllInstalled.Where(i =>
                 string.Equals(i.Table.TablePath, tablePath, StringComparison.OrdinalIgnoreCase)
             )
         )

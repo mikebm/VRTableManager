@@ -18,13 +18,13 @@ public sealed partial class LibraryViewModel
     /// <summary>Table updates come from the already-loaded catalog, so this is free to call often.</summary>
     internal void ApplyTableUpdates()
     {
-        if (App.Catalog._allGames.Count == 0)
+        if (App.Catalog.AllGames.Count == 0)
         {
             return;
         }
 
         var updates = TableUpdates
-            .Find(_allInstalled.Select(i => i.Table), App.Catalog._allGames)
+            .Find(_allInstalled.Select(i => i.Table), App.Catalog.AllGames)
             .ToDictionary(u => u.Table.TablePath, StringComparer.OrdinalIgnoreCase);
         foreach (var item in _allInstalled)
         {
@@ -128,7 +128,7 @@ public sealed partial class LibraryViewModel
     [RelayCommand]
     internal async Task AutoLinkTablesAsync()
     {
-        var games = App.Catalog._allGames;
+        var games = App.Catalog.AllGames;
         if (games.Count == 0)
         {
             await Ui.ChoiceAsync(

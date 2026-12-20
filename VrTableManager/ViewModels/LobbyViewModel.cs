@@ -271,7 +271,7 @@ public sealed partial class LobbyViewModel(MainViewModel app) : ChildViewModel(a
 
     async Task RunLobbyAsync(bool cabinet)
     {
-        if (App.Media.IsBatchRecording && App.Media._batchUsesVpx)
+        if (App.Media.IsBatchRecording && App.Media.BatchUsesVpx)
         {
             App.Status.Text =
                 "Tables are being recorded in VPX: wait for them, or press STOP, then launch the VR lobby.";

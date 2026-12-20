@@ -34,7 +34,7 @@ public sealed partial class LobbyViewModel
             return;
         }
 
-        if (App.Media.IsBatchRecording && App.Media._batchUsesVpx)
+        if (App.Media.IsBatchRecording && App.Media.BatchUsesVpx)
         {
             // VPX has each table open in turn, and a cabinet read that fails then is kept as "no cabinet".
             App.Status.Text =
@@ -61,7 +61,7 @@ public sealed partial class LobbyViewModel
                     )
                 );
 
-        var allTables = App.Library._allInstalled.Select(i => i.Table).ToList();
+        var allTables = App.Library.AllInstalled.Select(i => i.Table).ToList();
         var noMusic =
             music != false && CantGenerateMusicWhy() == null
                 ? (await AttractMusicTodoAsync(allTables)).Count
@@ -198,7 +198,7 @@ public sealed partial class LobbyViewModel
             return (false, true);
         }
 
-        var tables = App.Library._allInstalled.Select(i => i.Table).ToList();
+        var tables = App.Library.AllInstalled.Select(i => i.Table).ToList();
         var (never, outdated) = await Task.Run(() => Lobby.CabinetFiles.Unprepared(tables));
         var unprepared = never + outdated;
         if (declined && outdated < AskToPrepareFrom)
@@ -296,7 +296,7 @@ public sealed partial class LobbyViewModel
     /// <summary>After GET LOBBY MEDIA: " …PREPARE TABLES…" while many tables haven't been prepared, else "".</summary>
     internal async Task<string> PrepareHintAsync()
     {
-        var tables = App.Library._allInstalled.Select(i => i.Table).ToList();
+        var tables = App.Library.AllInstalled.Select(i => i.Table).ToList();
         var (never, outdated) = await Task.Run(() => Lobby.CabinetFiles.Unprepared(tables));
         return never + outdated < AskToPrepareFrom
             ? ""

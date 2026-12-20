@@ -105,7 +105,7 @@ public sealed partial class LobbyMediaViewModel
     void SetHasLoadingVideo(string tablePath, bool on)
     {
         foreach (
-            var i in App.Library._allInstalled.Where(i =>
+            var i in App.Library.AllInstalled.Where(i =>
                 string.Equals(i.Table.TablePath, tablePath, StringComparison.OrdinalIgnoreCase)
             )
         )
@@ -336,7 +336,7 @@ public sealed partial class LobbyMediaViewModel
     void SetHasWheelArt(string tablePath, bool on)
     {
         foreach (
-            var i in App.Library._allInstalled.Where(i =>
+            var i in App.Library.AllInstalled.Where(i =>
                 string.Equals(i.Table.TablePath, tablePath, StringComparison.OrdinalIgnoreCase)
             )
         )

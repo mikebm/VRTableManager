@@ -198,7 +198,14 @@ public sealed partial class LibraryViewModel
     }
 
     /// <summary>What the collection counts were worked out from; they're redone only when one of these changes.</summary>
-    (List<InstalledItem>, PlayStats, TableCollections, List<VpsGame>, DateTime, int)? _countedFor;
+    (
+        IReadOnlyList<InstalledItem>,
+        PlayStats,
+        TableCollections,
+        IReadOnlyList<VpsGame>,
+        DateTime,
+        int
+    )? _countedFor;
 
     /// <summary>
     /// Fills the Collection filter's lines, each with how many of your tables are in it. Runs with every refilter
@@ -220,7 +227,7 @@ public sealed partial class LibraryViewModel
             _allInstalled,
             _stats,
             _collections,
-            App.Catalog._allGames,
+            App.Catalog.AllGames,
             DateTime.Today,
             details.ToHashCode()
         );

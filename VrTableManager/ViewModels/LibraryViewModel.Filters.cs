@@ -86,7 +86,7 @@ public sealed partial class LibraryViewModel
     /// </summary>
     readonly Dictionary<
         InstalledItem,
-        (string Key, List<VpsGame> Games, SearchEntry Entry)
+        (string Key, IReadOnlyList<VpsGame> Games, SearchEntry Entry)
     > _installedIndex = [];
 
     static string SearchKeyOf(InstalledItem i)
@@ -112,20 +112,20 @@ public sealed partial class LibraryViewModel
         if (
             _installedIndex.TryGetValue(i, out var c)
             && c.Key == key
-            && ReferenceEquals(c.Games, App.Catalog._allGames)
+            && ReferenceEquals(c.Games, App.Catalog.AllGames)
         )
         {
             return c.Entry;
         }
 
         var entry = TableSearch.Index(i.Table.Manifest, CatalogGameOf(i));
-        _installedIndex[i] = (key, App.Catalog._allGames, entry);
+        _installedIndex[i] = (key, App.Catalog.AllGames, entry);
         return entry;
     }
 
     // ---- Choice lists ----
 
-    (List<InstalledItem>, List<VpsGame>, int)? _choicesFor;
+    (IReadOnlyList<InstalledItem>, IReadOnlyList<VpsGame>, int)? _choicesFor;
 
     /// <summary>
     /// Refills the maker and theme lists from the installed tables, when those, their makers or catalog links,
@@ -139,7 +139,7 @@ public sealed partial class LibraryViewModel
             details.Add(i.Table.Manifest.GameId);
             details.Add(i.Table.Manifest.Manufacturer);
         }
-        var key = (_allInstalled, App.Catalog._allGames, details.ToHashCode());
+        var key = (_allInstalled, App.Catalog.AllGames, details.ToHashCode());
         if (_choicesFor == key)
         {
             return;

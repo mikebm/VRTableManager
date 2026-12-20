@@ -244,7 +244,7 @@ public sealed partial class LibraryViewModel
     async Task<(VpsGame Game, VpsTableFile TableFile)?> AskWhichTableAsync(string file)
     {
         var name = Path.GetFileName(file);
-        var games = App.Catalog._allGames;
+        var games = App.Catalog.AllGames;
         var guesses = TableFileMatch.Guess(file, games);
         List<string> buttons =
         [
@@ -303,7 +303,7 @@ public sealed partial class LibraryViewModel
             $"{heading}\n\nSearch by name, maker, year or author, as in Get Tables.",
             q =>
                 TableFileMatch
-                    .Search(q, file, App.Catalog._allGames)
+                    .Search(q, file, App.Catalog.AllGames)
                     .Select(g => (g, $"{g.DisplayTitle}  ·  {TablesLabel(g, file)}"))
                     .ToList(),
             "THIS ONE",
@@ -317,7 +317,7 @@ public sealed partial class LibraryViewModel
     [RelayCommand]
     async Task FixTableMatchAsync(InstalledItem item)
     {
-        if (App.Catalog._allGames.Count == 0)
+        if (App.Catalog.AllGames.Count == 0)
         {
             await Ui.ChoiceAsync(
                 "The catalog hasn't loaded",
@@ -336,7 +336,7 @@ public sealed partial class LibraryViewModel
     /// </summary>
     async Task<bool> MatchOneAsync(InstalledItem item, string? progress)
     {
-        var games = App.Catalog._allGames;
+        var games = App.Catalog.AllGames;
         if (!item.CanRename)
         {
             return false;

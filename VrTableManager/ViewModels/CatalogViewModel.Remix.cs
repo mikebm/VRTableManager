@@ -16,7 +16,7 @@ public sealed partial class CatalogViewModel
         VpuRemix.BaseCandidates(
             tf,
             game.Id,
-            App.Library._allInstalled.Select(i => i.Table),
+            App.Library.AllInstalled.Select(i => i.Table),
             VpuRemix.BaseOf(tf, _allGames, game)?.Game.Id
         );
 

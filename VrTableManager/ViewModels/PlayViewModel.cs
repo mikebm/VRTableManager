@@ -228,7 +228,7 @@ public sealed partial class PlayViewModel(MainViewModel app) : ChildViewModel(ap
             TableRunning = true;
             var path = item.Table.TablePath;
             TrySaveStats(st => st.RecordPlay(path, started));
-            item.ApplyStats(App.Library._stats);
+            item.ApplyStats(App.Library.Stats);
             App.Couch.Refresh();
             if (!ReturnAfterPlay)
             {
@@ -261,7 +261,7 @@ public sealed partial class PlayViewModel(MainViewModel app) : ChildViewModel(ap
             await proc.WaitForExitAsync();
             TableRunning = false;
             TrySaveStats(st => st.AddTime(path, DateTime.Now - started));
-            item.ApplyStats(App.Library._stats);
+            item.ApplyStats(App.Library.Stats);
             App.Status.Text = $"Finished {item.Title}. Pick your next table.";
             Ui.ShowAfterPlay();
             if (item.Table.IsVpx)
@@ -401,7 +401,7 @@ public sealed partial class PlayViewModel(MainViewModel app) : ChildViewModel(ap
     {
         try
         {
-            App.Library._stats = PlayStats.Mutate(change);
+            App.Library.MutateStats(change);
         }
         catch (Exception e)
         {

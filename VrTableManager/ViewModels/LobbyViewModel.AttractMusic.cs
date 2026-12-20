@@ -59,7 +59,7 @@ public sealed partial class LobbyViewModel
     /// <summary>Setup → VR lobby → Music → GENERATE ATTRACT MUSIC: every table.</summary>
     [RelayCommand]
     Task GenerateAttractMusic() =>
-        GenerateAttractMusicAsync(App.Library._allInstalled.Select(i => i.Table).ToList());
+        GenerateAttractMusicAsync(App.Library.AllInstalled.Select(i => i.Table).ToList());
 
     /// <summary>Why music can't be recorded now (said in the status line), or null when it can.</summary>
     internal string? CantGenerateMusicWhy()

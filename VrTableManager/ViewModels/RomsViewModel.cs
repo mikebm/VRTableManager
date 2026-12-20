@@ -36,7 +36,7 @@ public sealed partial class RomsViewModel(MainViewModel app) : ChildViewModel(ap
 
             if (
                 App
-                    .Catalog._allGames.SelectMany(g => g.RomFiles ?? [])
+                    .Catalog.AllGames.SelectMany(g => g.RomFiles ?? [])
                     .FirstOrDefault(r => Matches(r, name)) is
                 { } other
             )
@@ -108,7 +108,7 @@ public sealed partial class RomsViewModel(MainViewModel app) : ChildViewModel(ap
             && !RomRequirements.TaggedNoRom(t.Manifest)
             && t.Manifest.TableFileId != ""
             && App
-                .Catalog._allGames.FirstOrDefault(g => g.Id == t.Manifest.GameId)
+                .Catalog.AllGames.FirstOrDefault(g => g.Id == t.Manifest.GameId)
                 ?.TableFiles?.FirstOrDefault(f => f.Id == t.Manifest.TableFileId)
                 is { } vpsFile
             && VpsCatalog.HasFeature(vpsFile, RomRequirements.NoRomFeature)
