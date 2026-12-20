@@ -314,9 +314,14 @@ local function intro_cabinet(game_folder, playfield, walls, live)
     -- Stretched to take the table's own walls, which are a little wider and longer than the intro cabinet's.
     local wide, long = 1.0, 1.0
     local middle = playfield
+    -- Older Williams tables have a smaller playfield (about 52 x 106 cm, not 64 x 126): the cabinet follows it.
+    if playfield.ex and playfield.ey then
+        wide = math.max(0.75, math.min(1.1, (playfield.ex * 2 + 2) / inside_wide))
+        long = math.max(0.8, math.min(1.25, playfield.ey * 2 / inside_long))
+    end
     if walls then
-        wide = walls.wide and math.max(0.95, (walls.wide + 4) / inside_wide) or 1.0
-        long = math.max(1.0, (walls.ey * 2 + 3) / inside_long)
+        wide = walls.wide and math.max(0.95, (walls.wide + 4) / inside_wide) or wide
+        long = math.max(0.8, (walls.ey * 2 + 3) / inside_long)
         middle = { x = walls.x or playfield.x, y = walls.y }
     end
     local turn = math.rad(SLOPE)
@@ -604,11 +609,29 @@ end
 
 -- A table's own top rails stick out of the front of the cabinet: "cabinet_frame" on Epic Quest,
 -- "metal_sidewall_top_5" on Star Wars.
+local function own_body(name)
+    if name:find("cabinet_frame") or name:find("sidewall_top") or name:find("^cabinet_metal") then
+        return true
+    end
+    -- The table's own cabinet body ("pinball_cab", "S_Taxi_Cabinet"), which the intro cabinet takes the place of.
+    -- Its side panels, the inside, lamps, collision and graphics stay.
+    if not name:find("cab") then
+        return false
+    end
+    for _, keep in ipairs({ "wall", "inside", "lamp", "coll", "^col_", "gfx", "sensor", "dark", "back", "left",
+        "right", "edges", "box" }) do
+        if name:find(keep) then
+            return false
+        end
+    end
+    return true
+end
+
 local function hide_rails(map)
     for _, component in ipairs(objects_of("Class /Script/Engine.StaticMeshComponent")) do
         local name = full_name(component)
         local part = name:find(map, 1, true) and name:match("%.PersistentLevel%.([^%.]+)%.")
-        if part and (part:lower():find("cabinet_frame") or part:lower():find("sidewall_top")) then
+        if part and own_body(part:lower()) then
             try(function() component:SetVisibility(false, false) end)
             say("hid " .. part)
         end
