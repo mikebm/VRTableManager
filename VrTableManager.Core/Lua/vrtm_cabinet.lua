@@ -610,21 +610,18 @@ end
 -- A table's own top rails stick out of the front of the cabinet: "cabinet_frame" on Epic Quest,
 -- "metal_sidewall_top_5" on Star Wars.
 local function own_body(name)
-    if name:find("cabinet_frame") or name:find("sidewall_top") or name:find("^cabinet_metal") then
-        return true
-    end
-    -- The table's own cabinet body ("pinball_cab", "S_Taxi_Cabinet"), which the intro cabinet takes the place of.
-    -- Its side panels, the inside, lamps, collision and graphics stay.
-    if not name:find("cab") then
+    if name:find("topper", 1, true) then
         return false
     end
-    for _, keep in ipairs({ "wall", "inside", "lamp", "coll", "^col_", "gfx", "sensor", "dark", "back", "left",
-        "right", "edges", "box" }) do
-        if name:find(keep) then
-            return false
+    -- The rails, and the cabinet body some tables carry ("pinball_cab", "S_Taxi_Cabinet"), which the intro cabinet
+    -- takes the place of. Side panels, the inside, lamps, collision and scenery stay.
+    for _, pattern in ipairs({ "cabinet_frame", "sidewall_top", "^cabinet_metal", "^pinball_cab", "^aapinball_cab",
+        "^obj_cabinet", "^whitewcabinet", "^sm_merged_cabinet", "^s_%w+_cabinet", "^s_cabinetmanor_" }) do
+        if name:find(pattern) then
+            return true
         end
     end
-    return true
+    return false
 end
 
 local function hide_rails(map)
