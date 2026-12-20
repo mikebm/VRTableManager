@@ -60,7 +60,7 @@
               <Border Classes="chip quiet" VerticalAlignment="Center"><TextBlock Text="Optional" /></Border>
             </StackPanel>
             <TextBlock Classes="muted" TextWrapping="Wrap"
-                       Text="UEVR injects VR into Zen's Unreal pinball games: Pinball FX and Pinball M (now sold as Pinball FX Midnight). Both are found automatically on Steam or Epic. Play in VR starts the injector, launches the game and closes the injector when you quit. Pick your table inside the game; neither can be told to open one. Choose OpenXR in the injector window (players report it's smoother than OpenVR), and play with a gamepad." />
+                       Text="UEVR injects VR into Zen's Unreal pinball games: Pinball FX and Pinball M (now sold as Pinball FX Midnight). Both are found automatically on Steam or Epic. Play in VR starts the injector, launches the game and closes the injector when you quit. Pick your table inside the game; neither can be told to open one. Choose OpenXR in the injector window (players report it's smoother than OpenVR), and play with a gamepad, or try the Quest controllers below." />
             <Grid ColumnDefinitions="*,Auto">
               <TextBox Text="{Binding UevrDir}" PlaceholderText="Folder containing UEVRInjector.exe" />
               <Button Grid.Column="1" Content="BROWSE" Margin="8,0,0,0" Command="{Binding BrowseUevrDirCommand}" />
@@ -78,6 +78,9 @@
                   <ComboBox ItemsSource="{Binding ZenRuntimeChoices}" SelectedIndex="{Binding ZenRuntimeIndex}" MinWidth="260" />
                 </StackPanel>
                 <CheckBox Content="Apply pinball settings to UEVR before each VR launch (recommended)" IsChecked="{Binding ApplyPinballUevrProfile}" />
+                <CheckBox Content="Play with the Quest controllers (experimental)" IsChecked="{Binding ZenQuestControllers}" IsEnabled="{Binding ApplyPinballUevrProfile}" />
+                <TextBlock Classes="muted" TextWrapping="Wrap"
+                           Text="Grips or triggers flip, the right stick pulls the plunger, the left stick nudges, A selects, and tapping the left Menu button pauses. To move the camera, hold the Menu button or hold the left stick clicked in; the guide lists the buttons. Not tried in a headset yet, and players report crashes with VR controllers in Pinball FX. A gamepad still works while the Quest controllers are left alone." />
                 <CheckBox Content="Show the 'before you start' checklist before launching" IsChecked="{Binding ShowZenReminder}" />
                 <CheckBox Content="Stop the game's camera flying about, and let me place myself" IsChecked="{Binding ZenSteadyCamera}" />
                 <CheckBox Content="Also place myself with the number pad (experimental)" IsChecked="{Binding ZenCameraKeys}" IsEnabled="{Binding ZenSteadyCamera}" />

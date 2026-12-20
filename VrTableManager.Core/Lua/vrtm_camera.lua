@@ -12,6 +12,16 @@
 --   X                 recenter on where your head is facing
 --   B                 undo your height, turn and move
 --
+-- With Quest controllers turned on in Setup, hold the left Menu button, or hold the left stick clicked
+-- in for half a second, and use:
+--   right stick up / down      raise / lower yourself
+--   right stick left / right   turn
+--   left / right grip          move back / forward
+--   left / right trigger       move left / right
+--   A                          recenter
+--   B                          change how the camera behaves
+--   click the right stick      undo your height, turn and move
+--
 -- With the keyboard turned on in Setup (Num Lock on): keypad 8 / 2 raise and lower, 4 / 6 turn,
 -- 9 / 3 move forward and back, keypad / and * move left and right, 5 recenters, 0 undoes, 7 changes the mode.
 --
@@ -269,14 +279,74 @@ end
 local BUTTONS = { UP, DOWN, LEFT, RIGHT, LB, RB, B, X, Y, LT, RT }
 local ALL = UP | DOWN | LEFT | RIGHT | LB | RB | B | X | Y
 local held = 0
+
+-- The Quest controllers have no Back button: their camera buttons are read from the controllers
+-- themselves, while the Menu button or the left stick is held.
+local THUMB_HOLD = 0.5 -- seconds, so a stick clicked while nudging does nothing
+local STICK_ON, STICK_OFF = 20000, 12000 -- out of 32767
+local thumb_since
+
+local function quest_held(state)
+    local vr = uevr.params.vr
+    if not vr.is_using_controllers or not vr.is_using_controllers() then
+        thumb_since = nil
+        return nil
+    end
+    local left, right = vr.get_left_joystick_source(), vr.get_right_joystick_source()
+    local function down(name, source)
+        return vr.is_action_active(vr.get_action_handle("/actions/default/in/" .. name), source)
+    end
+
+    local now = os.clock()
+    thumb_since = down("JoystickClick", left) and (thumb_since or now) or nil
+    -- UEVR itself reports Back once the Menu button has been held for half a second.
+    local menu = (state.Gamepad.wButtons & BACK) ~= 0
+        and (down("SystemButton", left) or down("SystemButton", right))
+    if not menu and not (thumb_since and now - thumb_since >= THUMB_HOLD) then
+        return nil
+    end
+
+    local pressed = 0
+    local function add(is_down, bit)
+        if is_down then
+            pressed = pressed | bit
+        end
+    end
+    local function pushed(value, bit)
+        add(value > ((held & bit) ~= 0 and STICK_OFF or STICK_ON), bit)
+    end
+    local x, y = state.Gamepad.sThumbRX or 0, state.Gamepad.sThumbRY or 0
+    pushed(y, UP)
+    pushed(-y, DOWN)
+    pushed(-x, LEFT)
+    pushed(x, RIGHT)
+    add(down("Grip", left), LB)
+    add(down("Grip", right), RB)
+    add(down("Trigger", left), LT)
+    add(down("Trigger", right), RT)
+    add(down("AButtonRight", right), X)
+    add(down("BButtonRight", right), Y)
+    add(down("JoystickClick", right), B)
+
+    -- None of it is for the game.
+    for _, field in ipairs({ "wButtons", "bLeftTrigger", "bRightTrigger", "sThumbLX", "sThumbLY", "sThumbRX",
+        "sThumbRY" }) do
+        if state.Gamepad[field] then
+            state.Gamepad[field] = 0
+        end
+    end
+    return pressed
+end
+
 uevr.sdk.callbacks.on_xinput_get_state(function(retval, user_index, state)
     if user_index ~= 0 then
         return
     end
 
     local buttons = state.Gamepad.wButtons
-    local now_held = 0
-    if (buttons & BACK) ~= 0 then
+    local quest = quest_held(state)
+    local now_held = quest or 0
+    if not quest and (buttons & BACK) ~= 0 then
         now_held = buttons & ALL
         -- The game mustn't act on a button that's placing you.
         state.Gamepad.wButtons = buttons & ~ALL

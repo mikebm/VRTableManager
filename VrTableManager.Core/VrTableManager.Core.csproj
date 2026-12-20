@@ -13,6 +13,7 @@
     <EmbeddedResource Include="Lua\vrtm_table.lua" LogicalName="vrtm_table.lua" />
     <EmbeddedResource Include="Lua\vrtm_inventory.lua" LogicalName="vrtm_inventory.lua" />
     <EmbeddedResource Include="Lua\vrtm_cabinet.lua" LogicalName="vrtm_cabinet.lua" />
+    <EmbeddedResource Include="Lua\vrtm_quest.lua" LogicalName="vrtm_quest.lua" />
   </ItemGroup>
 
   <ItemGroup>

@@ -402,13 +402,13 @@ public class ZenUevrEngine(ZenGame game) : IPinballEngine
             {
                 throw new InvalidOperationException("UEVRInjector.exe wasn't found (Setup tab).");
             }
-            // Pinball-tuned UEVR settings (level table, menus in front, Quest controllers off).
+            // Pinball-tuned UEVR settings (level table, menus in front, Quest controllers on or off).
             // Applied here so launches from the VR lobby get them too.
             if (s.ApplyPinballUevrProfile)
             {
                 try
                 {
-                    UevrPinballProfile.Apply(Game);
+                    UevrPinballProfile.Apply(Game, s.ZenQuestControllers);
                 }
                 catch
                 { /* a locked or unreadable profile shouldn't stop the game */
@@ -444,6 +444,7 @@ public class ZenUevrEngine(ZenGame game) : IPinballEngine
                         : null,
                     s.ZenTableDetection ? ZenCameraStore.Spots(s, Game) : null
                 );
+                ZenScripts.ApplyFixed(profile, ZenScripts.QuestScript, s.ZenQuestControllers);
                 ZenScripts.ApplyFixed(profile, ZenScripts.TableScript, s.ZenTableDetection);
                 ZenScripts.ApplyFixed(profile, ZenScripts.InventoryScript, s.ZenTableInventory);
                 // With the diagnostics while it is tried out: the body, legs and backbox the tables lack.

@@ -138,6 +138,41 @@ static class ZenScriptChecks
         end
         """;
 
+    // UEVR's VR controllers. quest(down, pad) is one XInput poll: `down` lists what is pressed as
+    // "left Trigger" and so on, and the state is what UEVR makes of it before the scripts see it.
+    const string FakeQuest = """
+        USING, DOWN = true, {}
+        local vr = uevr.params.vr
+        vr.is_using_controllers = function() return USING end
+        vr.get_left_joystick_source = function() return "left" end
+        vr.get_right_joystick_source = function() return "right" end
+        vr.get_action_handle = function(path) return path:match("^/actions/default/in/(%a+)$") end
+        vr.is_action_active = function(action, source) return DOWN[source .. " " .. action] == true end
+
+        function quest(down, pad)
+            pad = pad or {}
+            T = T + 0.02
+            DOWN = {}
+            local state = { Gamepad = { wButtons = pad.buttons or 0, bLeftTrigger = pad.lt or 0, bRightTrigger = 0,
+                sThumbLX = 0, sThumbLY = 0, sThumbRX = pad.rx or 0, sThumbRY = pad.ry or 0 } }
+            local g = state.Gamepad
+            local buttons = { ["left Grip"] = 0x0100, ["right Grip"] = 0x0200, ["right AButtonRight"] = 0x1000,
+                ["left JoystickClick"] = 0x0040, ["right JoystickClick"] = 0x0080 }
+            for _, name in ipairs(down) do
+                DOWN[name] = true
+                if USING then
+                    g.wButtons = g.wButtons | (buttons[name] or 0)
+                    if name == "left Trigger" then g.bLeftTrigger = 255 end
+                    if name == "right Trigger" then g.bRightTrigger = 255 end
+                elseif name == "left JoystickClick" then
+                    g.wButtons = g.wButtons | 0x0040 -- the pad's own
+                end
+            end
+            for _, fn in ipairs(CALLBACKS.pad) do fn(0, 0, state) end
+            return g
+        end
+        """;
+
     static KeraLua.Lua Start(params string[] scripts)
     {
         var lua = new KeraLua.Lua { Encoding = System.Text.Encoding.UTF8 };
@@ -572,6 +607,101 @@ static class ZenScriptChecks
                 );
                 return true;
             }
+        );
+
+        var quest = ZenScripts.ScriptText(ZenScripts.QuestScript);
+        // In either order: UEVR doesn't promise which script's callback runs first.
+        foreach (var (first, second, order) in new[] { (camera, quest, "camera first"), (quest, camera, "Quest first") })
+        {
+            yield return Scenario(
+                $"Quest controllers: triggers flip, and the camera moves with Menu or the left stick held ({order})",
+                () =>
+                {
+                    using var lua = Start(first, second);
+                    Do(lua, FakeQuest);
+                    Do(
+                        lua,
+                        """
+                        local s = quest({})
+                        check(s.wButtons == 0 and s.bLeftTrigger == 0, "something from nothing")
+                        s = quest({ "left Trigger" })
+                        check(s.wButtons == 0x0100 and s.bLeftTrigger == 0, "left trigger isn't the left flipper")
+                        s = quest({ "right Trigger", "left Grip" })
+                        check(s.wButtons == 0x0300 and s.bRightTrigger == 0, "grip and trigger don't both flip")
+                        s = quest({ "right AButtonRight" }, { ry = -32767 })
+                        check(s.wButtons == 0x1000 and s.sThumbRY == -32767, "A or the plunger changed")
+
+                        check(view() == 510, "start")
+                        -- A short click of the left stick is the game's.
+                        s = quest({ "left JoystickClick", "left Trigger" })
+                        check(s.wButtons == 0x0140, "a click stopped the flippers")
+                        T = T + 0.6
+                        s = quest({ "left JoystickClick" }, { ry = 32767 })
+                        check(s.wButtons == 0 and s.sThumbRY == 0, "the game saw the camera buttons")
+                        check(view() == 520, "not raised")
+                        quest({ "left JoystickClick" }, { ry = 15000 }) -- still held
+                        check(view() == 520, "a wavering stick stepped twice")
+                        quest({ "left JoystickClick" })
+                        s = quest({ "left JoystickClick", "right Trigger", "left Trigger", "right Grip" })
+                        check(s.wButtons == 0 and s.bLeftTrigger == 0 and s.bRightTrigger == 0, "flipped while moving")
+                        quest({})
+
+                        -- Menu: a tap is Start, which UEVR sends after letting go.
+                        check(quest({}, { buttons = 0x0010 }).wButtons == 0x0010, "no pause")
+                        s = quest({ "left SystemButton" }, { buttons = 0x0020, rx = 32767 })
+                        check(s.wButtons == 0 and s.sThumbRX == 0, "the game saw Back")
+                        view()
+                        quest({})
+                        quest({ "left SystemButton", "right JoystickClick" }, { buttons = 0x0020 })
+                        check(view() == 500, "right stick click didn't undo")
+                        """
+                    );
+                    var moved = Log(lua);
+                    return moved.Contains("height 20, turn 0, forward 10, side 0")
+                        && moved.Contains("height 20, turn 15, forward 10, side 0");
+                }
+            );
+        }
+
+        yield return Scenario(
+            "a gamepad is left alone while the Quest controllers are put down",
+            () =>
+            {
+                using var lua = Start(camera, quest);
+                Do(lua, FakeQuest);
+                Do(
+                    lua,
+                    """
+                    USING = false
+                    local s = quest({ "left Trigger", "left JoystickClick" }, { lt = 255 })
+                    T = T + 1
+                    s = quest({ "left Trigger", "left JoystickClick" }, { lt = 255 })
+                    check(s.bLeftTrigger == 255 and s.wButtons == 0x0040, "the pad was changed")
+                    check(press(0x0001) == 0x0020, "Back on a pad stopped working")
+                    check(view() == 520, "pad didn't move the camera")
+                    -- Controllers just used, but the trigger pulled is the pad's.
+                    USING = true
+                    s = quest({}, { lt = 255 })
+                    check(s.bLeftTrigger == 255 and s.wButtons == 0, "a pad's trigger was made a flipper")
+                    """
+                );
+                return true;
+            }
+        );
+
+        var questConfig = Path.Combine(root, "zen-quest", "config.txt");
+        var questBackup = Path.Combine(root, "zen-quest", "config.vrtm-original.txt");
+        UevrPinballProfile.ApplyTo(questConfig, questBackup, questControllers: true);
+        var on = File.ReadAllLines(questConfig);
+        UevrPinballProfile.ApplyTo(questConfig, questBackup);
+        var off = File.ReadAllLines(questConfig);
+        yield return (
+            on.Contains("VR_ControllersAllowed=true")
+                && on.Contains("VR_DPadShifting=false")
+                && on.Count(l => l.StartsWith("VR_ControllersAllowed=")) == 1
+                && off.Contains("VR_ControllersAllowed=false")
+                && !new AppSettings().ZenQuestControllers,
+            "Quest controllers are opt-in, and turning them off again turns them off in UEVR"
         );
 
         var profile = Path.Combine(root, "zen-table-scripts");

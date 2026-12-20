@@ -107,6 +107,13 @@ public sealed partial class OtherGamesViewModel(MainViewModel app) : ChildViewMo
         App.RefreshSetupStatus();
     }
 
+    partial void OnZenQuestControllersChanged(bool value)
+    {
+        SaveSetting(s => s.ZenQuestControllers = value);
+        OnPropertyChanged(nameof(PinballProfileSummary));
+        App.RefreshSetupStatus();
+    }
+
     partial void OnShowZenReminderChanged(bool value) =>
         SaveSetting(s => s.ShowZenReminder = value);
 
@@ -187,6 +194,7 @@ public sealed partial class OtherGamesViewModel(MainViewModel app) : ChildViewMo
         FpRunAsAdmin = s.FpRunAsAdmin;
         ApplyFpRecommendedSettings = s.ApplyFpRecommendedSettings;
         ApplyPinballUevrProfile = s.ApplyPinballUevrProfile;
+        ZenQuestControllers = s.ZenQuestControllers;
         ShowZenReminder = s.ShowZenReminder;
         CloseSteamVrOnZenExit = s.CloseSteamVrOnZenExit;
         ZenSteadyCamera = s.ZenSteadyCamera;
@@ -273,6 +281,9 @@ public sealed partial class OtherGamesViewModel(MainViewModel app) : ChildViewMo
     public partial bool ApplyPinballUevrProfile { get; set; }
 
     [ObservableProperty]
+    public partial bool ZenQuestControllers { get; set; }
+
+    [ObservableProperty]
     public partial bool ShowZenReminder { get; set; }
 
     [ObservableProperty]
@@ -303,14 +314,16 @@ public sealed partial class OtherGamesViewModel(MainViewModel app) : ChildViewMo
     public string PinballProfileSummary =>
         string.Join(
             "\n",
-            UevrPinballProfile.Settings.Select(s => $"• {s.Key} = {s.Value}: {s.Why}")
+            UevrPinballProfile
+                .SettingsFor(ZenQuestControllers)
+                .Select(s => $"• {s.Key} = {s.Value}: {s.Why}")
         );
 
     string DescribeUevrProfile(ZenGame g)
     {
         var parts = new List<string>
         {
-            UevrPinballProfile.IsApplied(g) ? "Pinball settings are in its UEVR profile."
+            UevrPinballProfile.IsApplied(g, Settings.ZenQuestControllers) ? "Pinball settings are in its UEVR profile."
             : Settings.ApplyPinballUevrProfile
                 ? "Pinball settings will be applied at the next VR launch."
             : "Pinball settings are off; UEVR uses its own.",
@@ -339,7 +352,7 @@ public sealed partial class OtherGamesViewModel(MainViewModel app) : ChildViewMo
         string msg;
         try
         {
-            var r = UevrPinballProfile.Apply(g);
+            var r = UevrPinballProfile.Apply(g, Settings.ZenQuestControllers);
             msg =
                 r.Changed.Count == 0
                     ? "✓ Already on pinball defaults."
