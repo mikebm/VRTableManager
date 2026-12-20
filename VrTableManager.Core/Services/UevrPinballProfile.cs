@@ -22,8 +22,9 @@ public sealed record UevrApplyResult(bool BackedUp, List<string> Changed);
 public static class UevrPinballProfile
 {
     public const string SkipScanKey = "VR_Compatibility_SkipUObjectArrayInit";
+    public const string ControllersKey = "VR_ControllersAllowed";
 
-    /// <summary>The settings for a launch.</summary>
+    /// <summary>The settings for a launch without the Quest controllers.</summary>
     public static readonly IReadOnlyList<UevrSetting> Settings =
     [
         // Skipping UEVR's object scan was once tried against the startup crash; pfx_fix.dll fixes that.
@@ -47,7 +48,7 @@ public static class UevrPinballProfile
         new("UI_Distance", "3.500000", "Menus 3.5 m away, so they aren't in your face."),
         new("UI_Size", "3.500000", "Menus sized up to stay readable at that distance."),
         new(
-            "VR_ControllersAllowed",
+            ControllersKey,
             "false",
             "Quest controllers don't send input to the game. Players report they confuse it and can crash it; use a gamepad."
         ),
@@ -68,6 +69,28 @@ public static class UevrPinballProfile
         ),
     ];
 
+    /// <summary>
+    /// The settings for a launch. With <paramref name="questControllers"/>, UEVR passes the VR
+    /// controllers to the game as a gamepad.
+    /// </summary>
+    public static IReadOnlyList<UevrSetting> SettingsFor(bool questControllers) =>
+        !questControllers
+            ? Settings
+            :
+            [
+                .. Settings.Where(s => s.Key != ControllersKey),
+                new(
+                    ControllersKey,
+                    "true",
+                    "Quest controllers play the game as a gamepad. Players report crashes with them; untick the option if you get any."
+                ),
+                new(
+                    "VR_DPadShifting",
+                    "false",
+                    "A thumb resting on the right controller doesn't turn the nudging stick into a D-pad."
+                ),
+            ];
+
     public static string ConfigPath(ZenGame g) =>
         Path.Combine(PfxSetup.ProfileDirFor(g), "config.txt");
 
@@ -75,12 +98,13 @@ public static class UevrPinballProfile
         Path.Combine(PfxSetup.ProfileDirFor(g), "config.vrtm-original.txt");
 
     /// <summary>Writes the pinball settings into the game's UEVR profile (creating it if UEVR hasn't yet).</summary>
-    public static UevrApplyResult Apply(ZenGame g) =>
-        ApplyTo(ConfigPath(g), BackupPath(g));
+    public static UevrApplyResult Apply(ZenGame g, bool questControllers = false) =>
+        ApplyTo(ConfigPath(g), BackupPath(g), questControllers);
 
     public static UevrApplyResult ApplyTo(
         string configPath,
-        string backupPath
+        string backupPath,
+        bool questControllers = false
     )
     {
         Directory.CreateDirectory(Path.GetDirectoryName(configPath)!);
@@ -93,7 +117,7 @@ public static class UevrPinballProfile
 
         var lines = File.Exists(configPath) ? File.ReadAllLines(configPath).ToList() : [];
         var changed = new List<string>();
-        foreach (var s in Settings)
+        foreach (var s in SettingsFor(questControllers))
         {
             var i = lines.FindIndex(l =>
                 KeyOf(l).Equals(s.Key, StringComparison.OrdinalIgnoreCase)
@@ -149,7 +173,7 @@ public static class UevrPinballProfile
     }
 
     /// <summary>True when every pinball setting is currently in the profile.</summary>
-    public static bool IsApplied(ZenGame g)
+    public static bool IsApplied(ZenGame g, bool questControllers = false)
     {
         var path = ConfigPath(g);
         if (!File.Exists(path))
@@ -161,7 +185,7 @@ public static class UevrPinballProfile
             .Where(l => l.Contains('='))
             .GroupBy(KeyOf)
             .ToDictionary(x => x.Key, x => ValueOf(x.Last()));
-        return Settings
+        return SettingsFor(questControllers)
             .All(s =>
                 kv.TryGetValue(s.Key, out var v)
                 && v.Equals(s.Value, StringComparison.OrdinalIgnoreCase)

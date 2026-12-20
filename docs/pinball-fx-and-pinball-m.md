@@ -16,8 +16,46 @@ That's all you need. If you have a community UEVR profile for the game, **IMPORT
 
 A couple of things to know:
 
-- **Use a gamepad.** Players report crashes with VR controllers in Pinball FX under UEVR, so the app turns the Quest controllers off for the game.
+- **A gamepad is the safe choice.** Players report crashes with VR controllers in Pinball FX under UEVR, so the app turns the Quest controllers off for the game unless you [turn them on](#quest-controllers-experimental).
 - **Use OpenXR.** Players recommend it for these games. **VR runtime** on Setup sets it for UEVR before each VR launch, once UEVR's injector has been run on this PC. With SteamVR in use, the app starts it first, and closes it afterwards if you leave that option on.
+
+## Quest controllers (experimental)
+
+Tick **Play with the Quest controllers** under **Setup → Pinball FX & M**, with the pinball settings for UEVR left on. UEVR then passes the controllers to the game as an Xbox gamepad. None of this has been tried in a headset yet. If the game crashes, untick it.
+
+| Quest controller | What the game gets | In the game |
+|---|---|---|
+| Left grip or trigger | LB | Left flipper |
+| Right grip or trigger | RB | Right flipper |
+| Right stick, pulled down and let go | Right stick | Plunger |
+| Left stick | Left stick | Nudge, and move in menus |
+| A | A | Select, launch |
+| X (left hand) | B | Back |
+| B | X | |
+| Y | Y | |
+| Stick clicks | Left / right stick click | |
+| Left Menu button, tapped | Start | Pause |
+| Left Menu button, held | Back | See below |
+
+The last column is what Zen's pinball games usually do with those buttons; it has not been checked in this game. You can see and change the game's buttons in its controls options. The triggers no longer reach the game as LT / RT, so anything it has on those can't be done from the Quest controllers.
+
+The Meta button on the right controller belongs to the headset and does nothing in the game. Virtual Desktop or SteamVR may also use the Menu button for themselves; if holding it does nothing, use the left stick.
+
+To move the camera, hold the left **Menu** button, or hold the **left stick clicked in** for half a second, and:
+
+| Press | What it does |
+|---|---|
+| Right stick up / down | Raise / lower yourself |
+| Right stick left / right | Turn |
+| Left / right grip | Move back / forward |
+| Left / right trigger | Move left / right |
+| A | Recenter on where your head is facing |
+| Click the right stick | Undo your height, turn and move |
+| B | Change the camera: cuts, locked |
+
+While you do, nothing reaches the game, so the flippers don't move. Click the right stick briefly: holding both sticks in for a second opens UEVR's own menu. These need **Stop the game's camera flying about** ticked.
+
+A gamepad, the number pad and a cabinet board keep working. UEVR ignores the gamepad for about 5 seconds after anything is pressed on the Quest controllers, so use one or the other.
 
 ## The camera
 
@@ -101,7 +139,7 @@ Before each VR launch, from the app or the VR lobby, the app writes a handful of
 
 - the table stays level instead of tilting with your head;
 - menus stay put in the room, 3.5 m away and sized to be readable;
-- the Quest controllers are off for the game, and UEVR's own menu only opens on a long thumbstick press, closed at start;
+- the Quest controllers are off for the game (on, and UEVR's D-pad shifting off, if you play with them), and UEVR's own menu only opens on a long thumbstick press, closed at start;
 - UEVR's startup object search runs as usual (an earlier version skipped it to avoid the crash).
 
 Nothing else in the profile changes, and your original profile is backed up the first time. Under **Setup → Pinball FX & M**, each game has **RESET TO PINBALL DEFAULTS** and **RESTORE MY ORIGINAL**. Untick **Apply pinball settings to UEVR before each VR launch** to leave the profile alone completely, and untick **Show the 'before you start' checklist before launching** to skip the checklist.

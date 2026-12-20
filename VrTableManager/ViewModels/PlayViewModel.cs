@@ -260,16 +260,21 @@ public sealed partial class PlayViewModel(MainViewModel app) : ChildViewModel(ap
     {
         var pad = Gamepad.IsConnected();
         var runtime = UevrPinballProfile.LastRuntime(g);
+        var quest = Settings.ZenQuestControllers && Settings.ApplyPinballUevrProfile;
         var lines = new List<string>
         {
-            pad switch
+            quest
+                ? "• Quest controllers are on: grips or triggers flip, the right stick is the plunger, the left stick nudges, tapping the left Menu button pauses."
+                : pad switch
             {
                 true => "✓ Gamepad connected. Play and use the menus with it.",
                 false =>
                     "⚠ No gamepad found. Connect an Xbox-style controller: the Quest controllers are switched off for this game (they confuse it and can crash it).",
                 _ => "• Use a gamepad to play and for the menus.",
             },
-            "• Put the Quest controllers down so nothing gets pressed by accident.",
+            quest
+                ? "• A gamepad is ignored for a few seconds after anything is pressed on the Quest controllers."
+                : "• Put the Quest controllers down so nothing gets pressed by accident.",
             runtime == "OpenVR"
                 ? "⚠ Last time UEVR ran through OpenVR (SteamVR). In the UEVR window that opens, choose OpenXR before it injects; it's smoother for these games."
                 : "• In the UEVR window that opens, keep OpenXR selected.",

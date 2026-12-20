@@ -84,6 +84,12 @@ public sealed class AppSettings
     /// <summary>Write the pinball-tuned UEVR settings into Pinball FX / M's UEVR profile before each VR launch.</summary>
     public bool ApplyPinballUevrProfile { get; set; } = true;
 
+    /// <summary>
+    /// Play Pinball FX / M with the Quest (VR) controllers. Opt-in: players report crashes with them
+    /// under UEVR, and it hasn't been tried in a headset.
+    /// </summary>
+    public bool ZenQuestControllers { get; set; }
+
     /// <summary>Runtime UEVR injects with for Pinball FX / M: "OpenXR", "OpenVR", or "Ask" (leave it to UEVR's own window).</summary>
     public string ZenRuntime { get; set; } = "OpenXR";
 

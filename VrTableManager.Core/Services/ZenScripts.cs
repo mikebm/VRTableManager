@@ -18,6 +18,9 @@ public static class ZenScripts
     public const string InventoryScript = "vrtm_inventory.lua";
     public const string CabinetScript = "vrtm_cabinet.lua";
 
+    /// <summary>Makes the Quest controllers' triggers flip as well as their grips.</summary>
+    public const string QuestScript = "vrtm_quest.lua";
+
     static readonly Regex StartLine = new(@"^local START_MODE, [^\r\n]*", RegexOptions.Multiline);
     static readonly Regex KeyboardLine = new(@"^local KEYBOARD = [^\r\n]*", RegexOptions.Multiline);
     static readonly Regex SpotsLine = new(@"^local MENU_SPOTS = [^\r\n]*", RegexOptions.Multiline);
