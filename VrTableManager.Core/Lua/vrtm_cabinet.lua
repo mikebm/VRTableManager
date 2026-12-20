@@ -135,14 +135,12 @@ local function material_of(component)
     end)
 end
 
--- Loads a game asset by path ("/Game/Folder/Asset", and the object's name when it isn't the asset's).
+-- Loads a game asset by path ("/Game/Folder/Asset", and the object's name when it isn't the asset's). The game
+-- is asked every time: it unloads assets between tables, and a looked-up one can be left over from before.
 local function load(kind, path, object)
     local name = object or path:match("[^/]+$")
     local whole = path .. "." .. name
-    local found = find(kind .. " " .. whole)
-    if found then
-        return found
-    end
+    local found
     local ok, problem = pcall(function()
         local data = StructObject.new(find("ScriptStruct /Script/CoreUObject.AssetData"))
         -- Which of these exist depends on the engine's version.
@@ -701,7 +699,9 @@ local function score_display(at)
         transform, 1, nil)
     local component = actor.StaticMeshComponent
     component:SetMobility(2)
+    log("VRTM dmd: shaping")
     component:SetStaticMesh(surface_mesh)
+    log("VRTM dmd: painting")
     local material = component:CreateDynamicMaterialInstance(0, plain, "None")
     material:SetTextureParameterValue("SlateUI", image)
     local white = StructObject.new(find("ScriptStruct /Script/CoreUObject.LinearColor"))
