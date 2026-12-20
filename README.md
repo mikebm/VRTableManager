@@ -53,6 +53,8 @@ Pick **VR**, **Desktop** or **Cabinet** at the top of **My Tables**, or press Ct
 ### Couch mode
 Press **COUCH MODE** on My Tables, or F11, to see your tables full screen with big pictures. Move through Recently played, Favourites, Most played, All tables and your collections, then press Start or Enter to play. It works with a game controller, cabinet buttons, the keyboard or a mouse. Tick **Start in couch mode** to have the app open this way. See [Couch mode](docs/cabinet-buttons.md#couch-mode).
 
+![Couch mode: a row of tables full screen, with Medieval Madness selected and Play below](docs/screenshots/couch-mode.jpg)
+
 ### Controllers and cabinet buttons
 You can use the whole app without a mouse. The flipper, magna-save and Start buttons you set up in VPX move around the screens and menus, and so does a game controller such as an Xbox or PlayStation pad. See [Moving around the manager](docs/cabinet-buttons.md#moving-around-the-manager).
 
@@ -84,7 +86,7 @@ You can use the whole app without a mouse. The flipper, magna-save and Start but
 | ![Table cards with PUP, COLOUR DMD, ALTSOUND and RULES menus, and the PUP menu open](docs/screenshots/table-cards.jpg) | ![Get Tables: the whole Virtual Pinball Spreadsheet catalog](docs/screenshots/get-tables.jpg) |
 | **Add-ons and rules** on every table card, with Play and a ⋯ menu | **Get Tables:** 2,000+ tables, filtered to what works in VR |
 | ![A table's versions, authors and features, each with Install](docs/screenshots/table-versions.jpg) | ![Setup: installing Visual Pinball X, your table folders and the layered VPX settings](docs/screenshots/setup.jpg) |
-| **Every version** of a table, with one-click Install | **Setup:** installing VPX, your table folders, and the VR and desktop settings that go on top of VPinballX.ini |
+| **Every version** of a table, with one-click Install | **Setup:** installing VPX, your table folders, and the VR, desktop and cabinet settings that go on top of VPinballX.ini |
 
 | | |
 |---|---|
