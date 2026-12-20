@@ -518,21 +518,55 @@ local function build(map)
     place(nil)
 end
 
--- The widgets and render targets the game could be drawing its displays with.
+-- What the game draws the score display with, to put it in the backbox's window: the parts of its dot matrix
+-- widget, and any picture or material each of them holds ("VRTM display:").
+local function describe(object)
+    local text = full_name(object)
+    local resource = try(function() return object.Brush.ResourceObject end)
+    if resource then
+        text = text .. " | picture " .. full_name(resource)
+        local parent = try(function() return resource.Parent end)
+        if parent then
+            text = text .. " of " .. full_name(parent)
+        end
+    end
+    return text
+end
+
 local function displays()
-    local count = 0
-    for _, class_name in ipairs({ "Class /Script/UMG.UserWidget", "Class /Script/Engine.TextureRenderTarget2D" }) do
-        for _, object in ipairs(objects_of(class_name)) do
-            local name = full_name(object)
-            local low = name:lower()
-            if count < 60 and (low:find("dotmatrix") or low:find("dmd") or low:find("backglass")
-                    or low:find("cabinet") or low:find("rendertarget")) then
-                count = count + 1
-                log("VRTM display: " .. name)
+    local seen = 0
+    for _, widget in ipairs(objects_of("Class /Script/UMG.UserWidget")) do
+        local name = full_name(widget)
+        -- The ones on screen, not the blueprints they were made from.
+        if seen < 4 and name:find("^WBP_DotMatrix_C /Engine/Transient") then
+            seen = seen + 1
+            log("VRTM display: " .. name)
+            local class, lines = try(function() return widget:get_class() end), 0
+            while class and lines < 60 do
+                local of = try(function() return class:get_fname():to_string() end) or "?"
+                if of == "UserWidget" then
+                    break
+                end
+                local property = try(function() return class:get_child_properties() end)
+                while property and lines < 60 do
+                    lines = lines + 1
+                    local field = property:get_fname():to_string()
+                    local kind = try(function() return property:get_class():get_fname():to_string() end) or "?"
+                    local value = try(function() return widget[field] end)
+                    local shown = ""
+                    if type(value) == "userdata" then
+                        shown = try(function() return describe(value) end) or ""
+                    elseif value ~= nil then
+                        shown = tostring(value)
+                    end
+                    log("VRTM display:   " .. of .. "." .. field .. " : " .. kind .. " " .. shown)
+                    property = try(function() return property:get_next() end)
+                end
+                class = try(function() return class:get_super_struct() end)
             end
         end
     end
-    log("VRTM display: " .. count .. " listed")
+    log("VRTM display: " .. seen .. " score displays looked at")
 end
 
 uevr.sdk.callbacks.on_pre_engine_tick(function()
