@@ -40,6 +40,24 @@ std::atomic<int> g_textureHeight{0};
 // What the table script last said, and when a controller last pointed at the screen.
 std::atomic<panels::Scene> g_scene{panels::Scene::Unknown};
 std::atomic<ULONGLONG> g_aimedAt{0};
+// Set while the cabinet script shows the DMD in the table's backbox: the floating one isn't needed then.
+std::atomic<bool> g_dmdInBackbox{false};
+
+// The cabinet script says when it has the DMD in the backbox; that lasts until the table changes.
+void FollowDmd(const std::string& lines) {
+    size_t from = 0;
+    while (from < lines.size()) {
+        auto end = lines.find('\n', from);
+        end = end == std::string::npos ? lines.size() : end;
+        const auto line = lines.substr(from, end - from);
+        if (line.find("VRTM dmd: placed") != std::string::npos) {
+            g_dmdInBackbox = true;
+        } else if (line.find("VRTM table: ") != std::string::npos) {
+            g_dmdInBackbox = false;
+        }
+        from = end + 1;
+    }
+}
 
 // What to draw, already at the size it is drawn.
 struct Panel {
@@ -93,6 +111,7 @@ void FollowLog(panels::Scene& scene) {
     if (GetFileSizeEx(file, &size)) {
         if (size.QuadPart < done) {
             done = 0; // started again
+            g_dmdInBackbox = false;
         }
         LARGE_INTEGER from{};
         from.QuadPart = done;
@@ -104,6 +123,7 @@ void FollowLog(panels::Scene& scene) {
             const auto end = read ? text.rfind('\n', read - 1) : std::string::npos;
             if (end != std::string::npos) {
                 scene = panels::SceneFromLog(text.substr(0, end + 1), scene);
+                FollowDmd(text.substr(0, end + 1));
                 done += static_cast<LONGLONG>(end) + 1;
             }
         }
@@ -161,7 +181,7 @@ DWORD WINAPI CaptureLoop(LPVOID) {
             if (g_settings.testPattern) {
                 picture = Block(g_settings.windowWidth[i], g_settings.windowHeight[i],
                                 i == 0 ? 0xFF2060C0 : 0xFF20C060);
-            } else if (chosen[i] && scene != panels::Scene::Menu) { // the menus have no use for them
+            } else if (chosen[i] && scene != panels::Scene::Menu && !(i == 1 && g_dmdInBackbox)) { // no use in the menus
                 panels::Capture(chosen[i], picture);
             }
             if (!picture.empty()) {
