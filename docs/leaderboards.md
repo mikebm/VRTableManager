@@ -44,6 +44,12 @@ The app also changes `VP=` (the nvram folder) to the table's own, because PINemH
 
 If a PINemHi monitor from another folder is already running, or one the app can't look at (started as administrator), the app leaves it alone and sends nothing for that game. If the monitor in your PINemHi folder is set to run as administrator (its Compatibility tab), the app can't start it either. In both cases Setup → Leaderboards says so, and tells you what to change. If you keep the monitor running yourself from the folder you chose (at sign-in, or from a front end), it's stopped for the game and started again afterwards with your settings.
 
+### Changing PINemHi's settings
+
+**Setup → Leaderboards → PINemHi settings** edits `pinemhi.ini` for you: which lists the popup shows (your scores, special scores, best scores, friends' scores, cup standings, badges), whether dates and times are left off, how many scores each list shows, up to nine friends' pinemhi.com names, and the hotkeys. Click **SAVE** to write them. While a game is running the hotkeys are left alone, since the file holds the moved-aside keys then.
+
+These settings apply to PINemHi's popup. During a game played from this app the popup is off and its keys are moved aside, as described above.
+
 ## Seeing the leaderboards
 
 - **VR lobby:** the scores over the picked cabinet take turns: your scores on this PC, then PINemHi's boards. Click the **left stick** (Ctrl+L on a keyboard) for the next one.

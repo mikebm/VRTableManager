@@ -43,7 +43,11 @@ public sealed partial class LeaderboardsViewModel(MainViewModel app) : ChildView
     public partial string Problem { get; set; } = "";
 
     /// <summary>Reads what the last game noted; called when the page is shown.</summary>
-    public void RefreshProblem() => Problem = Pinemhi.Problem() ?? "";
+    public void RefreshProblem()
+    {
+        Problem = Pinemhi.Problem() ?? "";
+        KeysLocked = Pinemhi.ChangedDir() != null;
+    }
 
     [ObservableProperty]
     public partial bool IsInstalling { get; set; }
@@ -153,6 +157,15 @@ public sealed partial class LeaderboardsViewModel(MainViewModel app) : ChildView
         RefreshProblem();
         Installed = Pinemhi.IsInstall(Dir);
         AccountCode = "";
+        try
+        {
+            ReadOptions();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            OptionsStatus = "Couldn't read PINemHi's settings: " + e.Message;
+        }
+
         if (!Installed)
         {
             AccountName = "";
@@ -200,6 +213,91 @@ public sealed partial class LeaderboardsViewModel(MainViewModel app) : ChildView
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             Status = "Couldn't save to PINemHi's settings: " + e.Message;
+        }
+    }
+
+    // ---- PINemHi settings (its pinemhi.ini) ----
+
+    public IReadOnlyList<PinemhiToggle> Lists { get; } =
+    [
+        .. PinemhiOptions
+            .Lists.Concat(PinemhiOptions.Dates)
+            .Select(x => new PinemhiToggle(x.Key, x.Label)),
+    ];
+
+    public IReadOnlyList<PinemhiText> Friends { get; } =
+    [
+        .. Enumerable
+            .Range(1, PinemhiOptions.MaxFriends)
+            .Select(i => new PinemhiText($"friend{i}", $"Friend {i}")),
+    ];
+
+    public IReadOnlyList<PinemhiText> HotKeys { get; } =
+    [.. PinemhiOptions.Keys.Select(x => new PinemhiText(x.Key, x.Label))];
+
+    /// <summary>How many scores each list shows.</summary>
+    [ObservableProperty]
+    public partial string Top { get; set; } = "5";
+
+    /// <summary>A game's settings are in the file right now, hotkeys moved aside: they're left as they are.</summary>
+    [ObservableProperty]
+    public partial bool KeysLocked { get; set; }
+
+    [ObservableProperty]
+    public partial string OptionsStatus { get; set; } = "";
+
+    void ReadOptions()
+    {
+        OptionsStatus = "";
+        if (!Installed)
+        {
+            return;
+        }
+
+        KeysLocked = Pinemhi.ChangedDir() != null;
+        foreach (var t in Lists)
+        {
+            t.On = PinemhiOptions.Get(Dir, "online", t.Key) == "1";
+        }
+
+        var top = PinemhiOptions.Get(Dir, "online", "top");
+        Top = PinemhiOptions.ParseTop(top)?.ToString() ?? "5";
+        foreach (var f in Friends)
+        {
+            f.Text = PinemhiOptions.Get(Dir, "friends", f.Key);
+        }
+
+        foreach (var k in HotKeys)
+        {
+            k.Text = PinemhiOptions.Get(Dir, "keys", k.Key);
+        }
+    }
+
+    [RelayCommand]
+    void SaveOptions()
+    {
+        KeysLocked = Pinemhi.ChangedDir() != null; // a game may have started since the page was shown
+        if (PinemhiOptions.ParseTop(Top) is not { } top)
+        {
+            OptionsStatus = $"Scores shown has to be a number from 1 to {PinemhiOptions.MaxTop}.";
+            return;
+        }
+
+        try
+        {
+            PinemhiOptions.Save(
+                Dir,
+                Lists.ToDictionary(t => t.Key, t => t.On),
+                top,
+                [.. Friends.Select(f => f.Text)],
+                KeysLocked ? null : HotKeys.ToDictionary(k => k.Key, k => k.Text)
+            );
+            ReadOptions();
+            OptionsStatus = "Saved in PINemHi's pinemhi.ini.";
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            OptionsStatus = "Couldn't save to PINemHi's settings: " + e.Message;
         }
     }
 
@@ -290,6 +388,26 @@ public sealed partial class LeaderboardsViewModel(MainViewModel app) : ChildView
 
         await shown;
     }
+}
+
+/// <summary>A 1/0 setting of PINemHi's.</summary>
+public sealed partial class PinemhiToggle(string key, string label) : ObservableObject
+{
+    public string Key { get; } = key;
+    public string Label { get; } = label;
+
+    [ObservableProperty]
+    public partial bool On { get; set; }
+}
+
+/// <summary>A text setting of PINemHi's (a friend's name, a hotkey).</summary>
+public sealed partial class PinemhiText(string key, string label) : ObservableObject
+{
+    public string Key { get; } = key;
+    public string Label { get; } = label;
+
+    [ObservableProperty]
+    public partial string Text { get; set; } = "";
 }
 
 /// <summary>A table's PINemHi choice in its menu; null follows the setting for all tables.</summary>

@@ -114,6 +114,32 @@ public class PinemhiTests
             )
         );
 
+        PinemhiOptions.Save(
+            dir,
+            new Dictionary<string, bool> { ["best_scores"] = true, ["badges"] = false },
+            7,
+            ["Ann", "ann", "", "Bo=b;"],
+            new Dictionary<string, string> { ["key"] = "F5", ["send_button"] = "" }
+        );
+        var ini = File.ReadAllText(Pinemhi.IniPath(dir));
+        results.Add(
+            (
+                PinemhiOptions.Get(dir, "online", "best_scores") == "1"
+                    && PinemhiOptions.Get(dir, "online", "badges") == "0"
+                    && PinemhiOptions.Get(dir, "online", "top") == "7"
+                    && PinemhiOptions.Friend(dir, 1) == "Ann"
+                    && PinemhiOptions.Friend(dir, 2) == "Bob"
+                    && PinemhiOptions.Friend(dir, 3) == ""
+                    && PinemhiOptions.Get(dir, "keys", "key") == "F5"
+                    && ini.Contains("top=7")
+                    && Pinemhi.Account(dir) == ("Player", true)
+                    && PinemhiOptions.ParseTop("0") == null
+                    && PinemhiOptions.ParseTop("x") == null
+                    && PinemhiOptions.ParseTop(" 12 ") == 12,
+                "PINemHi: its lists, friends and keys are saved to its settings as Key=value, one name per slot, the account kept"
+            )
+        );
+
         var tables = Path.Combine(root, "pinemhi-loose");
         Directory.CreateDirectory(tables);
         var loose = Path.Combine(tables, "Loose.vpx");

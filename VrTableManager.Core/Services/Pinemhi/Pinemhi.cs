@@ -221,6 +221,17 @@ public static partial class Pinemhi
         WriteIni(IniPath(dir), "user", values);
     }
 
+    /// <summary>One value from PINemHi's settings; empty when it isn't there.</summary>
+    public static string Setting(string dir, string section, string key) =>
+        Value(IniPath(dir), section, key);
+
+    /// <summary>Writes values the player chose into PINemHi's settings, in the form its programs read.</summary>
+    public static void SetSettings(
+        string dir,
+        string section,
+        IEnumerable<(string Key, string Value)> values
+    ) => WriteIni(IniPath(dir), section, values);
+
     // ---- A problem the last game ran into ----
 
     static string ProblemPath => Path.Combine(AppSettings.DataDir, "pinemhi-problem.txt");

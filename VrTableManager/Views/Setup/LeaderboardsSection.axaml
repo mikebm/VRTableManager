@@ -43,7 +43,7 @@
               <Button Grid.Column="2" Content="SAVE" Margin="8,0,0,0" Command="{Binding SaveAccountCommand}" />
             </Grid>
             <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding Installed}"
-                       Text="Your name and code are saved in PINemHi's own pinemhi.ini, not in this app." />
+                       Text="Your name and code are saved in PINemHi's pinemhi.ini, not in this app." />
           </StackPanel>
         </Border>
 
@@ -59,9 +59,57 @@
           </StackPanel>
         </Border>
 
+        <Border Classes="panel" IsVisible="{Binding Installed}">
+          <StackPanel Spacing="10">
+            <TextBlock Classes="h2" Text="3. PINemHi settings" />
+            <TextBlock Classes="muted" TextWrapping="Wrap"
+                       Text="These are saved in PINemHi's pinemhi.ini, so you needn't edit the file. They set what PINemHi's popup shows and which keys it uses. While a table plays from this app, the app moves those keys aside and keeps the popup off, then puts yours back." />
+            <TextBlock Classes="h2" Text="Lists in the popup" Margin="0,8,0,0" />
+            <ItemsControl ItemsSource="{Binding Lists}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:PinemhiToggle">
+                  <CheckBox Content="{Binding Label}" IsChecked="{Binding On}" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBlock Classes="body" VerticalAlignment="Center" Text="Scores shown in each list" />
+              <TextBox Width="70" Text="{Binding Top}" />
+            </StackPanel>
+            <TextBlock Classes="h2" Text="Friends" Margin="0,8,0,0" />
+            <TextBlock Classes="muted" TextWrapping="Wrap"
+                       Text="Other players' pinemhi.com names, up to 9. Their scores appear in the friends list." />
+            <ItemsControl ItemsSource="{Binding Friends}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:PinemhiText">
+                  <TextBox Text="{Binding Text}" PlaceholderText="{Binding Label}" Margin="0,0,0,4" HorizontalAlignment="Left" Width="320" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Classes="h2" Text="Keys" Margin="0,8,0,0" />
+            <TextBlock Classes="muted" TextWrapping="Wrap"
+                       Text="A letter, a function key such as F5, or Joy1. Pick keys your front end and VPX don't use. A game is running now, so the keys are left as they are."
+                       IsVisible="{Binding KeysLocked}" />
+            <ItemsControl ItemsSource="{Binding HotKeys}" IsEnabled="{Binding !KeysLocked}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:PinemhiText">
+                  <Grid ColumnDefinitions="80,*" Margin="0,0,0,4">
+                    <TextBox Text="{Binding Text}" />
+                    <TextBlock Grid.Column="1" Classes="body" Margin="10,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding Label}" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <StackPanel Orientation="Horizontal" Spacing="12">
+              <Button Content="SAVE" Command="{Binding SaveOptionsCommand}" />
+              <TextBlock Classes="body" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding OptionsStatus}" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
         <Border Classes="panel">
           <StackPanel Spacing="10">
-            <TextBlock Classes="h2" Text="3. Panel in the headset" />
+            <TextBlock Classes="h2" Text="4. Panel in the headset" />
             <ComboBox ItemsSource="{Binding PanelChoices}" SelectedIndex="{Binding PanelIndex}" MinWidth="260" />
             <TextBlock Classes="muted" TextWrapping="Wrap"
                        Text="A floating leaderboard beside the table in VR. To show it, the app adds it to the table file on the next VR launch and keeps a full copy of the original beside it; switching the table or the panel off takes it out again. Tables that draw a DMD themselves, or have no DMD display, don't get the panel; their scores are still sent." />
