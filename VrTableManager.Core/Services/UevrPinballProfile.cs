@@ -67,6 +67,11 @@ public static class UevrPinballProfile
             "false",
             "UEVR's menu starts closed instead of covering the view."
         ),
+        new(
+            "FrameworkConfig_RememberMenuState",
+            "true",
+            "UEVR only uses the setting above when it is told to remember the menu's state."
+        ),
     ];
 
     /// <summary>
