@@ -75,7 +75,7 @@ Tick **Show the DMD and backglass in VR** under **Setup → Pinball FX & M**. It
 
 The game has a cabinet mode that draws the DMD and backglass in windows of their own. For a VR launch, the app turns that mode on in the game's `Mods\Cabinet\Settings.ini`, and a plugin (`pfx_panels.dll`, in the game's UEVR profile) copies the two windows onto the screen UEVR shows menus on: the backglass at the top, the DMD under it. With table detection on, they show only while a table is loaded. The plugin also keeps the two windows behind the game's window, so they don't take mouse clicks.
 
-The game has no backglass pictures of its own for this mode. It shows ones you put beside `Settings.ini`: `PFX.png` for all tables, or `Table_<id>.png` for one. Both windows are turned on even with no `.png` there; the backglass may then show only the missing file's path, at least in menus.
+The game has no backglass pictures of its own for this mode. It shows ones you put beside `Settings.ini`: `PFX.png` for all tables, or `Table_<id>.png` for one. With no `.png` there, the app turns on the DMD only.
 
 Your own `Settings.ini`, including a real cabinet's setup, is kept as `Settings.ini.vrtm-original` and put back when the game exits. If the app was closed first, it is put back at the next launch from the app, or when you untick the option. Until then, starting the game from Steam shows the cabinet windows.
 

@@ -294,10 +294,31 @@ static void Plugin(Gpu& gpu) {
     HMODULE atPresent = nullptr;
     GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
                        reinterpret_cast<LPCWSTR>((*reinterpret_cast<void***>(swapchain.Get()))[8]), &atPresent);
-    Check(atPresent == dll, "they are drawn as the frame is presented, over what the game drew");
+    Check(atPresent == dll, "the cursor's step is in front of the frame being presented");
     Check(host::log.find("[backglass \"Backglass\"") != std::string::npos &&
               host::log.find("[dmd \"DMD\"") != std::string::npos,
           "the windows the game opened are logged");
+    // The table script's lines, where UEVR would write them: beside the plugins folder.
+    const auto say = [](const char* line) {
+        FILE* file = nullptr;
+        if (_wfopen_s(&file, L"log.txt", L"ab") == 0) {
+            fputs(line, file);
+            fclose(file);
+        }
+    };
+    DeleteFileW(L"log.txt");
+    say("[info] [Plugin] VRTM table: none | has=false\r\n");
+    run();
+    const auto fresh = gpu.Texture(DXGI_FORMAT_B8G8R8A8_UNORM);
+    host::texture = fresh.Get();
+    run();
+    Check(gpu.Read(fresh.Get())[static_cast<int>(0.19f * Gpu::Height) * Gpu::Width + Gpu::Width / 2] != 0xFFFF0000,
+          "nothing is drawn while the log says the game is in its menus");
+    say("[info] [Plugin] VRTM table: 59 X-MEN | has=true\r\n");
+    host::texture = ui.Get();
+    run();
+    Check(shown(), "and it is again once a table is loaded");
+    DeleteFileW(L"log.txt");
     host::reset();
     run();
     Check(shown(), "they are still drawn after the device is reset");

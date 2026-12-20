@@ -102,7 +102,7 @@ public:
     ~Painter();
 
 private:
-    static constexpr int Frames = 3;
+    static constexpr int Frames = 6; // two draws a frame
     struct Frame {
         Microsoft::WRL::ComPtr<ID3D12CommandAllocator> allocator;
         Microsoft::WRL::ComPtr<ID3D12Resource> upload;

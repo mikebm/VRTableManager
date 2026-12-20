@@ -204,8 +204,11 @@ Microsoft::WRL::ComPtr<ID3D12Resource> g_target;
 ID3D12Device* g_device = nullptr;
 ID3D12CommandQueue* g_queue = nullptr;
 
-void Paint() {
-    if (g_failed || !g_target) {
+using Items = std::vector<panels::Painter::Item>;
+
+// Copies the pictures into the UI texture, on top of whatever it holds by now.
+void Draw(const Items& items) {
+    if (g_failed || !g_target || items.empty()) {
         return;
     }
     const auto desc = g_target->GetDesc();
@@ -226,26 +229,40 @@ void Paint() {
     // UEVR leaves its UI texture readable by shaders between frames.
     constexpr auto state = static_cast<D3D12_RESOURCE_STATES>(D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE |
                                                               D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
-    const auto cursor = Cursor(static_cast<int>(desc.Width), static_cast<int>(desc.Height));
-    std::lock_guard<std::mutex> hold(g_lock);
-    std::vector<panels::Painter::Item> items;
-    for (const auto& panel : g_panels) {
-        if (!panel.image.empty()) {
-            items.push_back({&panel.image, panel.box});
-        }
-    }
-    // Last, so it is over the panels.
-    for (const auto& row : cursor) {
-        items.push_back({&row.image, row.box});
-    }
-    if (!items.empty() && !g_painter->Draw(g_target.Get(), state, items, error)) {
+    if (!g_painter->Draw(g_target.Get(), state, items, error)) {
         Log("off: " + error);
         g_failed = true;
     }
 }
 
+// Drawn before the game draws its menus into the texture, so a menu opened on a table stays on top of them.
+void DrawPanels() {
+    std::lock_guard<std::mutex> hold(g_lock);
+    Items items;
+    for (const auto& panel : g_panels) {
+        if (!panel.image.empty()) {
+            items.push_back({&panel.image, panel.box});
+        }
+    }
+    Draw(items);
+}
+
+// The cursor has to be over the menus.
+void DrawCursor() {
+    if (!g_target) {
+        return;
+    }
+    const auto desc = g_target->GetDesc();
+    const auto cursor = Cursor(static_cast<int>(desc.Width), static_cast<int>(desc.Height));
+    Items items;
+    for (const auto& row : cursor) {
+        items.push_back({&row.image, row.box});
+    }
+    Draw(items);
+}
+
 // UEVR hands the UI texture to the headset and clears it before plugins hear of the frame, so anything drawn then
-// ends up underneath the game's menus, which are drawn after. So this goes in front of UEVR's own hook on the
+// ends up underneath the game's menus, which are drawn after. So the cursor is drawn in front of UEVR's own hook on the
 // swap chain's Present: by then the menus are in the texture, and UEVR hasn't taken it yet.
 using PresentFn = HRESULT(WINAPI*)(IDXGISwapChain*, UINT, UINT);
 PresentFn g_next = nullptr;  // whatever had the slot when this last took it
@@ -260,7 +277,7 @@ HRESULT WINAPI BeforePresent(IDXGISwapChain* swapchain, UINT interval, UINT flag
     }
     inside = true;
     if (swapchain == g_swapchain && !(flags & DXGI_PRESENT_TEST)) {
-        Paint();
+        DrawCursor();
         g_painted = true;
     }
     const auto result = g_next(swapchain, interval, flags);
@@ -321,12 +338,15 @@ void OnPresent() {
     g_textureWidth = static_cast<int>(desc.Width);
     g_textureHeight = static_cast<int>(desc.Height);
 
-    // A game that presents some other way never reaches the hook: draw here, under the menus, rather than not at all.
+    DrawPanels();
+
+    // A game that presents some other way never reaches the hook: draw the cursor here, under the menus, rather than
+    // not at all.
     static int unpainted = 0;
     unpainted = g_painted ? 0 : unpainted + 1;
     g_painted = false;
     if (unpainted > 60) {
-        Paint();
+        DrawCursor();
     }
 }
 

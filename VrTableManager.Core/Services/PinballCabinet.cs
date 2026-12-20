@@ -45,10 +45,13 @@ public static class PinballCabinet
         }
 
         IniFile.SetMany(ini, "General", [("CabinetEnabled", "True")]);
+        // The game draws a backglass from pictures put beside Settings.ini, and without one shows only the missing
+        // file's path.
+        var hasArt = Directory.EnumerateFiles(Path.GetDirectoryName(ini)!, "*.png").Any();
         IniFile.SetMany(
             ini,
             "BackglassWindow",
-            Window(1, 0, BackglassWidth, BackglassHeight)
+            hasArt ? Window(1, 0, BackglassWidth, BackglassHeight) : [("Enabled", "False")]
         );
         IniFile.SetMany(
             ini,
