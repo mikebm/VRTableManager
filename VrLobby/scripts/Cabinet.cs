@@ -1069,7 +1069,7 @@ public partial class Cabinet : Node3D
             * new Color(b, b, b);
         if (_depthMat != null)
         {
-            _depthMat.SetShaderParameter("albedo_tex", _playfieldMat.AlbedoTexture);
+            _depthMat.SetShaderParameter("albedo_tex", _playfieldMat.AlbedoTexture!); // null clears it
             _depthMat.SetShaderParameter("tint", _playfieldMat.AlbedoColor);
         }
         _backglassMat.AlbedoColor =

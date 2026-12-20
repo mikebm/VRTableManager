@@ -144,7 +144,7 @@ static class VpxInstallChecks
             using var client = await listener.AcceptTcpClientAsync();
             var stream = client.GetStream();
             var buf = new byte[4096];
-            await stream.ReadAsync(buf);
+            _ = await stream.ReadAsync(buf); // the request; how much of it arrived doesn't matter
             await stream.WriteAsync(
                 Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\n0123456789")
             );

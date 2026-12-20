@@ -314,8 +314,8 @@ public static class TableInstaller
             if (keepable)
             {
                 status("Keeping the original table…");
-                keptCopy = VpuRemix.KeptPath(replacing.TablePath);
-                var from = replacing!.TablePath;
+                keptCopy = VpuRemix.KeptPath(replacing!.TablePath);
+                var from = replacing.TablePath;
                 var into = keptCopy;
                 await Task.Run(
                     () =>
