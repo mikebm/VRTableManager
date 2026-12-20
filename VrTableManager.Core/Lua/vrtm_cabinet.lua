@@ -7,7 +7,8 @@
 -- logged on lines starting "VRTM cabinet:". It also logs what the game draws the DMD and backglass with
 -- ("VRTM display:"), to put them on the backbox later.
 
-local WAIT = 4.0 -- seconds on a table first
+local WAIT = 0.3 -- seconds on a table before the first look for its parts
+local AGAIN, GIVE_UP = 0.5, 10.0 -- between looks while they aren't there yet, and when to stop
 
 -- The intro room cabinet, in cm from the floor under its middle: its playfield slopes down towards the player,
 -- and this point of it (near the middle) is what goes on the table's flat playfield.
@@ -19,7 +20,7 @@ local WIDE, LONG, TOP = 76.0, 150.0, 192.0
 local BODY = 34.0 -- cm of frame body under the playfield
 local BOX_DEEP = 16.0
 
-local done, level, since = false, nil, 0
+local done, level, since, next_look = false, nil, 0, 0
 
 local function log(text)
     uevr.params.functions.log_info((tostring(text)):gsub("%%", "%%%%"))
@@ -369,7 +370,7 @@ local function dressed()
         asking.seen = asking.seen or now
     end
     -- A moment more for the artwork once the cabinet is there.
-    if asking.seen and now - asking.seen > 1.5 then
+    if asking.seen and now - asking.seen > 0.3 then
         return custom
     end
     if now > asking.deadline then
@@ -385,8 +386,7 @@ local function build(map)
     if not playfield then
         local shell = parts.cabinet and world_box(parts.cabinet)
         if not shell then
-            say("no cabinet or playfield part in " .. map)
-            return
+            return false -- not loaded yet
         end
         playfield = { x = shell.x, y = shell.y, z = shell.z - shell.ez }
     end
@@ -451,6 +451,7 @@ uevr.sdk.callbacks.on_pre_engine_tick(function()
     local map = rawget(_G, "VRTM_table_id") and rawget(_G, "VRTM_level")
     if map ~= level then
         level, since, done, asking = map, os.clock(), false, nil
+        next_look = since + WAIT
         return
     end
     if asking then
@@ -465,13 +466,20 @@ uevr.sdk.callbacks.on_pre_engine_tick(function()
         end
         return
     end
-    if not map or done or os.clock() - since < WAIT then
+    local now = os.clock()
+    if not map or done or now < next_look then
+        return
+    end
+    local ok, problem = pcall(build, map)
+    if ok and problem == false and now - since < GIVE_UP then
+        next_look = now + AGAIN
         return
     end
     done = true -- once, whatever happens
-    local ok, problem = pcall(build, map)
     if not ok then
         say("failed: " .. tostring(problem))
+    elseif problem == false then
+        say("no cabinet or playfield part in " .. map)
     end
     ok, problem = pcall(displays)
     if not ok then
