@@ -90,6 +90,15 @@ public sealed class AppSettings
     /// </summary>
     public bool ZenQuestControllers { get; set; }
 
+    /// <summary>VR render resolution for Pinball FX / M, percent; 0 leaves UEVR's own setting.</summary>
+    public int ZenVrResolution { get; set; }
+
+    /// <summary>Anti-aliasing in VR: "" (the game's), "off", "fxaa", "taa", "dlaa" or "dlss-…".</summary>
+    public string ZenAntiAliasing { get; set; } = "";
+
+    /// <summary>Sharpening in VR: "" (the game's), "0", "0.5", "1" or "1.5".</summary>
+    public string ZenSharpening { get; set; } = "";
+
     /// <summary>Runtime UEVR injects with for Pinball FX / M: "OpenXR", "OpenVR", or "Ask" (leave it to UEVR's own window).</summary>
     public string ZenRuntime { get; set; } = "OpenXR";
 

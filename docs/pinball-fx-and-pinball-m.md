@@ -2,6 +2,8 @@
 
 Zen's Pinball FX and Pinball M (now sold as Pinball FX Midnight) aren't VR games, but [UEVR](https://github.com/praydog/UEVR) can put them in your headset. VR Table Manager sets that up and launches them for you. Future Pinball has a separate Setup section and plays in VR through BAM.
 
+**Picture in VR (experimental).** Setup also has VR resolution, anti-aliasing (including DLAA and DLSS on NVIDIA RTX cards) and sharpening for these games. Each is left as the game or UEVR has it until you choose something.
+
 ## Setting it up
 
 1. Install Pinball FX or Pinball M from Steam or Epic. The app finds them by itself, and each shows up in My Tables as one entry.

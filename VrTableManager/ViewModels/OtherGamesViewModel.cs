@@ -130,6 +130,43 @@ public sealed partial class OtherGamesViewModel(MainViewModel app) : ChildViewMo
         }
     }
 
+    static readonly int[] ResolutionValues = [0, 70, 85, 100, 120, 135, 150];
+    public static string[] ZenResolutionChoices { get; } =
+    ["As UEVR has it", "70%", "85%", "100%", "120%", "135%", "150%"];
+
+    static readonly string[] AntiAliasingValues =
+    ["", "off", "fxaa", "taa", "dlaa", "dlss-quality", "dlss-balanced", "dlss-performance"];
+    public static string[] ZenAntiAliasingChoices { get; } =
+    ["The game's setting", "Off", "FXAA", "TAA", "DLAA (NVIDIA RTX)", "DLSS Quality (NVIDIA RTX)", "DLSS Balanced (NVIDIA RTX)", "DLSS Performance (NVIDIA RTX)"];
+
+    static readonly string[] SharpeningValues = ["", "0", "0.5", "1", "1.5"];
+    public static string[] ZenSharpeningChoices { get; } =
+    ["The game's setting", "Off", "Light", "Medium", "Strong"];
+
+    partial void OnZenResolutionIndexChanged(int value)
+    {
+        if (value >= 0 && value < ResolutionValues.Length)
+        {
+            SaveSetting(s => s.ZenVrResolution = ResolutionValues[value]);
+        }
+    }
+
+    partial void OnZenAntiAliasingIndexChanged(int value)
+    {
+        if (value >= 0 && value < AntiAliasingValues.Length)
+        {
+            SaveSetting(s => s.ZenAntiAliasing = AntiAliasingValues[value]);
+        }
+    }
+
+    partial void OnZenSharpeningIndexChanged(int value)
+    {
+        if (value >= 0 && value < SharpeningValues.Length)
+        {
+            SaveSetting(s => s.ZenSharpening = SharpeningValues[value]);
+        }
+    }
+
     partial void OnZenSteadyCameraChanged(bool value)
     {
         SaveSetting(s => s.ZenSteadyCamera = value);
@@ -209,6 +246,9 @@ public sealed partial class OtherGamesViewModel(MainViewModel app) : ChildViewMo
         Settings.ZenTableNames = s.ZenTableNames;
         Settings.ZenTablesForgotten = s.ZenTablesForgotten;
         ZenRuntimeIndex = Math.Max(0, Array.IndexOf(ZenRuntimeValues, s.ZenRuntime));
+        ZenResolutionIndex = Math.Max(0, Array.IndexOf(ResolutionValues, s.ZenVrResolution));
+        ZenAntiAliasingIndex = Math.Max(0, Array.IndexOf(AntiAliasingValues, s.ZenAntiAliasing));
+        ZenSharpeningIndex = Math.Max(0, Array.IndexOf(SharpeningValues, s.ZenSharpening));
     }
 
     internal void RefreshStatus()
@@ -303,6 +343,15 @@ public sealed partial class OtherGamesViewModel(MainViewModel app) : ChildViewMo
 
     [ObservableProperty]
     public partial int ZenRuntimeIndex { get; set; }
+
+    [ObservableProperty]
+    public partial int ZenResolutionIndex { get; set; }
+
+    [ObservableProperty]
+    public partial int ZenAntiAliasingIndex { get; set; }
+
+    [ObservableProperty]
+    public partial int ZenSharpeningIndex { get; set; }
 
     [ObservableProperty]
     public partial bool ZenVrPanels { get; set; }

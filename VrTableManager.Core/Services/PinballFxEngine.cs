@@ -414,6 +414,13 @@ public class ZenUevrEngine(ZenGame game) : IPinballEngine
                 { /* a locked or unreadable profile shouldn't stop the game */
                 }
             }
+            try
+            {
+                ZenGraphics.Apply(Game, s);
+            }
+            catch
+            { /* picture settings shouldn't stop the game */
+            }
             // Fixes the bug in UEVR that crashes these games as they start.
             try
             {

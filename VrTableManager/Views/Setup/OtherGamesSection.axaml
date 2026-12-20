@@ -77,6 +77,20 @@
                   <TextBlock Text="VR runtime" VerticalAlignment="Center" />
                   <ComboBox ItemsSource="{Binding ZenRuntimeChoices}" SelectedIndex="{Binding ZenRuntimeIndex}" MinWidth="260" />
                 </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                  <TextBlock Text="VR resolution" VerticalAlignment="Center" />
+                  <ComboBox ItemsSource="{Binding ZenResolutionChoices}" SelectedIndex="{Binding ZenResolutionIndex}" MinWidth="260" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                  <TextBlock Text="Anti-aliasing" VerticalAlignment="Center" />
+                  <ComboBox ItemsSource="{Binding ZenAntiAliasingChoices}" SelectedIndex="{Binding ZenAntiAliasingIndex}" MinWidth="260" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                  <TextBlock Text="Sharpening" VerticalAlignment="Center" />
+                  <ComboBox ItemsSource="{Binding ZenSharpeningChoices}" SelectedIndex="{Binding ZenSharpeningIndex}" MinWidth="260" />
+                </StackPanel>
+                <TextBlock Classes="muted" TextWrapping="Wrap"
+                           Text="Picture settings for Pinball FX and M in VR, applied at the next launch. Higher resolution and DLAA look sharper and cost more graphics power; DLSS renders fewer pixels and fills them in, for speed. DLSS needs an NVIDIA RTX card, and these settings are experimental." />
                 <CheckBox Content="Apply pinball settings to UEVR before each VR launch (recommended)" IsChecked="{Binding ApplyPinballUevrProfile}" />
                 <CheckBox Content="Play with the Quest controllers (experimental)" IsChecked="{Binding ZenQuestControllers}" IsEnabled="{Binding ApplyPinballUevrProfile}" />
                 <TextBlock Classes="muted" TextWrapping="Wrap"
