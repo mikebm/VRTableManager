@@ -347,6 +347,7 @@ end
 -- The intro room's cabinet manager puts a table's artwork on its cabinet. One is made on the table, out of
 -- sight below it, and asked for this table; the cabinet it dresses is then copied to the table.
 local asking -- { manager, since, deadline, seen }
+local window -- where the backbox's window is, once the cabinet is there
 
 local function out_of_sight(actor)
     try(function() actor:SetActorHiddenInGame(true) end)
@@ -502,6 +503,7 @@ local function build(map)
             end
             shown_parts = parts
             show_sides()
+            window = head
             return
         end
         frame(parts, playfield, head)
@@ -538,7 +540,7 @@ local function displays()
     for _, widget in ipairs(objects_of("Class /Script/UMG.UserWidget")) do
         local name = full_name(widget)
         -- The ones on screen, not the blueprints they were made from.
-        if seen < 4 and name:find("^WBP_DotMatrix_C /Engine/Transient") then
+        if seen < 6 and (name:find("^WBP_DotMatrix_C /Engine/Transient") or name:find("^WBP_RenderTarget_C /Engine/Transient")) then
             seen = seen + 1
             log("VRTM display: " .. name)
             local class, lines = try(function() return widget:get_class() end), 0
@@ -569,13 +571,74 @@ local function displays()
     log("VRTM display: " .. seen .. " score displays looked at")
 end
 
+-- A first try at putting the score display in the backbox's window, which is where the table's own speaker
+-- panel stood: one of the game's score display widgets is moved onto a surface there ("VRTM dmd:").
+local WINDOW_WIDE = 33.0 -- cm
+
+local function score_display(head)
+    local chosen
+    for _, widget in ipairs(objects_of("Class /Script/UMG.UserWidget")) do
+        local name = full_name(widget)
+        if name:find("^WBP_DotMatrix_C /Engine/Transient") and name:find("%.DotMatrix_%a+$")
+            and not name:find("Texture", 1, true) then
+            if try(function() return widget:IsVisible() end) then
+                chosen = widget
+                break
+            end
+            if not chosen or name:find("TopCenter", 1, true) then
+                chosen = widget
+            end
+        end
+    end
+    if not chosen then
+        log("VRTM dmd: no score display widget")
+        return
+    end
+    log("VRTM dmd: using " .. full_name(chosen))
+
+    local world = uevr.api:get_engine().GameViewport.World
+    local statics = find("Class /Script/Engine.GameplayStatics"):get_class_default_object()
+    local transform = StructObject.new(find("ScriptStruct /Script/CoreUObject.Transform"))
+    transform.Translation = Vector3f.new(head.x, head.y + head.ey + 2.0, head.z)
+    -- Facing the player (a quarter turn), leaning back with the backbox.
+    local lean, turn = math.rad(SLOPE) / 2, math.rad(90) / 2
+    transform.Rotation.X = math.sin(lean) * math.sin(turn)
+    transform.Rotation.Y = -math.sin(lean) * math.cos(turn)
+    transform.Rotation.Z = math.cos(lean) * math.sin(turn)
+    transform.Rotation.W = math.cos(lean) * math.cos(turn)
+    transform.Scale3D = Vector3f.new(1, 1, 1)
+
+    local actor = statics:BeginDeferredActorSpawnFromClass(world, find("Class /Script/Engine.StaticMeshActor"),
+        transform, 1, nil)
+    actor.StaticMeshComponent:SetMobility(2)
+    statics:FinishSpawningActor(actor, transform)
+
+    local inside = StructObject.new(find("ScriptStruct /Script/CoreUObject.Transform"))
+    inside.Rotation.W = 1.0
+    inside.Scale3D = Vector3f.new(1, 1, 1)
+    local surface = actor:AddComponentByClass(find("Class /Script/UMG.WidgetComponent"), false, inside, false)
+    log("VRTM dmd: surface " .. full_name(surface))
+
+    local size = StructObject.new(find("ScriptStruct /Script/CoreUObject.Vector2D"))
+    size.X, size.Y = 640.0, 160.0
+    chosen:RemoveFromParent()
+    surface:SetDrawSize(size)
+    surface:SetWidget(chosen)
+    try(function() chosen:SetVisibility(0) end)
+    try(function() surface:SetTwoSided(true) end)
+    try(function() surface:SetCollisionEnabled(0) end)
+    local scale = WINDOW_WIDE / 640.0
+    surface:SetRelativeScale3D(Vector3f.new(scale, scale, scale))
+    log("VRTM dmd: placed")
+end
+
 uevr.sdk.callbacks.on_pre_engine_tick(function()
     -- Both are set by vrtm_table.lua.
     local map = rawget(_G, "VRTM_table_id") and rawget(_G, "VRTM_level")
     if map ~= level then
         level, since, done, asking = map, os.clock(), false, nil
         next_look = since + WAIT
-        shown_parts = nil
+        shown_parts, window = nil, nil
         return
     end
     if asking then
@@ -589,6 +652,14 @@ uevr.sdk.callbacks.on_pre_engine_tick(function()
             end
         end
         return
+    end
+    if window and done then
+        local head = window
+        window = nil
+        local ok, problem = pcall(score_display, head)
+        if not ok then
+            log("VRTM dmd: failed: " .. tostring(problem))
+        end
     end
     local now = os.clock()
     if not map or done or now < next_look then
