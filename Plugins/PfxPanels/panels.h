@@ -69,6 +69,12 @@ struct CursorRow {
 // An arrow with its tip at (x, y), white with a dark edge, sized for the texture and cut off at its edges.
 std::vector<CursorRow> CursorArrow(int x, int y, int textureWidth, int textureHeight);
 
+enum class Scene { Unknown, Menu, Table };
+
+// What the table script's "VRTM table:" lines in UEVR's log say: the last one in `text`, or `before`
+// when it has none. Unknown means the script isn't installed, and the panels are always shown.
+Scene SceneFromLog(const std::string& text, Scene before);
+
 std::vector<WindowInfo> WindowsOfThisProcess();
 
 // The window to show in each panel, or null. The main game window is never chosen.

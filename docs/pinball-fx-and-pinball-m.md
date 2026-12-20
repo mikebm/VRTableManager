@@ -59,7 +59,7 @@ The script looks inside the game's objects, which can bring on the startup crash
 
 ## Missing legs, cabinet and backbox
 
-Tables in these games are built to be seen by their own camera, and in a headset parts are missing. The app can't add them yet. **Diagnostics: list what the game has loaded** installs `vrtm_inventory.lua`, to find out what there is to work with. Nothing happens until you hold **Back** on a gamepad and press:
+Tables in these games are built to be seen by their own camera, and in a headset parts are missing. The app can't add them yet. **Diagnostics: list what the game has loaded** installs `vrtm_inventory.lua`, to find out what there is to work with. With table detection on, it lists each new screen by itself after 10 seconds there, up to 4 a session. It can also be asked: hold **Back** on a gamepad and press:
 
 | Button | What it does |
 |---|---|
@@ -73,7 +73,7 @@ The log is `log.txt` in the game's UEVR profile folder (**OPEN PROFILE FOLDER**)
 
 Tick **Show the DMD and backglass in VR** under **Setup → Pinball FX & M**. It is off by default. The game does open the two windows, but nothing has been seen in a headset yet.
 
-The game has a cabinet mode that draws the DMD and backglass in windows of their own. For a VR launch, the app turns that mode on in the game's `Mods\Cabinet\Settings.ini`, and a plugin (`pfx_panels.dll`, in the game's UEVR profile) copies the two windows onto the screen UEVR shows menus on: the backglass at the top, the DMD under it.
+The game has a cabinet mode that draws the DMD and backglass in windows of their own. For a VR launch, the app turns that mode on in the game's `Mods\Cabinet\Settings.ini`, and a plugin (`pfx_panels.dll`, in the game's UEVR profile) copies the two windows onto the screen UEVR shows menus on: the backglass at the top, the DMD under it. With table detection on, they show only while a table is loaded. The plugin also keeps the two windows behind the game's window, so they don't take mouse clicks.
 
 The game has no backglass pictures of its own for this mode. It shows ones you put beside `Settings.ini`: `PFX.png` for all tables, or `Table_<id>.png` for one. Both windows are turned on even with no `.png` there; the backglass may then show only the missing file's path, at least in menus.
 

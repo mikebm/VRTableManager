@@ -63,11 +63,54 @@ Image Block(int width, int height, uint32_t colour) {
     return image;
 }
 
+// Reads what has been added to UEVR's log, <profile>\log.txt, since the last look. UEVR writes each line as it goes,
+// and it is the one thing the table script can tell this plugin through.
+void FollowLog(panels::Scene& scene) {
+    static std::wstring path;
+    static LONGLONG done = 0;
+    if (path.empty()) {
+        wchar_t self[MAX_PATH]{};
+        GetModuleFileNameW(g_module, self, MAX_PATH);
+        path = self;
+        for (int i = 0; i < 2; i++) {
+            path.erase(path.find_last_of(L'\\'));
+        }
+        path += L"\\log.txt";
+    }
+    const auto file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                                  nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file == INVALID_HANDLE_VALUE) {
+        return;
+    }
+    LARGE_INTEGER size{};
+    if (GetFileSizeEx(file, &size)) {
+        if (size.QuadPart < done) {
+            done = 0; // started again
+        }
+        LARGE_INTEGER from{};
+        from.QuadPart = done;
+        std::string text(static_cast<size_t>(size.QuadPart - done), '\0');
+        DWORD read = 0;
+        if (!text.empty() && SetFilePointerEx(file, from, nullptr, FILE_BEGIN) &&
+            ReadFile(file, text.data(), static_cast<DWORD>(text.size()), &read, nullptr)) {
+            // Whole lines only; the rest is read next time.
+            const auto end = read ? text.rfind('\n', read - 1) : std::string::npos;
+            if (end != std::string::npos) {
+                scene = panels::SceneFromLog(text.substr(0, end + 1), scene);
+                done += static_cast<LONGLONG>(end) + 1;
+            }
+        }
+    }
+    CloseHandle(file);
+}
+
 // Finds the windows, photographs and resizes them, about 30 times a second, away from the game's
 // threads.
 DWORD WINAPI CaptureLoop(LPVOID) {
     std::string seen;
+    auto scene = panels::Scene::Unknown;
     for (;;) {
+        FollowLog(scene);
         const auto main = g_mainWindow.load();
         const int width = g_textureWidth, height = g_textureHeight;
         if (!main || width <= 0) {
@@ -78,6 +121,14 @@ DWORD WINAPI CaptureLoop(LPVOID) {
         if (!g_settings.testPattern && !g_cursorOnly) {
             const auto windows = panels::WindowsOfThisProcess();
             panels::ChooseWindows(windows, main, g_settings, chosen);
+            // They open over the game's window on the desktop, where they would take the mouse's clicks. They are
+            // photographed just as well from behind it.
+            for (const auto window : chosen) {
+                if (window) {
+                    SetWindowPos(window, HWND_BOTTOM, 0, 0, 0, 0,
+                                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
+                }
+            }
 
             // Logged when it changes, so a test run shows what the game opened.
             std::ostringstream now;
@@ -102,7 +153,7 @@ DWORD WINAPI CaptureLoop(LPVOID) {
             if (g_settings.testPattern) {
                 picture = Block(g_settings.windowWidth[i], g_settings.windowHeight[i],
                                 i == 0 ? 0xFF2060C0 : 0xFF20C060);
-            } else if (chosen[i]) {
+            } else if (chosen[i] && scene != panels::Scene::Menu) { // the menus have no use for them
                 panels::Capture(chosen[i], picture);
             }
             if (!picture.empty()) {

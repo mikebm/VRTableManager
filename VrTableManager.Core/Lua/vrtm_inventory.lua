@@ -368,7 +368,26 @@ local function tick()
     end
 end
 
+-- With table detection on, each new map is also listed by itself once it has been there a while: not every
+-- controller has a Back and a Start a script can see.
+local AUTO_WAIT, AUTO_MOST = 10.0, 4
+local listed, maps, map, map_since = {}, 0, nil, 0
+
+local function list_by_itself()
+    local level = rawget(_G, "VRTM_level")
+    if not level or level:find("Startup") or level:find("Transition") or listed[level] or maps >= AUTO_MOST then
+        return
+    end
+    if level ~= map then
+        map, map_since = level, os.clock()
+    elseif os.clock() - map_since >= AUTO_WAIT and not scan and not request then
+        request, listed[level], maps = "inventory", true, maps + 1
+        log("VRTM inventory: listing " .. level .. " by itself")
+    end
+end
+
 uevr.sdk.callbacks.on_pre_engine_tick(function()
+    pcall(list_by_itself)
     local ok, problem = pcall(tick)
     if not ok then
         scan, request, after_scan = nil, nil, nil

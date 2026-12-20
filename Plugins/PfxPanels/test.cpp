@@ -317,7 +317,17 @@ static void Arrow() {
     Check(corner.size() == 2 && corner[1].box.x + corner[1].box.w <= 3840, "and it is cut off at the edges");
 }
 
+static void Scenes() {
+    using panels::Scene;
+    Check(panels::SceneFromLog("x VRTM table: script loaded\r\n", Scene::Unknown) == Scene::Unknown &&
+              panels::SceneFromLog("VRTM table: 59 X-MEN | has=true\n", Scene::Menu) == Scene::Table &&
+              panels::SceneFromLog("VRTM table: 59 X-MEN |\nVRTM table: none | has=false\nVRTM tables: 1 A\n",
+                                   Scene::Unknown) == Scene::Menu,
+          "the log says whether a table is loaded");
+}
+
 int main() {
+    Scenes();
     Arrow();
     Layout();
     Choosing();

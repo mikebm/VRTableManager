@@ -228,3 +228,20 @@ std::vector<CursorRow> CursorArrow(int x, int y, int textureWidth, int textureHe
 }
 
 } // namespace panels
+
+namespace panels {
+
+Scene SceneFromLog(const std::string& text, Scene before) {
+    const std::string mark = "VRTM table: ";
+    for (auto at = text.find(mark); at != std::string::npos; at = text.find(mark, at + mark.size())) {
+        const auto value = at + mark.size();
+        if (text.compare(value, 4, "none") == 0) {
+            before = Scene::Menu;
+        } else if (value < text.size() && text[value] >= '0' && text[value] <= '9') {
+            before = Scene::Table;
+        }
+    }
+    return before;
+}
+
+} // namespace panels
