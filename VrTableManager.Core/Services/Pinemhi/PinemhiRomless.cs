@@ -309,6 +309,14 @@ public static partial class PinemhiRomless
                 return -1;
             }
 
+            // "after the Sub Table1_Exit": the code goes right under the Sub line.
+            if (
+                Regex.IsMatch(part.Anchor, $@"^sub\s+{Regex.Escape(sub)}$", RegexOptions.IgnoreCase)
+            )
+            {
+                return head;
+            }
+
             var tail = lines.FindIndex(
                 head,
                 l => Regex.IsMatch(l, @"^\s*End\s+Sub\b", RegexOptions.IgnoreCase)
@@ -359,7 +367,7 @@ public static partial class PinemhiRomless
     private static partial Regex Tag();
 
     [GeneratedRegex(
-        "insert the code below(?: in sub (?<sub>\\w+))? after (?:the )?(?:line \\d+ )?(?<anchor>\\w+)",
+        "insert the code below(?: in sub (?<sub>\\w+))? after (?:the )?(?:line \\d+ )?(?<anchor>sub\\s+\\w+|\\w+)",
         RegexOptions.IgnoreCase
     )]
     private static partial Regex Instruction();

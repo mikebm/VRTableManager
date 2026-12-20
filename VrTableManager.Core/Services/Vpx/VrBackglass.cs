@@ -150,6 +150,10 @@ public static partial class VrBackglass
 
         static string N(float v) => v.ToString("0.###", CultureInfo.InvariantCulture);
         const string Sub = "VrtmPlaceVrBackglass";
+        // One member at a time: set it and read it back, naming it in the report when VPX's object lacks it.
+        static string MemberLines(string member, string value) =>
+            $"\t\t\tErr.Clear : vrtmItem.{member} = {value}\r\n"
+            + $"\t\t\tIf Err.Number <> 0 Then vrtmReport = vrtmReport & \" {member}: error \" & Err.Number : Err.Clear Else vrtmReport = vrtmReport & \" {member} \" & vrtmItem.{member}\r\n";
         var report =
             reportPath == null
                 ? ""
@@ -182,9 +186,11 @@ public static partial class VrBackglass
             + "\t\tvrtmName = LCase(vrtmItem.Name)\r\n"
             + "\t\tIf vrtmName = \"vr_backglass\" Or (Len(vrtmName) = 15 And Left(vrtmName, 12) = \"vr_backglass\" And IsNumeric(Mid(vrtmName, 13))) Then\r\n"
             + "\t\t\tErr.Clear : vrtmFound = True\r\n"
-            + $"\t\t\tvrtmItem.X = {N(placement.X)} : vrtmItem.Y = {N(placement.Y)} : vrtmItem.Height = {N(placement.Height)} : vrtmItem.RotX = {N(placement.RotX)}\r\n"
-            + "\t\t\tvrtmReport = vrtmReport & vrtmItem.Name & \" at X \" & vrtmItem.X & \", Y \" & vrtmItem.Y & \", height \" & vrtmItem.Height & \", RotX \" & vrtmItem.RotX & \", visible \" & vrtmItem.Visible\r\n"
-            + "\t\t\tIf Err.Number <> 0 Then vrtmReport = vrtmReport & \" (error \" & Err.Number & \": \" & Err.Description & \")\"\r\n"
+            + "\t\t\tvrtmReport = vrtmReport & vrtmItem.Name & \" (\" & TypeName(vrtmItem) & \")\"\r\n"
+            + MemberLines("X", N(placement.X))
+            + MemberLines("Y", N(placement.Y))
+            + MemberLines("Height", N(placement.Height))
+            + MemberLines("RotX", N(placement.RotX))
             + "\t\t\tvrtmReport = vrtmReport & \"; \"\r\n"
             + "\t\tEnd If\r\n"
             + "\tNext\r\n"
