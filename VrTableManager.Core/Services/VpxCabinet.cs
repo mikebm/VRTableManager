@@ -179,7 +179,10 @@ public static partial class VpxCabinet
     static bool IsHiddenDmdDecal(Prim p) =>
         !p.Visible
         && DmdDecalOption.IsMatch(p.Name)
-        && (string.IsNullOrWhiteSpace(p.Image) || p.Name.Contains("custom", StringComparison.OrdinalIgnoreCase));
+        && (
+            string.IsNullOrWhiteSpace(p.Image)
+            || p.Name.Contains("custom", StringComparison.OrdinalIgnoreCase)
+        );
 
     /// <summary>
     /// A table-sized part with no picture, in a material that is unknown or takes its opacity from a picture (Dark Princess's "Primitive52"):
@@ -187,7 +190,9 @@ public static partial class VpxCabinet
     /// </summary>
     static bool IsPicturelessClear(Prim p, TableData t) =>
         string.IsNullOrWhiteSpace(p.Image)
-        && !(p.Material != null && t.Materials.TryGetValue(p.Material, out var m) && !m.OpacityActive)
+        && !(
+            p.Material != null && t.Materials.TryGetValue(p.Material, out var m) && !m.OpacityActive
+        )
         && !LooksLikeCabinetPart(p.Name) // Pokemon's legs and coin door are one such mesh, "PinCab_Metal_L+R+H+C"
         && Bounds(p, t).Item1.Z >= -10 // nothing reaching under the playfield: that is cabinet, not a cover on it
         && IsPlayfieldWide(p, t);
@@ -1906,15 +1911,9 @@ public static partial class VpxCabinet
         return hidden;
     }
 
-    static readonly Regex VrCondition = new(
-        @"\bRenderingMode\s*=\s*2\b",
-        RegexOptions.IgnoreCase
-    );
+    static readonly Regex VrCondition = new(@"\bRenderingMode\s*=\s*2\b", RegexOptions.IgnoreCase);
     static readonly Regex AndWord = new(@"\bAnd\b", RegexOptions.IgnoreCase);
-    static readonly Regex IfLine = new(
-        @"^(Else)?If\b(.*?)\bThen\b(.*)$",
-        RegexOptions.IgnoreCase
-    );
+    static readonly Regex IfLine = new(@"^(Else)?If\b(.*?)\bThen\b(.*)$", RegexOptions.IgnoreCase);
     static readonly Regex ElseWord = new(@"\bElse\b", RegexOptions.IgnoreCase);
     static readonly Regex ElseLine = new(@"^Else\b", RegexOptions.IgnoreCase);
     static readonly Regex SelectLine = new(@"^Select\s+Case\b", RegexOptions.IgnoreCase);

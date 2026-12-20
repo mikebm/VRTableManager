@@ -102,9 +102,11 @@ public static partial class PinemhiSetup
             throw new InvalidDataException("The downloaded file isn't PINemHi.");
         }
 
-        var there =
-            Directory.Exists(dir) && Directory.EnumerateFileSystemEntries(dir).Any();
-        if (Pinemhi.IsInstall(dir) || (there && !Pinemhi.Needed.Any(f => File.Exists(Path.Combine(dir, f)))))
+        var there = Directory.Exists(dir) && Directory.EnumerateFileSystemEntries(dir).Any();
+        if (
+            Pinemhi.IsInstall(dir)
+            || (there && !Pinemhi.Needed.Any(f => File.Exists(Path.Combine(dir, f))))
+        )
         {
             throw new InvalidOperationException(
                 $"{dir} isn't empty. Choose it with BROWSE if PINemHi is already there."
@@ -123,7 +125,9 @@ public static partial class PinemhiSetup
             TableInstaller.Extract(zip, staging);
             var ini = Pinemhi.IniPath(dir);
             var hadSettings = File.Exists(ini);
-            foreach (var file in Directory.EnumerateFiles(staging, "*", SearchOption.AllDirectories))
+            foreach (
+                var file in Directory.EnumerateFiles(staging, "*", SearchOption.AllDirectories)
+            )
             {
                 var to = Path.Combine(dir, Path.GetRelativePath(staging, file));
                 if (hadSettings && to.Equals(ini, StringComparison.OrdinalIgnoreCase))

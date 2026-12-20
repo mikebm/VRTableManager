@@ -49,7 +49,8 @@ public sealed partial class LobbyMediaViewModel
                 $"Choose attract audio for {item.Title}",
                 "*.mp3;*.ogg;*.wav",
                 startFolder: Environment.GetFolderPath(Environment.SpecialFolder.MyMusic)
-            ) is not { } file
+            )
+                is not { } file
         )
         {
             return;

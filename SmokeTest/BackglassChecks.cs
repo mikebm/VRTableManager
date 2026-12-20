@@ -128,10 +128,7 @@ public static class BackglassChecks
         );
 
         Backglasses.Remove(table);
-        yield return (
-            !File.Exists(dest),
-            "backglass: removing deletes the file"
-        );
+        yield return (!File.Exists(dest), "backglass: removing deletes the file");
     }
 
     static void Entry(ZipArchive z, string name, string text)

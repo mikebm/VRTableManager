@@ -84,7 +84,11 @@ public sealed class FrameStream
     {
         var misses = 0;
         double? trim = null; // worked out on the first frame read
-        for (var i = Math.Clamp(startAt, 0, frames - 1); !ct.IsCancellationRequested; i = (i + 1) % frames)
+        for (
+            var i = Math.Clamp(startAt, 0, frames - 1);
+            !ct.IsCancellationRequested;
+            i = (i + 1) % frames
+        )
         {
             while (_ready.Count >= Ahead && !ct.IsCancellationRequested)
             {

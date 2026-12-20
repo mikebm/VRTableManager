@@ -54,8 +54,7 @@ public static class Addons
         t.IsVpx && !t.IsIncomplete && !s.IsTablesRoot(t.Folder);
 
     public static bool Supports(InstalledTable t, AddonKind kind) =>
-        t.IsVpx
-        || (t.Manifest.Engine == TableManifest.FuturePinball && kind == AddonKind.Pup);
+        t.IsVpx || (t.Manifest.Engine == TableManifest.FuturePinball && kind == AddonKind.Pup);
 
     /// <summary>Future Pinball can have PuP packs in its configured shared PinUP Player folder.</summary>
     public static bool CanHold(InstalledTable t, AppSettings s, AddonKind kind) =>

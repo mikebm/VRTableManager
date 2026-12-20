@@ -186,10 +186,13 @@ public static class FuturePinballSetup
             ct.ThrowIfCancellationRequested();
 
             status?.Invoke("Running the Future Pinball + BAM installer…");
-            using (var installer = Process.Start(new ProcessStartInfo(installerPath)
-            {
-                UseShellExecute = true,
-            }) ?? throw new InvalidOperationException("The Future Pinball installer didn't start."))
+            using (
+                var installer =
+                    Process.Start(new ProcessStartInfo(installerPath) { UseShellExecute = true })
+                    ?? throw new InvalidOperationException(
+                        "The Future Pinball installer didn't start."
+                    )
+            )
             {
                 await WaitForInstallerAsync(installer, ct);
                 if (installer.ExitCode != 0)
@@ -251,9 +254,7 @@ public static class FuturePinballSetup
                 {
                     installer.Kill(entireProcessTree: true);
                 }
-                catch (InvalidOperationException) when (installer.HasExited)
-                {
-                }
+                catch (InvalidOperationException) when (installer.HasExited) { }
             }
 
             await installer.WaitForExitAsync();
@@ -286,10 +287,7 @@ public static class FuturePinballSetup
             throw new InvalidOperationException("Close FPLoader before installing BAM-OpenVR.");
         }
 
-        var archivePath = Path.Combine(
-            Path.GetTempPath(),
-            $"BAM-OpenVR-{Guid.NewGuid():N}.zip"
-        );
+        var archivePath = Path.Combine(Path.GetTempPath(), $"BAM-OpenVR-{Guid.NewGuid():N}.zip");
         try
         {
             status?.Invoke("Downloading BAM-OpenVR…");
@@ -337,8 +335,8 @@ public static class FuturePinballSetup
         try
         {
             using var archive = ZipFile.OpenRead(archivePath);
-            var entries = archive.Entries
-                .Select(entry => entry.FullName.Replace('\\', '/'))
+            var entries = archive
+                .Entries.Select(entry => entry.FullName.Replace('\\', '/'))
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
             return entries.Contains("BAM-OpenVR/FPLoader.exe")
                 && entries.Contains("BAM-OpenVR/plugins/OpenVR.dll")

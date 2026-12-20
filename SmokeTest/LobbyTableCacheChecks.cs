@@ -76,7 +76,9 @@ static class LobbyTableCacheChecks
             var pictureFiles = Directory.GetFiles(pictures);
             if (pictureFiles.Length == 0)
             {
-                throw new InvalidOperationException("The test did not create picture cache entries.");
+                throw new InvalidOperationException(
+                    "The test did not create picture cache entries."
+                );
             }
 
             TableInstaller.Remove(table);

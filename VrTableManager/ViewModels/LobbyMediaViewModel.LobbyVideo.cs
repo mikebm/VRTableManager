@@ -229,8 +229,8 @@ public sealed partial class LobbyMediaViewModel
         {
             return;
         }
-        var without = App.Library._allInstalled
-            .Where(i =>
+        var without = App
+            .Library._allInstalled.Where(i =>
                 i.CanHaveLobbyVideo
                 && !i.Table.IsIncomplete
                 && LobbyVideo.Existing(i.Table.Folder) == null

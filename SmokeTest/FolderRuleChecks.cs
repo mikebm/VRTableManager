@@ -65,8 +65,7 @@ public static class FolderRuleChecks
             full = e.Message;
         }
         yield return (
-            full.StartsWith("Not enough space")
-                && !Directory.EnumerateDirectories(install).Any(),
+            full.StartsWith("Not enough space") && !Directory.EnumerateDirectories(install).Any(),
             "Folder rules: nothing is copied when it won't fit"
         );
 

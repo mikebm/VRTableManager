@@ -1,5 +1,5 @@
-using System.Text.RegularExpressions;
 using System.Text;
+using System.Text.RegularExpressions;
 using VrTableManager.Models;
 using VrTableManager.Services;
 
@@ -409,9 +409,14 @@ static class PinemhiChecks
             );
         };
         InstalledTable Table(string name, params string[] roms) =>
-            new(new TableManifest { GameName = name, RomNames = [.. roms] }, Path.Combine(dir, "w.vpx"), dir);
+            new(
+                new TableManifest { GameName = name, RomNames = [.. roms] },
+                Path.Combine(dir, "w.vpx"),
+                dir
+            );
         var s = new AppSettings { PinemhiDir = "" };
-        WorldBoard Look(InstalledTable t) => WorldScores.LookupAsync(s, t, fetch).GetAwaiter().GetResult();
+        WorldBoard Look(InstalledTable t) =>
+            WorldScores.LookupAsync(s, t, fetch).GetAwaiter().GetResult();
 
         var first = Look(Table("Batman (66 Premium) (Stern 2016)", "bm66_2"));
         results.Add(
@@ -442,13 +447,17 @@ static class PinemhiChecks
         var catalog = WorldScores.Names("World Cup Soccer", "Bally", 1994).ToList();
         results.Add(
             (
-                catalog.Contains("World Cup Soccer 94") && catalog.Contains("World Cup Soccer (Bally)"),
+                catalog.Contains("World Cup Soccer 94")
+                    && catalog.Contains("World Cup Soccer (Bally)"),
                 "world scores: the catalog's maker and year are part of the name"
             )
         );
         var original = Look(Table("Batman (Original 2020)"));
         results.Add(
-            (original.Note == WorldScores.NoList, "world scores: an original doesn't show a real machine's board")
+            (
+                original.Note == WorldScores.NoList,
+                "world scores: an original doesn't show a real machine's board"
+            )
         );
         // A page that only mentions the board in its styles isn't one, and nothing of it is kept.
         var error = new InstalledTable(
@@ -457,20 +466,29 @@ static class PinemhiChecks
             dir
         );
         var bad = WorldScores
-            .LookupAsync(s, error, (_, _) => Task.FromResult("<style>.leaderboard-table{}</style>Error"))
+            .LookupAsync(
+                s,
+                error,
+                (_, _) => Task.FromResult("<style>.leaderboard-table{}</style>Error")
+            )
             .GetAwaiter()
             .GetResult();
         results.Add(
             (
                 bad.Note == WorldScores.NoAnswer
-                    && !File.Exists(Path.Combine(AppSettings.DataDir, "world-scores", "addamsfamily.html")),
+                    && !File.Exists(
+                        Path.Combine(AppSettings.DataDir, "world-scores", "addamsfamily.html")
+                    ),
                 "world scores: an error page isn't kept as a board"
             )
         );
         results.Add(
             (
                 WorldScores
-                    .Matches(WorldScores.Games(list), WorldScores.Names("Addams Family, The (Bally 1992)"))
+                    .Matches(
+                        WorldScores.Games(list),
+                        WorldScores.Names("Addams Family, The (Bally 1992)")
+                    )
                     .SequenceEqual(["The Addams Family"]),
                 "world scores: \"Addams Family, The\" is \"The Addams Family\""
             )
@@ -516,7 +534,11 @@ static class PinemhiChecks
                 "romless code: it goes in after its lines, once, and comes out exactly"
             )
         );
-        var lacking = PinemhiRomless.TryWithScript(script.Replace("Savehs", "Other"), code, out var gone);
+        var lacking = PinemhiRomless.TryWithScript(
+            script.Replace("Savehs", "Other"),
+            code,
+            out var gone
+        );
         results.Add(
             (
                 gone == "Savehs" && lacking == script.Replace("Savehs", "Other"),
@@ -536,20 +558,24 @@ static class PinemhiChecks
             )
         );
 
-        var table = new TableManifest { GameName = "The Matrix", Manufacturer = "Original", Year = 2026 };
+        var table = new TableManifest
+        {
+            GameName = "The Matrix",
+            Manufacturer = "Original",
+            Year = 2026,
+        };
         var asked = new List<string>();
         WorldScores.Fetch fetch = (url, form) =>
         {
             asked.Add(url.Split('/')[^1] + (form?["gamename"] is { } g ? ":" + g : ""));
             return Task.FromResult(url.EndsWith("code.php") ? list : page);
         };
-        var (found, reason) = PinemhiRomless
-            .LookupAsync(table, fetch)
-            .GetAwaiter()
-            .GetResult();
+        var (found, reason) = PinemhiRomless.LookupAsync(table, fetch).GetAwaiter().GetResult();
         results.Add(
             (
-                found?.Rom == "matrix" && reason == null && PinemhiRomless.ListedName(table) == "The Matrix"
+                found?.Rom == "matrix"
+                    && reason == null
+                    && PinemhiRomless.ListedName(table) == "The Matrix"
                     && asked.SequenceEqual(["code.php", "code_show.php:The Matrix"]),
                 "romless code: looked up for the one table, then kept"
             )
@@ -557,7 +583,15 @@ static class PinemhiChecks
         PinemhiRomless.LookupAsync(table, fetch).GetAwaiter().GetResult();
         results.Add((asked.Count == 2, "romless code: a second look uses the kept copies"));
         var notListed = PinemhiRomless
-            .LookupAsync(new TableManifest { GameName = "Nothing Like It", Manufacturer = "Original", Year = 2020 }, fetch)
+            .LookupAsync(
+                new TableManifest
+                {
+                    GameName = "Nothing Like It",
+                    Manufacturer = "Original",
+                    Year = 2020,
+                },
+                fetch
+            )
             .GetAwaiter()
             .GetResult();
         results.Add(

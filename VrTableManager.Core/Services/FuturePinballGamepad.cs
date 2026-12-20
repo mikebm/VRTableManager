@@ -16,26 +16,11 @@ public static class FuturePinballGamepad
     public const int MaximumAxisNumber = 8;
     public const int GainScale = 1000;
 
-    static readonly string[] ControllerAxisChoices =
-    [
-        "-none-",
-        "X-Axis",
-        "Y-Axis",
-        "Z-Axis",
-    ];
+    static readonly string[] ControllerAxisChoices = ["-none-", "X-Axis", "Y-Axis", "Z-Axis"];
 
-    static readonly string[] MouseAxisChoices =
-    [
-        "-none-",
-        "Left-Right",
-        "Up-Down",
-        "Wheel",
-    ];
+    static readonly string[] MouseAxisChoices = ["-none-", "Left-Right", "Up-Down", "Wheel"];
 
-    public static IReadOnlyList<string> AxisChoicesForProfile(
-        string profileName,
-        string setting
-    ) =>
+    public static IReadOnlyList<string> AxisChoicesForProfile(string profileName, string setting) =>
         IsMouseProfile(profileName) && IsMouseDirectionalAxis(setting)
             ? MouseAxisChoices
             : ControllerAxisChoices;
@@ -55,12 +40,7 @@ public static class FuturePinballGamepad
         };
     }
 
-    public static bool TryParseAxis(
-        string profileName,
-        string setting,
-        string? text,
-        out int axis
-    )
+    public static bool TryParseAxis(string profileName, string setting, string? text, out int axis)
     {
         var choices = AxisChoicesForProfile(profileName, setting);
         axis = Array.IndexOf(choices.ToArray(), text);
@@ -80,8 +60,7 @@ public static class FuturePinballGamepad
         setting.Equals("JoypadPlungerAxis", StringComparison.OrdinalIgnoreCase)
         || setting.StartsWith("JoypadPinballRollerAxis", StringComparison.OrdinalIgnoreCase);
 
-    public static double GainToSliderValue(int registryValue) =>
-        registryValue / (double)GainScale;
+    public static double GainToSliderValue(int registryValue) => registryValue / (double)GainScale;
 
     public static int SliderValueToGain(double gain)
     {
@@ -155,11 +134,7 @@ public static class FuturePinballGamepad
     public const string ControllerEnabledSetting = "JoypadSupport";
 
     public static IReadOnlyList<string> BuiltInProfiles { get; } =
-    [
-        XboxProfile,
-        GenericProfile,
-        DualSenseProfile,
-    ];
+    [XboxProfile, GenericProfile, DualSenseProfile];
 
     readonly record struct ProfileValue(string Name, int Value);
 
@@ -232,8 +207,11 @@ public static class FuturePinballGamepad
             );
         }
 
-        using var joypads = Registry.CurrentUser.CreateSubKey(RegistryPath, writable: true)
-            ?? throw new IOException("Couldn't open Future Pinball's current-user controller settings.");
+        using var joypads =
+            Registry.CurrentUser.CreateSubKey(RegistryPath, writable: true)
+            ?? throw new IOException(
+                "Couldn't open Future Pinball's current-user controller settings."
+            );
         ApplyConfiguredBindings(joypads, profileBindings);
         return $"Applied settings to {profileBindings.Count} Future Pinball controller profile(s).";
     }
@@ -286,24 +264,25 @@ public static class FuturePinballGamepad
     }
 
     public static Dictionary<string, int> DefaultProfileSettings(string profileName) =>
-        (Profiles.FirstOrDefault(profile =>
-            profile.Name.Equals(profileName, StringComparison.OrdinalIgnoreCase)
-        )?.Values ?? Values(pinballRoller: -1))
-            .ToDictionary(
-                value => value.Name,
-                value => value.Value,
-                StringComparer.OrdinalIgnoreCase
-            );
+        (
+            Profiles
+                .FirstOrDefault(profile =>
+                    profile.Name.Equals(profileName, StringComparison.OrdinalIgnoreCase)
+                )
+                ?.Values
+            ?? Values(pinballRoller: -1)
+        ).ToDictionary(value => value.Name, value => value.Value, StringComparer.OrdinalIgnoreCase);
 
-    static HashSet<string> ManagedSettings { get; } = new(
-        ButtonActions.Keys
-            .Concat(AxisSettings.Keys)
-            .Concat(NumericSettings.Keys)
-            .Append(DigitalPlungerSetting)
-            .Append(PinballRollerSetting)
-            .Append(ControllerEnabledSetting),
-        StringComparer.OrdinalIgnoreCase
-    );
+    static HashSet<string> ManagedSettings { get; } =
+        new(
+            ButtonActions
+                .Keys.Concat(AxisSettings.Keys)
+                .Concat(NumericSettings.Keys)
+                .Append(DigitalPlungerSetting)
+                .Append(PinballRollerSetting)
+                .Append(ControllerEnabledSetting),
+            StringComparer.OrdinalIgnoreCase
+        );
 
     [SupportedOSPlatform("windows")]
     public static void ApplyConfiguredBindings(
@@ -327,9 +306,7 @@ public static class FuturePinballGamepad
             ValidateProfileSettings(bindings);
         }
 
-        var openedProfiles = new Dictionary<string, RegistryKey>(
-            StringComparer.OrdinalIgnoreCase
-        );
+        var openedProfiles = new Dictionary<string, RegistryKey>(StringComparer.OrdinalIgnoreCase);
         try
         {
             var previous = new List<PreviousValue>();
@@ -339,7 +316,8 @@ public static class FuturePinballGamepad
                 {
                     if (!openedProfiles.TryGetValue(profileName, out var key))
                     {
-                        key = joypads.CreateSubKey(profileName, writable: true)
+                        key =
+                            joypads.CreateSubKey(profileName, writable: true)
                             ?? throw new IOException(
                                 $"Couldn't open Future Pinball's {profileName} controller profile."
                             );
@@ -349,8 +327,7 @@ public static class FuturePinballGamepad
                     var values = ValuesFor(profileName, bindings);
                     foreach (var value in values)
                     {
-                        var existed = key
-                            .GetValueNames()
+                        var existed = key.GetValueNames()
                             .Contains(value.Name, StringComparer.OrdinalIgnoreCase);
                         var oldValue = existed
                             ? key.GetValue(
@@ -424,7 +401,10 @@ public static class FuturePinballGamepad
     {
         if (!ManagedSettings.Contains(name))
         {
-            throw new ArgumentException($"Unsupported Future Pinball setting: {name}", nameof(name));
+            throw new ArgumentException(
+                $"Unsupported Future Pinball setting: {name}",
+                nameof(name)
+            );
         }
 
         if (
@@ -458,7 +438,11 @@ public static class FuturePinballGamepad
             && value is not (0 or 1)
         )
         {
-            throw new ArgumentOutOfRangeException(nameof(value), value, "Digital plunger must be off or on.");
+            throw new ArgumentOutOfRangeException(
+                nameof(value),
+                value,
+                "Digital plunger must be off or on."
+            );
         }
 
         if (
@@ -466,7 +450,11 @@ public static class FuturePinballGamepad
             && value is not (0 or 1)
         )
         {
-            throw new ArgumentOutOfRangeException(nameof(value), value, "Controller support must be off or on.");
+            throw new ArgumentOutOfRangeException(
+                nameof(value),
+                value,
+                "Controller support must be off or on."
+            );
         }
 
         if (
@@ -474,12 +462,20 @@ public static class FuturePinballGamepad
             && value is < 0 or > 100
         )
         {
-            throw new ArgumentOutOfRangeException(nameof(value), value, "Dead zone must be between 0 and 100.");
+            throw new ArgumentOutOfRangeException(
+                nameof(value),
+                value,
+                "Dead zone must be between 0 and 100."
+            );
         }
 
         if (name.EndsWith("Max", StringComparison.OrdinalIgnoreCase) && value is < 1 or > 100)
         {
-            throw new ArgumentOutOfRangeException(nameof(value), value, "Maximum gain must be between 1 and 100.");
+            throw new ArgumentOutOfRangeException(
+                nameof(value),
+                value,
+                "Maximum gain must be between 1 and 100."
+            );
         }
 
         if (
@@ -511,10 +507,7 @@ public static class FuturePinballGamepad
         }
     }
 
-    static ProfileValue[] ValuesFor(
-        string profileName,
-        IReadOnlyDictionary<string, int> bindings
-    )
+    static ProfileValue[] ValuesFor(string profileName, IReadOnlyDictionary<string, int> bindings)
     {
         var template = Profiles.FirstOrDefault(profile =>
             profile.Name.Equals(profileName, StringComparison.OrdinalIgnoreCase)
@@ -539,8 +532,7 @@ public static class FuturePinballGamepad
     }
 
     [SupportedOSPlatform("windows")]
-    static void RestoreValue(PreviousValue old) =>
-        old.Key.SetValue(old.Name, old.Value!, old.Kind);
+    static void RestoreValue(PreviousValue old) => old.Key.SetValue(old.Name, old.Value!, old.Kind);
 
     static ProfileValue[] Values(
         int pinballRoller,
@@ -550,46 +542,46 @@ public static class FuturePinballGamepad
         int toggleHud = -1,
         int plungerAxis = 2
     ) =>
-    [
-        new("JoypadSupport", 1),
-        new("JoypadDigitalPlunger", digitalPlunger),
-        new("JoypadDeadZone", 100),
-        new("JoypadLeftFlipper", 4),
-        new("JoypadRightFlipper", 5),
-        new("JoypadInsertCoin", 6),
-        new("JoypadStartGame", 7),
-        new("JoypadSpecial1", 3),
-        new("JoypadSpecial2", special2),
-        new("JoypadNextCamera", -1),
-        new("JoypadBackbox", backbox),
-        new("JoypadExit", -1),
-        new("JoypadPause", -1),
-        new("JoypadToggleHud", toggleHud),
-        new("JoypadInsertCoin2", -1),
-        new("JoypadInsertCoin3", -1),
-        new("JoypadLeft2ndFlipper", -1),
-        new("JoypadRight2ndFlipper", -1),
-        new("JoypadTest", -1),
-        new("JoypadVolumeUp", -1),
-        new("JoypadVolumeDown", -1),
-        new("JoypadMusicUp", -1),
-        new("JoypadMusicDown", -1),
-        new("JoypadService", -1),
-        new("JoypadPinballRoller", pinballRoller),
-        new("JoypadPlungerGain", 1000),
-        new("JoypadPlungerGainMax", 2),
-        new("JoypadNudgeAxisX", -1),
-        new("JoypadNudgeGainX", 1000),
-        new("JoypadNudgeGainXMax", 2),
-        new("JoypadNudgeAxisY", -1),
-        new("JoypadNudgeGainY", 1000),
-        new("JoypadNudgeGainYMax", 2),
-        new("JoypadPinballRollerAxisX", -1),
-        new("JoypadPinballRollerGainX", 1000),
-        new("JoypadPinballRollerGainXMax", 2),
-        new("JoypadPinballRollerAxisY", -1),
-        new("JoypadPinballRollerGainY", 1000),
-        new("JoypadPinballRollerGainYMax", 2),
-        new("JoypadPlungerAxis", plungerAxis),
-    ];
+        [
+            new("JoypadSupport", 1),
+            new("JoypadDigitalPlunger", digitalPlunger),
+            new("JoypadDeadZone", 100),
+            new("JoypadLeftFlipper", 4),
+            new("JoypadRightFlipper", 5),
+            new("JoypadInsertCoin", 6),
+            new("JoypadStartGame", 7),
+            new("JoypadSpecial1", 3),
+            new("JoypadSpecial2", special2),
+            new("JoypadNextCamera", -1),
+            new("JoypadBackbox", backbox),
+            new("JoypadExit", -1),
+            new("JoypadPause", -1),
+            new("JoypadToggleHud", toggleHud),
+            new("JoypadInsertCoin2", -1),
+            new("JoypadInsertCoin3", -1),
+            new("JoypadLeft2ndFlipper", -1),
+            new("JoypadRight2ndFlipper", -1),
+            new("JoypadTest", -1),
+            new("JoypadVolumeUp", -1),
+            new("JoypadVolumeDown", -1),
+            new("JoypadMusicUp", -1),
+            new("JoypadMusicDown", -1),
+            new("JoypadService", -1),
+            new("JoypadPinballRoller", pinballRoller),
+            new("JoypadPlungerGain", 1000),
+            new("JoypadPlungerGainMax", 2),
+            new("JoypadNudgeAxisX", -1),
+            new("JoypadNudgeGainX", 1000),
+            new("JoypadNudgeGainXMax", 2),
+            new("JoypadNudgeAxisY", -1),
+            new("JoypadNudgeGainY", 1000),
+            new("JoypadNudgeGainYMax", 2),
+            new("JoypadPinballRollerAxisX", -1),
+            new("JoypadPinballRollerGainX", 1000),
+            new("JoypadPinballRollerGainXMax", 2),
+            new("JoypadPinballRollerAxisY", -1),
+            new("JoypadPinballRollerGainY", 1000),
+            new("JoypadPinballRollerGainYMax", 2),
+            new("JoypadPlungerAxis", plungerAxis),
+        ];
 }

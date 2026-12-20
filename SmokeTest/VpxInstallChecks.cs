@@ -22,10 +22,8 @@ static class VpxInstallChecks
         );
         results.Add(
             (
-                VpxSetup.TagFromInstalledMetadata(
-                    "a13d7625a",
-                    "10.9.0.7001.a13d7625a"
-                ) == "v10.9.0-7001-a13d7625a"
+                VpxSetup.TagFromInstalledMetadata("a13d7625a", "10.9.0.7001.a13d7625a")
+                    == "v10.9.0-7001-a13d7625a"
                     && VpxSetup.TagFromInstalledMetadata(
                         "v10.9.1-5436-af26b2d93",
                         "10.9.1.5436.otherhash"
@@ -33,9 +31,7 @@ static class VpxInstallChecks
                 "an old hash-only marker is shown with VPX's full version and build"
             )
         );
-        var rel = new VpxReleases(
-            new VpxRelease("v10.9.1-5436-af26b2d93", "x.zip", "http://x", 1)
-        );
+        var rel = new VpxReleases(new VpxRelease("v10.9.1-5436-af26b2d93", "x.zip", "http://x", 1));
         results.Add(
             (
                 !VpxSetup.DescribeUpdate(rel, "v10.9.1-5436").HasUpdate,
@@ -89,8 +85,7 @@ static class VpxInstallChecks
         results.Add(
             (
                 artifactTags.Count == 1
-                    && labeledNightlies[1].Label
-                        == "10.9.1 · nightly · 6625 · 2026-11-06 21:26 UTC"
+                    && labeledNightlies[1].Label == "10.9.1 · nightly · 6625 · 2026-11-06 21:26 UTC"
                     && labeledNightlies[0].Label == runs[0].Label,
                 "build list: full nightly version labels map to run IDs from batched artifacts"
             )

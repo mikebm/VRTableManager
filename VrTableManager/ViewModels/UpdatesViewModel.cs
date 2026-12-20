@@ -53,10 +53,7 @@ public sealed partial class UpdatesViewModel(MainViewModel app) : ChildViewModel
         {
             var ct = CancellationToken.None;
             var vpxTask = Try<VpxReleases>(async () =>
-                await VpxSetup.FindReleasesAsync(
-                    ct,
-                    Settings.VpxUseNightlyBuilds
-                )
+                await VpxSetup.FindReleasesAsync(ct, Settings.VpxUseNightlyBuilds)
             );
             var uevrTask = Try(() => UevrSetup.FindLatestAsync(ct));
             var bamTask = Try(() => BamCheck.LatestAsync(ct));
@@ -113,9 +110,9 @@ public sealed partial class UpdatesViewModel(MainViewModel app) : ChildViewModel
                     : $"Installed BAM-OpenVR loader: {bamOpenVrHave}.";
             BamOpenVrUpdateText =
                 bamErr != null ? $"{bamOpenVrInstalled} Couldn't reach ravarcade.pl: {bamErr}"
-                : bam == null ? $"{bamOpenVrInstalled} Couldn't read the latest version from ravarcade.pl."
-                : bamOpenVrHave == null
-                    ? $"{bamOpenVrInstalled} Latest BAM is v{bam}."
+                : bam == null
+                    ? $"{bamOpenVrInstalled} Couldn't read the latest version from ravarcade.pl."
+                : bamOpenVrHave == null ? $"{bamOpenVrInstalled} Latest BAM is v{bam}."
                 : $"Latest BAM is v{bam}; {bamOpenVrInstalled} Install or repair it on Setup → Future Pinball.";
 
             App.Library.ApplyTableUpdates();

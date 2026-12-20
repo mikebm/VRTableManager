@@ -46,8 +46,7 @@ static class VrRoomSwitchChecks
         const string btlc =
             "If RenderingMode = 2 Then\r\n\tVRRoom = 1\r\nElse\r\n\tVRRoom = 0\r\nEnd If\r\n";
         const string noComment = "VRRoom = 0\r\n";
-        const string tron =
-            "Const VRRoom = 0 '0 - VR Room Off, 1 - VR Room On\r\n";
+        const string tron = "Const VRRoom = 0 '0 - VR Room Off, 1 - VR Room On\r\n";
 
         results.Add(
             (
@@ -127,7 +126,11 @@ static class VrRoomSwitchChecks
 
         // Even if the table's script is updated during play, restore the value captured when this launch began.
         var changedDuringPlay = Table(root, "changed during play", getaway);
-        var updateLaunch = VrRoomSwitch.PrepareForLaunch(changedDuringPlay, vr: true, enabled: true);
+        var updateLaunch = VrRoomSwitch.PrepareForLaunch(
+            changedDuringPlay,
+            vr: true,
+            enabled: true
+        );
         var updatedScript = getaway.Replace("VRRoom = 0", "VRRoom = 1") + "' v2\r\n";
         File.Delete(changedDuringPlay);
         Table(root, "changed during play", updatedScript);
@@ -151,7 +154,8 @@ static class VrRoomSwitchChecks
         results.Add(
             (
                 staleRestore == null
-                    && stillLaterLaunch == getaway.Replace("VRRoom = 0        '", "VRRoom = 1        '")
+                    && stillLaterLaunch
+                        == getaway.Replace("VRRoom = 0        '", "VRRoom = 1        '")
                     && Sidecar(overlapping) == null,
                 "VR room switch: a stale exit restore cannot overwrite a newer launch"
             )

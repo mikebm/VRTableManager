@@ -26,10 +26,7 @@ public static class LobbyFiles
     /// <summary>Deletes the VR lobby's caches that belong only to this table.</summary>
     public static void RemoveTableCaches(InstalledTable table)
     {
-        if (
-            !table.IsVpx
-            || !table.TablePath.EndsWith(".vpx", StringComparison.OrdinalIgnoreCase)
-        )
+        if (!table.IsVpx || !table.TablePath.EndsWith(".vpx", StringComparison.OrdinalIgnoreCase))
         {
             return;
         }

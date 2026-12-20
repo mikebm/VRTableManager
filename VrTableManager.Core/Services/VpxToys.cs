@@ -46,9 +46,9 @@ public static partial class VpxCabinet
         @"(?:^|(?<=[^A-Za-z])|(?<=[a-z])(?=[A-Z]))(?i:playfield|pincab|cabinet|cab(?-i:(?![a-z]))|blade|siderail|side_?rail|lockdown|lockbar|backbox|backglass|room|floor|ceiling|glass|reflect|shadow|vr_)"
             + @"|(?i:flipper[lr]?\d*up)$|(?:_(?i:alt)|Alt)\d*$"
     );
+
     // The lowest a second deck's own parts reach (VPX units, 7 cm): ordinary plastics and ramps sit well under it.
     const float DeckBottom = 150;
-
 
     // VPW's flasher domes: stored white, and coloured by the script at start ("InitFlasher 1, "red"").
     static readonly Regex InitFlasher = new(
@@ -86,7 +86,9 @@ public static partial class VpxCabinet
                     p.Image = p.Image[..^"white".Length] + colour;
                 }
             }
-            toys.RemoveAll(p => p.Name.Equals("Flasherlit" + n, StringComparison.OrdinalIgnoreCase));
+            toys.RemoveAll(p =>
+                p.Name.Equals("Flasherlit" + n, StringComparison.OrdinalIgnoreCase)
+            );
         }
     }
 
@@ -598,9 +600,7 @@ public static partial class VpxCabinet
             }
             return bad;
         }
-        toys.RemoveAll(p =>
-            GiLightmap.IsMatch(p.Name) && p.Image != null && Unreadable(p.Image)
-        );
+        toys.RemoveAll(p => GiLightmap.IsMatch(p.Name) && p.Image != null && Unreadable(p.Image));
     }
 
     /// <summary>
@@ -611,7 +611,9 @@ public static partial class VpxCabinet
     public static void DropLightmaps(VpxToyModel model, Func<string, bool> readFailed)
     {
         var dark = model
-            .Parts.Where(p => GiLightmap.IsMatch(p.Name) && (p.Image == null || readFailed(p.Image)))
+            .Parts.Where(p =>
+                GiLightmap.IsMatch(p.Name) && (p.Image == null || readFailed(p.Image))
+            )
             .ToList();
         foreach (var lightmap in dark)
         {
@@ -621,7 +623,9 @@ public static partial class VpxCabinet
             {
                 if (
                     VlmBake.IsMatch(bake.Name)
-                    && VlmBake.Replace(bake.Name, "").Equals(name, StringComparison.OrdinalIgnoreCase)
+                    && VlmBake
+                        .Replace(bake.Name, "")
+                        .Equals(name, StringComparison.OrdinalIgnoreCase)
                 )
                 {
                     bake.SelfLit = 0.3f;
@@ -689,7 +693,10 @@ public static partial class VpxCabinet
 
         var backEnd = t.Top + (t.Bottom - t.Top) / 5;
         float Highest(int i) =>
-            MathF.Max(world[indices[i]].Z, MathF.Max(world[indices[i + 1]].Z, world[indices[i + 2]].Z));
+            MathF.Max(
+                world[indices[i]].Z,
+                MathF.Max(world[indices[i + 1]].Z, world[indices[i + 2]].Z)
+            );
         bool AtBack(int i) =>
             world[indices[i]].Y <= backEnd
             && world[indices[i + 1]].Y <= backEnd
@@ -724,7 +731,8 @@ public static partial class VpxCabinet
                 c = world[indices[i + 2]];
             var wall =
                 Highest(i) >= 5 * cm
-                && MathF.Max(a.Y, MathF.Max(b.Y, c.Y)) - MathF.Min(a.Y, MathF.Min(b.Y, c.Y)) >= length;
+                && MathF.Max(a.Y, MathF.Max(b.Y, c.Y)) - MathF.Min(a.Y, MathF.Min(b.Y, c.Y))
+                    >= length;
             if (wall || AtBack(i) && tall.Contains(Find(f)))
             {
                 cut.Add(i);

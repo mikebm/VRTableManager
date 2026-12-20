@@ -393,8 +393,7 @@ public sealed partial class AddonsViewModel(MainViewModel app) : ChildViewModel(
                         break;
                     }
                     catch (InvalidDataException e)
-                        when (
-                            localFile != null
+                        when (localFile != null
                             && Addons.IsArchive(localFile)
                             && PupPacks.IsMissingPackFilesError(e)
                         )
@@ -408,8 +407,8 @@ public sealed partial class AddonsViewModel(MainViewModel app) : ChildViewModel(
                             !await Ui.ConfirmAsync(
                                 "No PuP configuration files found",
                                 "This archive has no screens.pup or playlists.pup, so it may contain media only and won't work as a complete PuP pack.\n\n"
-                                        + $"Extract its contents into a dedicated subfolder under:\n{pupDir}\n\n"
-                                        + "An existing folder with the same name will be replaced. The result will be listed as a media-only install and can be removed separately.",
+                                    + $"Extract its contents into a dedicated subfolder under:\n{pupDir}\n\n"
+                                    + "An existing folder with the same name will be replaced. The result will be listed as a media-only install and can be removed separately.",
                                 "EXTRACT ANYWAY"
                             )
                         )

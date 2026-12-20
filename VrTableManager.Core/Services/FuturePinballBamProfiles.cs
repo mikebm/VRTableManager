@@ -31,8 +31,7 @@ public static class FuturePinballBamProfiles
     static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
 
     public static bool HasBackup(string fpDir) =>
-        Directory.Exists(BackupDirectory(fpDir))
-        && !File.Exists(RestoredPath(fpDir));
+        Directory.Exists(BackupDirectory(fpDir)) && !File.Exists(RestoredPath(fpDir));
 
     public static bool IsApplied(string fpDir)
     {
@@ -57,7 +56,10 @@ public static class FuturePinballBamProfiles
     /// <summary>Finds an already-extracted Essentials package in Downloads, if present.</summary>
     public static string? FindExtractedAioFolder() =>
         FindExtractedAioFolder(
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads")
+            Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+                "Downloads"
+            )
         );
 
     public static string? FindExtractedAioFolder(string downloads)
@@ -107,7 +109,9 @@ public static class FuturePinballBamProfiles
         var profileSources = DesktopFiles
             .Select(path => (Source: SourcePath(settingsRoot, path), Target: DesktopTarget(path)))
             .Concat(
-                VrFiles.Select(path => (Source: SourcePath(settingsRoot, path), Target: VrTarget(path)))
+                VrFiles.Select(path =>
+                    (Source: SourcePath(settingsRoot, path), Target: VrTarget(path))
+                )
             )
             .Append(
                 (
@@ -131,7 +135,8 @@ public static class FuturePinballBamProfiles
         var statePath = StatePath(fullFpDir);
         var fullStatePath = Path.GetFullPath(statePath);
         Directory.CreateDirectory(Path.GetDirectoryName(fullStatePath)!);
-        using var gate = PlayStats.AcquireLock(fullStatePath + ".lock")
+        using var gate =
+            PlayStats.AcquireLock(fullStatePath + ".lock")
             ?? throw new IOException("Future Pinball BAM profiles are busy; try again.");
 
         EnsureOriginalBackup(fullFpDir, backupDirectory, profileSources.Select(p => p.Target));
@@ -178,7 +183,8 @@ public static class FuturePinballBamProfiles
         var backupDirectory = BackupDirectory(fullFpDir);
         var statePath = StatePath(fullFpDir);
         var fullStatePath = Path.GetFullPath(statePath);
-        using var gate = PlayStats.AcquireLock(fullStatePath + ".lock")
+        using var gate =
+            PlayStats.AcquireLock(fullStatePath + ".lock")
             ?? throw new IOException("Future Pinball BAM profiles are busy; try again.");
         if (!Directory.Exists(backupDirectory))
         {
@@ -210,7 +216,8 @@ public static class FuturePinballBamProfiles
             if (
                 backup.Files.First(file =>
                     file.RelativePath.Equals(relativePath, StringComparison.OrdinalIgnoreCase)
-                ) is { Existed: false }
+                ) is
+                { Existed: false }
             )
             {
                 var path = SafeTarget(fullFpDir, relativePath);
@@ -241,7 +248,11 @@ public static class FuturePinballBamProfiles
         return true;
     }
 
-    static void EnsureOriginalBackup(string fpDir, string backupDirectory, IEnumerable<string> targetFiles)
+    static void EnsureOriginalBackup(
+        string fpDir,
+        string backupDirectory,
+        IEnumerable<string> targetFiles
+    )
     {
         if (Directory.Exists(backupDirectory))
         {
@@ -319,14 +330,15 @@ public static class FuturePinballBamProfiles
     static string VrTarget(string path) =>
         Path.Combine("BAM-OpenVR", path["BAM settings for VR\\".Length..]);
 
-    static string SourcePath(string settingsRoot, string path) =>
-        Path.Combine(settingsRoot, path);
+    static string SourcePath(string settingsRoot, string path) => Path.Combine(settingsRoot, path);
 
     static string FindAioRoot(string extractedAioFolder)
     {
         if (string.IsNullOrWhiteSpace(extractedAioFolder))
         {
-            throw new InvalidOperationException("Choose the extracted Future Pinball Essentials folder.");
+            throw new InvalidOperationException(
+                "Choose the extracted Future Pinball Essentials folder."
+            );
         }
 
         var root = Path.GetFullPath(extractedAioFolder);
@@ -346,10 +358,18 @@ public static class FuturePinballBamProfiles
     }
 
     static string BackupDirectory(string fpDir) =>
-        Path.Combine(AppSettings.DataDir, "FuturePinballBamProfiles", DirectoryKey(fpDir) + ".backup");
+        Path.Combine(
+            AppSettings.DataDir,
+            "FuturePinballBamProfiles",
+            DirectoryKey(fpDir) + ".backup"
+        );
 
     static string StatePath(string fpDir) =>
-        Path.Combine(AppSettings.DataDir, "FuturePinballBamProfiles", DirectoryKey(fpDir) + ".json");
+        Path.Combine(
+            AppSettings.DataDir,
+            "FuturePinballBamProfiles",
+            DirectoryKey(fpDir) + ".json"
+        );
 
     static string RestoredPath(string fpDir) =>
         Path.Combine(
@@ -360,8 +380,11 @@ public static class FuturePinballBamProfiles
 
     static string DirectoryKey(string fpDir)
     {
-        var normalized = Path.GetFullPath(fpDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(normalized.ToUpperInvariant())));
+        var normalized = Path.GetFullPath(fpDir)
+            .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        return Convert.ToHexString(
+            SHA256.HashData(Encoding.UTF8.GetBytes(normalized.ToUpperInvariant()))
+        );
     }
 
     static string ToRelativePath(string root, string path) =>
@@ -371,14 +394,20 @@ public static class FuturePinballBamProfiles
     {
         if (Path.IsPathRooted(relativePath))
         {
-            throw new InvalidDataException("A BAM profile path must be relative to the Future Pinball folder.");
+            throw new InvalidDataException(
+                "A BAM profile path must be relative to the Future Pinball folder."
+            );
         }
 
-        var root = Path.GetFullPath(fpDir).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        var root =
+            Path.GetFullPath(fpDir).TrimEnd(Path.DirectorySeparatorChar)
+            + Path.DirectorySeparatorChar;
         var target = Path.GetFullPath(Path.Combine(root, relativePath));
         if (!target.StartsWith(root, StringComparison.OrdinalIgnoreCase))
         {
-            throw new InvalidDataException("A BAM profile path points outside the Future Pinball folder.");
+            throw new InvalidDataException(
+                "A BAM profile path points outside the Future Pinball folder."
+            );
         }
 
         return target;
@@ -413,7 +442,10 @@ public static class FuturePinballBamProfiles
             || backup.Files.Any(file =>
                 string.IsNullOrWhiteSpace(file.RelativePath)
                 || Path.IsPathRooted(file.RelativePath)
-                || file.RelativePath.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+                || file.RelativePath.Split(
+                        Path.DirectorySeparatorChar,
+                        Path.AltDirectorySeparatorChar
+                    )
                     .Any(part => part == "..")
                 || (
                     !targetFiles.Contains(file.RelativePath)
@@ -425,16 +457,26 @@ public static class FuturePinballBamProfiles
                     file.RelativePath.Equals(target, StringComparison.OrdinalIgnoreCase)
                 )
             )
-            || backup.Files.Select(file => file.RelativePath).Distinct(StringComparer.OrdinalIgnoreCase).Count()
-                != backup.Files.Count
-            || backup.Files.Where(file => file.Existed).Any(file =>
-                !File.Exists(
-                    Path.Combine(BackupDirectory(backup.FuturePinballDir), "files", file.RelativePath)
+            || backup
+                .Files.Select(file => file.RelativePath)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Count() != backup.Files.Count
+            || backup
+                .Files.Where(file => file.Existed)
+                .Any(file =>
+                    !File.Exists(
+                        Path.Combine(
+                            BackupDirectory(backup.FuturePinballDir),
+                            "files",
+                            file.RelativePath
+                        )
+                    )
                 )
-            )
         )
         {
-            throw new InvalidDataException("The saved BAM profile backup is incomplete or invalid.");
+            throw new InvalidDataException(
+                "The saved BAM profile backup is incomplete or invalid."
+            );
         }
     }
 
@@ -470,8 +512,10 @@ public static class FuturePinballBamProfiles
                 || file.Sha256.Length != 64
                 || !file.Sha256.All(Uri.IsHexDigit)
             )
-            || state.Files.Select(file => file.RelativePath).Distinct(StringComparer.OrdinalIgnoreCase).Count()
-                != targetFiles.Count
+            || state
+                .Files.Select(file => file.RelativePath)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Count() != targetFiles.Count
         )
         {
             throw new InvalidDataException("The saved BAM profile state is incomplete or invalid.");
@@ -489,7 +533,9 @@ public static class FuturePinballBamProfiles
     {
         if (!OperatingSystem.IsWindows())
         {
-            throw new PlatformNotSupportedException("Future Pinball BAM settings are Windows-only.");
+            throw new PlatformNotSupportedException(
+                "Future Pinball BAM settings are Windows-only."
+            );
         }
     }
 

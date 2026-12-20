@@ -211,7 +211,8 @@ public static class VrDmdFix
                     continue;
                 }
                 var fix = IsOldDmd(was, out _)
-                    ? now.AsSpan().SequenceEqual(Patch(was)) || now.AsSpan().SequenceEqual(Patch(was, inFront: false))
+                    ? now.AsSpan().SequenceEqual(Patch(was))
+                        || now.AsSpan().SequenceEqual(Patch(was, inFront: false))
                     : VrBackglass.IsScreenFix(was, now);
                 if (!fix)
                 {
@@ -339,7 +340,9 @@ public static class VrDmdFix
         using var ms = new MemoryStream();
         var w = new BinaryWriter(ms);
         int p = 0;
-        foreach (var r in records.Where(r => r.Tag is "IDMD" or "RSTL" || (inFront && r.Tag == "FLDB")))
+        foreach (
+            var r in records.Where(r => r.Tag is "IDMD" or "RSTL" || (inFront && r.Tag == "FLDB"))
+        )
         {
             w.Write(d, p, r.Offset - p);
             if (r == idmd)

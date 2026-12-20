@@ -154,11 +154,7 @@ public static class RomAudioBatchChecks
             !RomAudio.NeedsRecording(mm, 10) && !RomAudio.NeedsRecording(mmVariant, 10),
             "marking one ZIP set preserves a legacy verdict for another set"
         );
-        RomAudio.MarkNothing(
-            "mm_109c",
-            variantRoms,
-            10
-        );
+        RomAudio.MarkNothing("mm_109c", variantRoms, 10);
         yield return (
             !RomAudio.NeedsRecording(mm, 10)
                 && !RomAudio.NeedsRecording(mmVariant, 10)

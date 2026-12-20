@@ -344,7 +344,13 @@ static class VrBackglassChecks
         );
 
         // With VPX's B2S plugin off, a .directb2s shows nothing on the screen.
-        var b2sOff = Table(root, "screen b2s off", [Flasher("Bulb"), Screen()], [], pupBackglass: false);
+        var b2sOff = Table(
+            root,
+            "screen b2s off",
+            [Flasher("Bulb"), Screen()],
+            [],
+            pupBackglass: false
+        );
         File.WriteAllBytes(Backglasses.PathFor(b2sOff), [0]);
         results.Add(
             (
@@ -458,8 +464,7 @@ static class VrBackglassChecks
         VrDmdFix.Apply(updated);
         results.Add(
             (
-                stale
-                    && File.ReadAllBytes(VrDmdFix.BackupPath(updated)).SequenceEqual(updatedNow),
+                stale && File.ReadAllBytes(VrDmdFix.BackupPath(updated)).SequenceEqual(updatedNow),
                 "VR backglass fix: a table updated since its DMD fix gets its new version backed up, not the old one kept"
             )
         );

@@ -16,7 +16,8 @@ public static class LobbyArt
         g.B2sFiles?.Where(f => !string.IsNullOrWhiteSpace(f.ImgUrl))
             .OrderBy(f => f.Features?.Contains("FullDMD") == true)
             .Select(f => f.ImgUrl)
-            .FirstOrDefault() ?? (string.IsNullOrWhiteSpace(g.ImgUrl) ? null : g.ImgUrl);
+            .FirstOrDefault()
+        ?? (string.IsNullOrWhiteSpace(g.ImgUrl) ? null : g.ImgUrl);
 
     /// <summary>VPS game id → backglass picture url, for every game that has one.</summary>
     public static Dictionary<string, string> BackglassIndex(IEnumerable<VpsGame> games)

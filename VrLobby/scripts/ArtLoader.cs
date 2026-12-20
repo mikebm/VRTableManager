@@ -48,10 +48,12 @@ public partial class ArtLoader : Node
     readonly Dictionary<string, (int Misses, DateTime Retry)> _failed = [];
 
     /// <summary>The fallback each request last went out with (see Request).</summary>
-    readonly System.Collections.Concurrent.ConcurrentDictionary<string, string?> _triedFallback = new();
+    readonly System.Collections.Concurrent.ConcurrentDictionary<string, string?> _triedFallback =
+        new();
 
     /// <summary>The fallback each request's work actually used ("" for none).</summary>
-    readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> _usedFallback = new();
+    readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> _usedFallback =
+        new();
 
     /// <summary>How long a download may take before it counts as failed (and is tried again later).</summary>
     static readonly TimeSpan FetchTimeout = TimeSpan.FromSeconds(30);
@@ -66,7 +68,8 @@ public partial class ArtLoader : Node
     /// back panel, the .directb2s's backglass): the lobby's own folder (VrTableManager.Lobby.LobbyFiles), not the
     /// img-cache it shares with the manager for pictures from the web.
     /// </summary>
-    public static string ExtractDir => Directory.CreateDirectory(VrTableManager.Lobby.LobbyFiles.Pictures).FullName;
+    public static string ExtractDir =>
+        Directory.CreateDirectory(VrTableManager.Lobby.LobbyFiles.Pictures).FullName;
 
     /// <summary>Same key as the manager's ImageLoader: Convert.ToHexString(SHA1(url)).</summary>
     public static string CachePath(string url) =>
@@ -113,11 +116,7 @@ public partial class ArtLoader : Node
 
         // Missed a moment ago: not again yet, unless it now brings a fallback it didn't have (the catalog's picture,
         // once the catalog has loaded: a table file whose backglass was turned down has nothing else to show).
-        if (
-            _failed.TryGetValue(url, out var miss)
-            && DateTime.UtcNow < miss.Retry
-            && !newFallback
-        )
+        if (_failed.TryGetValue(url, out var miss) && DateTime.UtcNow < miss.Retry && !newFallback)
         {
             return;
         }
@@ -164,7 +163,9 @@ public partial class ArtLoader : Node
                 }
 
                 // The latest fallback asked for: one that arrived while this was on its way (the catalog loaded) counts.
-                var fb = string.IsNullOrEmpty(fallback) ? _triedFallback.GetValueOrDefault(url) : fallback;
+                var fb = string.IsNullOrEmpty(fallback)
+                    ? _triedFallback.GetValueOrDefault(url)
+                    : fallback;
                 _usedFallback[url] = fb ?? "";
                 if (img == null && !string.IsNullOrEmpty(fb))
                 {

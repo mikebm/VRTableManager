@@ -392,7 +392,9 @@ public partial class TableToysLoader : Node
                         cn,
                         cu,
                         ci,
-                        first.Image == null ? null : keys.GetValueOrDefault(first.Image, first.Image),
+                        first.Image == null
+                            ? null
+                            : keys.GetValueOrDefault(first.Image, first.Image),
                         first.Material,
                         group.Key.Lit,
                         false
@@ -566,7 +568,10 @@ public partial class TableToysLoader : Node
             // order that changed as your head moved, and popped. A fixed one instead: the lowest first.
             var rank = p.Surfaces.Count(o => Height(o) < Height(s));
             var see = mat.NextPass as StandardMaterial3D ?? mat;
-            if (see.Transparency == BaseMaterial3D.TransparencyEnum.Alpha && see.RenderPriority == 0)
+            if (
+                see.Transparency == BaseMaterial3D.TransparencyEnum.Alpha
+                && see.RenderPriority == 0
+            )
             {
                 see.RenderPriority = Math.Max(rank - 120, -120); // under the lobby's labels
             }

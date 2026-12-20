@@ -53,7 +53,9 @@ public static partial class WorldScores
                 table.Manifest.Manufacturer == "Original"
                 || table.Manifest.MatchName.Contains("(Original", StringComparison.Ordinal);
             var games = Games(list);
-            var sure = Matches(games, Names(s, table)).Select(g => (Game: g, Loose: false)).ToList();
+            var sure = Matches(games, Names(s, table))
+                .Select(g => (Game: g, Loose: false))
+                .ToList();
             // A shorter name ("TRON Legacy" for "Disney TRON Legacy") counts only when the board's ROMs are ours.
             var loose =
                 roms.Count == 0
@@ -82,7 +84,11 @@ public static partial class WorldScores
                 );
                 var (rows, theirs) = Parse(page);
                 // Two games can share a name (Stern's Batman and Data East's): the ROMs tell them apart.
-                if (guess ? !SameGame(roms, theirs) : roms.Count > 0 && theirs.Count > 0 && !SameGame(roms, theirs))
+                if (
+                    guess
+                        ? !SameGame(roms, theirs)
+                        : roms.Count > 0 && theirs.Count > 0 && !SameGame(roms, theirs)
+                )
                 {
                     continue;
                 }
@@ -112,7 +118,10 @@ public static partial class WorldScores
         }
     }
 
-    internal static async Task<string> Download(string url, IReadOnlyDictionary<string, string>? form)
+    internal static async Task<string> Download(
+        string url,
+        IReadOnlyDictionary<string, string>? form
+    )
     {
         using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(15));
         using var response =
@@ -128,7 +137,9 @@ public static partial class WorldScores
     {
         var board = Board().Match(html);
         return board.Success
-            && (!board.Value.Contains("<td", StringComparison.Ordinal) || Parse(html).Rows.Count > 0);
+            && (
+                !board.Value.Contains("<td", StringComparison.Ordinal) || Parse(html).Rows.Count > 0
+            );
     }
 
     /// <summary>The copy on disk while it's fresh, else a new one; an old copy serves when the site doesn't.</summary>
@@ -262,7 +273,11 @@ public static partial class WorldScores
     }
 
     /// <summary>"Batman (66 Premium) (Stern 2016)": "Batman (Stern)", "Batman 66", "Batman".</summary>
-    public static IEnumerable<string> Names(string tableName, string? maker = null, int? year = null)
+    public static IEnumerable<string> Names(
+        string tableName,
+        string? maker = null,
+        int? year = null
+    )
     {
         var name = tableName.Split('(')[0].Trim();
         var notes = Note().Matches(tableName).Select(m => m.Groups[1].Value.Trim()).ToList();

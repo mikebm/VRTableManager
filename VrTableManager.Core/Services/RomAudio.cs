@@ -312,10 +312,7 @@ public static partial class RomAudio
     {
         Directory.CreateDirectory(CacheDir);
         var fingerprint = Fingerprint(romsFolder);
-        File.WriteAllText(
-            NoneFor(rom, fingerprint),
-            $"seconds={ClampSeconds(seconds)}\n"
-        );
+        File.WriteAllText(NoneFor(rom, fingerprint), $"seconds={ClampSeconds(seconds)}\n");
         ClearLegacyNothingFor(rom, fingerprint);
     }
 
@@ -355,8 +352,8 @@ public static partial class RomAudio
             : MaxFailedAttempts;
     }
 
-    static bool FailedTwice(string rom, string romsFolder)
-        => FailedAttempts(rom, romsFolder) >= MaxFailedAttempts;
+    static bool FailedTwice(string rom, string romsFolder) =>
+        FailedAttempts(rom, romsFolder) >= MaxFailedAttempts;
 
     /// <summary>The ROM zips beside a table, as names, sizes and dates: changes when one is added or replaced.</summary>
     internal static string Fingerprint(string romsFolder)

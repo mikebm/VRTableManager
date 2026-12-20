@@ -276,10 +276,16 @@ public static partial class PinemhiRomless
         && ClearLastScore().IsMatch(script)
         && !LoadLastScore().IsMatch(script);
 
-    [GeneratedRegex(@"^[ \t]*Dim[ \t]+LastScore[ \t]*\(", RegexOptions.IgnoreCase | RegexOptions.Multiline)]
+    [GeneratedRegex(
+        @"^[ \t]*Dim[ \t]+LastScore[ \t]*\(",
+        RegexOptions.IgnoreCase | RegexOptions.Multiline
+    )]
     private static partial Regex DimLastScore();
 
-    [GeneratedRegex(@"^[ \t]*LastScore\(\w+\)[ \t]*=[ \t]*0\b", RegexOptions.IgnoreCase | RegexOptions.Multiline)]
+    [GeneratedRegex(
+        @"^[ \t]*LastScore\(\w+\)[ \t]*=[ \t]*0\b",
+        RegexOptions.IgnoreCase | RegexOptions.Multiline
+    )]
     private static partial Regex ClearLastScore();
 
     [GeneratedRegex(@"LastScore\([^)]*\)[ \t]*=[^\r\n']*LoadValue", RegexOptions.IgnoreCase)]

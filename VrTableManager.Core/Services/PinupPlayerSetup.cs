@@ -6,8 +6,7 @@ namespace VrTableManager.Services;
 /// <summary>Installs the official standalone PinUP Player package without installing PinUP Popper.</summary>
 public static class PinupPlayerSetup
 {
-    const string ArchiveUrl =
-        "https://www.nailbuster.com/updatesv15/PinUPPlayer_v150_2025.zip";
+    const string ArchiveUrl = "https://www.nailbuster.com/updatesv15/PinUPPlayer_v150_2025.zip";
     const string SystemFolderName = "PinUPSystem";
 
     public static string DefaultSystemDir =>
@@ -17,8 +16,7 @@ public static class PinupPlayerSetup
             SystemFolderName
         );
 
-    public static string PupVideosDir(string systemDir) =>
-        Path.Combine(systemDir, "PUPVideos");
+    public static string PupVideosDir(string systemDir) => Path.Combine(systemDir, "PUPVideos");
 
     public static string? FindSystemDir(AppSettings settings)
     {
@@ -46,10 +44,9 @@ public static class PinupPlayerSetup
 
         if (!string.IsNullOrWhiteSpace(settings.FpDir))
         {
-            var fpParent = Path.GetDirectoryName(settings.FpDir.TrimEnd(
-                Path.DirectorySeparatorChar,
-                Path.AltDirectorySeparatorChar
-            ));
+            var fpParent = Path.GetDirectoryName(
+                settings.FpDir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+            );
             if (!string.IsNullOrWhiteSpace(fpParent))
             {
                 candidates.Add(Path.Combine(fpParent, SystemFolderName));
@@ -57,7 +54,12 @@ public static class PinupPlayerSetup
         }
 
         candidates.Add(DefaultSystemDir);
-        candidates.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), SystemFolderName));
+        candidates.Add(
+            Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+                SystemFolderName
+            )
+        );
         if (OperatingSystem.IsWindows())
         {
             candidates.Add(@"C:\PinUPSystem");
@@ -129,14 +131,8 @@ public static class PinupPlayerSetup
             );
         }
 
-        var archivePath = Path.Combine(
-            Path.GetTempPath(),
-            $"PinUPPlayer-{Guid.NewGuid():N}.zip"
-        );
-        var stagingDir = Path.Combine(
-            Path.GetTempPath(),
-            $"PinUPPlayer-{Guid.NewGuid():N}"
-        );
+        var archivePath = Path.Combine(Path.GetTempPath(), $"PinUPPlayer-{Guid.NewGuid():N}.zip");
+        var stagingDir = Path.Combine(Path.GetTempPath(), $"PinUPPlayer-{Guid.NewGuid():N}");
         try
         {
             status?.Invoke("Downloading the official PinUP Player-only package…");
@@ -155,17 +151,20 @@ public static class PinupPlayerSetup
             InstallSystemFiles(Path.Combine(stagingDir, SystemFolderName), fullSystemDir);
 
             var registerScript = Path.Combine(fullSystemDir, "PinUpPlayerRegister.bat");
-            status?.Invoke("Starting PinUP Player registration and display setup (Windows will request administrator approval)…");
-            using var registration = Process.Start(
-                new ProcessStartInfo
-                {
-                    FileName = Environment.GetEnvironmentVariable("ComSpec") ?? "cmd.exe",
-                    Arguments = $"/c \"\"{registerScript}\"\"",
-                    WorkingDirectory = fullSystemDir,
-                    UseShellExecute = true,
-                    Verb = "runas",
-                }
-            ) ?? throw new InvalidOperationException("PinUP Player registration didn't start.");
+            status?.Invoke(
+                "Starting PinUP Player registration and display setup (Windows will request administrator approval)…"
+            );
+            using var registration =
+                Process.Start(
+                    new ProcessStartInfo
+                    {
+                        FileName = Environment.GetEnvironmentVariable("ComSpec") ?? "cmd.exe",
+                        Arguments = $"/c \"\"{registerScript}\"\"",
+                        WorkingDirectory = fullSystemDir,
+                        UseShellExecute = true,
+                        Verb = "runas",
+                    }
+                ) ?? throw new InvalidOperationException("PinUP Player registration didn't start.");
             await FuturePinballSetup.WaitForInstallerAsync(registration, ct);
             if (registration.ExitCode != 0)
             {
@@ -192,8 +191,8 @@ public static class PinupPlayerSetup
         try
         {
             using var archive = ZipFile.OpenRead(archivePath);
-            var entries = archive.Entries
-                .Select(entry => entry.FullName.Replace('\\', '/'))
+            var entries = archive
+                .Entries.Select(entry => entry.FullName.Replace('\\', '/'))
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
             return entries.Contains("PinUPSystem/PinUpPlayer.exe")
                 && entries.Contains("PinUPSystem/PinUpPlayerRegister.bat")
@@ -218,21 +217,21 @@ public static class PinupPlayerSetup
         }
 
         Directory.CreateDirectory(systemDir);
-        foreach (var directory in Directory.EnumerateDirectories(
-            sourceDir,
-            "*",
-            SearchOption.AllDirectories
-        ))
+        foreach (
+            var directory in Directory.EnumerateDirectories(
+                sourceDir,
+                "*",
+                SearchOption.AllDirectories
+            )
+        )
         {
             var relative = Path.GetRelativePath(sourceDir, directory);
             Directory.CreateDirectory(Path.Combine(systemDir, relative));
         }
 
-        foreach (var sourceFile in Directory.EnumerateFiles(
-            sourceDir,
-            "*",
-            SearchOption.AllDirectories
-        ))
+        foreach (
+            var sourceFile in Directory.EnumerateFiles(sourceDir, "*", SearchOption.AllDirectories)
+        )
         {
             var relative = Path.GetRelativePath(sourceDir, sourceFile);
             var destinationFile = Path.Combine(systemDir, relative);
@@ -272,10 +271,8 @@ public static class PinupPlayerSetup
             return false;
         }
 
-        var fullRoot = Path.GetFullPath(root).TrimEnd(
-            Path.DirectorySeparatorChar,
-            Path.AltDirectorySeparatorChar
-        );
+        var fullRoot = Path.GetFullPath(root)
+            .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         return string.Equals(path, fullRoot, StringComparison.OrdinalIgnoreCase)
             || path.StartsWith(
                 fullRoot + Path.DirectorySeparatorChar,

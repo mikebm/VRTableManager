@@ -11,12 +11,13 @@ public sealed class ArchivePasswordRequiredException(
     string archivePath,
     bool incorrect = false,
     Exception? innerException = null
-) : Exception(
-    incorrect
-        ? $"The password for {Path.GetFileName(archivePath)} was not accepted."
-        : $"{Path.GetFileName(archivePath)} is password-protected.",
-    innerException
 )
+    : Exception(
+        incorrect
+            ? $"The password for {Path.GetFileName(archivePath)} was not accepted."
+            : $"{Path.GetFileName(archivePath)} is password-protected.",
+        innerException
+    )
 {
     public string ArchivePath { get; } = archivePath;
     public bool IncorrectPassword { get; } = incorrect;
@@ -1713,7 +1714,8 @@ public static class TableInstaller
                         && password != null
                         && e is (InvalidDataException or InvalidOperationException)
                     )
-                ))
+                )
+            )
         {
             throw new ArchivePasswordRequiredException(archivePath, password != null, e);
         }
@@ -1759,8 +1761,9 @@ public static class TableInstaller
     }
 
     static bool IsPasswordFailure(Exception e) =>
-        e is System.Security.Cryptography.CryptographicException
-            or SharpCompress.Common.CryptographicException
+        e
+            is System.Security.Cryptography.CryptographicException
+                or SharpCompress.Common.CryptographicException
         || e.Message.Contains("password", StringComparison.OrdinalIgnoreCase)
         || e.Message.Contains("encrypted", StringComparison.OrdinalIgnoreCase);
 

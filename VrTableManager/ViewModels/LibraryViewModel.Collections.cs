@@ -288,7 +288,11 @@ public sealed partial class LibraryViewModel
                 _refillingChoices = true;
                 try
                 {
-                    InstalledCollectionChoice = RememberedOption(InstalledCollections, r.Kind, r.Name);
+                    InstalledCollectionChoice = RememberedOption(
+                        InstalledCollections,
+                        r.Kind,
+                        r.Name
+                    );
                 }
                 finally
                 {

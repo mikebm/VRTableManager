@@ -304,10 +304,9 @@ public static class CabinetKit
     /// </summary>
     public static Backbox BuildBackbox(Aabb box, float? aspect)
     {
-        var a =
-            aspect is > 0.2f and < 5f
-                ? Mathf.Snapped(aspect.Value, 0.01f)
-                : Mathf.Snapped(box.Size.X / box.Size.Y, 0.01f);
+        var a = aspect is > 0.2f and < 5f
+            ? Mathf.Snapped(aspect.Value, 0.01f)
+            : Mathf.Snapped(box.Size.X / box.Size.Y, 0.01f);
         var key = (box, a);
         if (BackboxCache.TryGetValue(key, out var made))
         {

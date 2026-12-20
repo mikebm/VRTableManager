@@ -276,7 +276,8 @@ public sealed class LobbyState
         }
     }
 
-    static JsonObject? ReadObject(string path) => JsonNode.Parse(File.ReadAllText(path)) as JsonObject;
+    static JsonObject? ReadObject(string path) =>
+        JsonNode.Parse(File.ReadAllText(path)) as JsonObject;
 
     public void Save()
     {
