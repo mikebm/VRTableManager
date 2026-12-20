@@ -596,6 +596,100 @@ public static partial class PupPackOptions
     }
 
     /// <summary>
+    /// For VR: a screens.pup whose DMD (screen 1) is drawn onto another screen, with screen 5 off, has its DMD
+    /// drawn on screen 5 instead and screen 5 turned on as the FullDMD. That's the display the cabinet's DMD shows
+    /// (VrDmdFix). Null when it has no such DMD, or screen 5 is in use.
+    /// </summary>
+    public static string? WithDmdOnFullDmd(string screens)
+    {
+        var lines = screens.Split('\n');
+        int? dmd = null,
+            five = null;
+        for (var i = 0; i < lines.Length; i++)
+        {
+            var cols = CsvFields(lines[i].TrimEnd('\r'));
+            if (cols.Count < 6)
+            {
+                continue;
+            }
+
+            if (cols[0].Trim() == "1")
+            {
+                var target = cols.Count > 7 ? cols[7].Split(',')[0].Trim() : "";
+                if (
+                    cols[5].Trim().ToLowerInvariant() is not ("" or "off" or "musiconly")
+                    && target.Length > 0
+                    && target is not ("0" or "1" or "3" or "5") // not its own, the topper's, the playfield's or the FullDMD
+                )
+                {
+                    dmd = i;
+                }
+            }
+            else if (cols[0].Trim() == "5")
+            {
+                if (
+                    !cols[5].Trim().Equals("off", StringComparison.OrdinalIgnoreCase)
+                    || (cols.Count > 7 && cols[7].Trim().Length > 0)
+                )
+                {
+                    return null;
+                }
+                five = i;
+            }
+        }
+        if (dmd is not { } d || five is not { } f)
+        {
+            return null;
+        }
+
+        lines[d] = SetField(lines[d], 7, "5,0,0,100,100");
+        lines[f] = SetField(SetField(SetField(lines[f], 1, "FullDMD"), 5, "ForceBack"), 7, "");
+        return string.Join("\n", lines);
+    }
+
+    /// <summary>Whether the pack's playlists or triggers use screen 5 (its videos would then show on the FullDMD). Unreadable counts as used.</summary>
+    static bool UsesScreenFive(string pack)
+    {
+        try
+        {
+            foreach (var name in new[] { "playlists.pup", "triggers.pup" })
+            {
+                var file = Path.Combine(pack, name);
+                if (!File.Exists(file))
+                {
+                    continue;
+                }
+
+                var col = -1;
+                foreach (var line in File.ReadLines(file))
+                {
+                    var cols = CsvFields(line.TrimEnd('\r'));
+                    if (col < 0)
+                    {
+                        col = cols.FindIndex(c =>
+                            c.Trim().Equals("ScreenNum", StringComparison.OrdinalIgnoreCase)
+                        );
+                        if (col < 0)
+                        {
+                            break;
+                        }
+                        continue;
+                    }
+                    if (col < cols.Count && cols[col].Trim() == "5")
+                    {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return true;
+        }
+    }
+
+    /// <summary>
     /// The pack's layouts: .bat files at its top that copy .pup files (EditThisPuPPack.bat and the like don't),
     /// and the folders in its options folder. A layout's files are the folder of the same name, or the folder
     /// its .bat copies from.
@@ -752,6 +846,9 @@ public static partial class PupPackOptions
     /// </summary>
     public const string FrameMarker = ".vrtm-frame";
 
+    /// <summary>The pack's screens.pup from before its DMD was moved onto the FullDMD (<see cref="WithDmdOnFullDmd"/>).</summary>
+    public const string DmdMarker = ".vrtm-dmd";
+
     static readonly string[] PictureFiles = [".png", ".jpg", ".jpeg", ".bmp", ".gif"];
 
     /// <summary>
@@ -766,10 +863,15 @@ public static partial class PupPackOptions
     /// The same pass turns off a FullDMD backdrop the pack's layout strands on the backglass
     /// (<see cref="WithoutStrandedBackdrop"/>).
     /// </para>
+    /// <para>
+    /// With <paramref name="dmdOnScoreView"/> true, a DMD the pack draws onto the backglass is moved to the FullDMD
+    /// (<see cref="WithDmdOnFullDmd"/>), once per pack (<see cref="DmdMarker"/>).
+    /// </para>
     /// </summary>
-    public static List<string> DropCabinetFrames(string pupDir)
+    public static List<string> DropCabinetFrames(string pupDir, Func<bool>? dmdOnScoreView = null)
     {
         var done = new List<string>();
+        bool? scoreView = null; // asked once: it opens the table file
         try
         {
             if (!Directory.Exists(pupDir))
@@ -780,11 +882,7 @@ public static partial class PupPackOptions
             foreach (var pack in PupPacks.PackRoots(pupDir))
             {
                 var file = Path.Combine(pack, "screens.pup");
-                if (
-                    !File.Exists(file)
-                    || File.Exists(Path.Combine(pack, FrameMarker))
-                    || File.Exists(Path.Combine(pack, DesktopMarker))
-                )
+                if (!File.Exists(file) || File.Exists(Path.Combine(pack, DesktopMarker)))
                 {
                     continue;
                 }
@@ -792,16 +890,38 @@ public static partial class PupPackOptions
                 // Byte for byte (Latin-1 maps every byte to one char and back): the pack's text may be in any
                 // 8-bit code page, and the lines left alone keep their bytes.
                 var text = File.ReadAllText(file, System.Text.Encoding.Latin1);
-                var unframed = WithoutCabinetFrame(text);
-                if ((WithoutStrandedBackdrop(unframed ?? text) ?? unframed) is not { } plain)
+                var changedPack = false;
+                if (!File.Exists(Path.Combine(pack, FrameMarker)))
                 {
-                    continue;
+                    var unframed = WithoutCabinetFrame(text);
+                    if ((WithoutStrandedBackdrop(unframed ?? text) ?? unframed) is { } plain)
+                    {
+                        // The original first: if the write fails, the marker still says it was tried, and holds the original.
+                        File.Copy(file, Path.Combine(pack, FrameMarker), overwrite: true);
+                        File.WriteAllText(file, plain, System.Text.Encoding.Latin1);
+                        text = plain;
+                        changedPack = true;
+                    }
                 }
 
-                // The original first: if the write fails, the marker still says it was tried, and holds the original.
-                File.Copy(file, Path.Combine(pack, FrameMarker), overwrite: true);
-                File.WriteAllText(file, plain, System.Text.Encoding.Latin1);
-                done.Add(Path.GetFileName(pack));
+                // A DMD drawn onto the backglass moves to the FullDMD, but only once the table's DMD display shows
+                // Score View (the VR display fix); before that the DMD would go missing from the backglass too.
+                // Its own marker, so a frame dropped earlier doesn't stop it.
+                if (
+                    !File.Exists(Path.Combine(pack, DmdMarker))
+                    && WithDmdOnFullDmd(text) is { } moved
+                    && !UsesScreenFive(pack)
+                    && (scoreView ??= dmdOnScoreView?.Invoke() == true)
+                )
+                {
+                    File.Copy(file, Path.Combine(pack, DmdMarker), overwrite: true);
+                    File.WriteAllText(file, moved, System.Text.Encoding.Latin1);
+                    changedPack = true;
+                }
+                if (changedPack)
+                {
+                    done.Add(Path.GetFileName(pack));
+                }
             }
         }
         catch (Exception) { } // a pack it can't change just plays as it is

@@ -127,7 +127,14 @@ public class VrDmdFixTests
                 "PuP DMD fix: the original is kept as .vpx.dmdfix.bak (not a second .vpx table) and no temp file is left"
             )
         );
+        var showsScoreView = VrDmdFix.HasScoreViewDmd(vpx);
         VrDmdFix.Undo(vpx);
+        results.Add(
+            (
+                showsScoreView && !VrDmdFix.HasScoreViewDmd(vpx),
+                "PuP DMD fix: a fixed table is recognised as showing Score View, an unfixed one isn't"
+            )
+        );
         results.Add(
             (
                 Item(vpx, 1).SequenceEqual(pupDmd) && !VrDmdFix.HasBackup(vpx),

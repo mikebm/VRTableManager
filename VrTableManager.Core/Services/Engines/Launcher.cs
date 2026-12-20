@@ -352,10 +352,15 @@ public static class Launcher
                         );
                     }
                     // After the layout: the VR cabinet has speakers of its own.
-                    foreach (var pack in PupPackOptions.DropCabinetFrames(pupDir))
+                    foreach (
+                        var pack in PupPackOptions.DropCabinetFrames(
+                            pupDir,
+                            () => VrDmdFix.HasScoreViewDmd(tablePath)
+                        )
+                    )
                     {
                         PlaySession.Log(
-                            $"{Path.GetFileName(tablePath)}: PuP pack's speaker-panel frame or stranded FullDMD backdrop turned off ({pack}; its screens.pup is in {PupPackOptions.FrameMarker})"
+                            $"{Path.GetFileName(tablePath)}: PuP pack's screens.pup changed for the VR cabinet: speaker-panel frame or stranded FullDMD backdrop turned off, or DMD moved to the FullDMD ({pack}; the originals are in {PupPackOptions.FrameMarker} and {PupPackOptions.DmdMarker})"
                         );
                     }
                 }
