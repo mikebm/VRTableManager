@@ -316,10 +316,8 @@ local function build(map)
         say("intro cabinet failed: " .. tostring(placed))
     end
     if ok and placed then
-        -- The intro cabinet has its own speaker panel and sides where the table's are.
-        for _, name in ipairs({ "backbox", "cabinet_frames", "cabinet_sidewall_left", "cabinet_sidewall_right" }) do
-            try(function() parts[name]:SetVisibility(false, false) end)
-        end
+        -- The intro cabinet has its own speaker panel where the table's floats. The table's textured sides stay.
+        try(function() parts.backbox:SetVisibility(false, false) end)
         return
     end
     frame(parts, playfield, head)
