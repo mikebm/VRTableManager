@@ -40,7 +40,13 @@ public sealed class PlayStats
         {
             return Path.GetFullPath(tablePath);
         }
-        catch
+        catch (Exception e)
+            when (e
+                    is ArgumentException
+                        or NotSupportedException
+                        or IOException
+                        or System.Security.SecurityException
+            )
         {
             return tablePath;
         }

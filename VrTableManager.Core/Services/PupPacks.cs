@@ -361,7 +361,7 @@ public static class PupPacks
             {
                 Directory.Delete(staging, true);
             }
-            catch { }
+            catch { } // best-effort cleanup of a temp leftover
         }
     }
 
@@ -468,7 +468,7 @@ public static class PupPacks
             {
                 Directory.Delete(staging, true);
             }
-            catch { }
+            catch { } // best-effort cleanup of a temp leftover
         }
     }
 

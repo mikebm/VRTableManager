@@ -64,7 +64,7 @@ public static class SafeFile
                 {
                     File.Delete(tmp);
                 }
-                catch { }
+                catch { } // cleanup while the real error is rethrown
                 throw;
             }
         }

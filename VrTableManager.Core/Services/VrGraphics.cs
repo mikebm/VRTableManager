@@ -378,7 +378,7 @@ public static class MetaAsw
                 {
                     p.Kill();
                 }
-                catch { }
+                catch { } // already gone
                 return false;
             }
             return p.ExitCode == 0;
@@ -393,7 +393,7 @@ public static class MetaAsw
             {
                 File.Delete(script);
             }
-            catch { }
+            catch { } // best-effort cleanup of a temp leftover
         }
     }
 }

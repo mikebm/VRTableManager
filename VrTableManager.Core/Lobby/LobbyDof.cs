@@ -240,7 +240,8 @@ public static class LobbyDof
                     )
                 );
         }
-        catch
+        catch (Exception e)
+            when (e is IOException or UnauthorizedAccessException or ArgumentException) // ArgumentException: an empty or malformed folder from DOF's config
         {
             return false; // unreadable: as good as none
         }

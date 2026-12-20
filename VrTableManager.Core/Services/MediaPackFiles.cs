@@ -107,7 +107,7 @@ public static class MediaPackFiles
                 {
                     File.Delete(tmp);
                 }
-                catch { }
+                catch { } // best-effort cleanup of a temp leftover
             }
         }
         return null;
@@ -144,7 +144,7 @@ public static class MediaPackFiles
             {
                 File.Delete(tmp);
             }
-            catch { }
+            catch { } // best-effort cleanup of a temp leftover
         }
     }
 
@@ -169,7 +169,7 @@ public static class MediaPackFiles
             {
                 File.Delete(Path);
             }
-            catch { }
+            catch { } // best-effort cleanup of a temp leftover
         }
     }
 

@@ -273,7 +273,7 @@ public static class IniFile
             {
                 File.Delete(temp);
             }
-            catch { }
+            catch { } // cleanup while the real error is rethrown
             throw;
         }
     }

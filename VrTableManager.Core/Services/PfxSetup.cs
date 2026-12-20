@@ -90,7 +90,8 @@ public static partial class PfxSetup
                 }
             }
         }
-        catch
+        catch (Exception e)
+            when (e is IOException or UnauthorizedAccessException or ArgumentException) // ArgumentException: an empty or malformed install folder in a store manifest
         { /* unreadable folder: use the default */
         }
         return null;
@@ -271,7 +272,7 @@ public static partial class PfxSetup
             {
                 Directory.Delete(tmp, true);
             }
-            catch { }
+            catch { } // best-effort cleanup of a temp leftover
         }
     }
 

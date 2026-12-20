@@ -527,7 +527,7 @@ public static partial class RomAudio
             {
                 Directory.Delete(scratch, true);
             }
-            catch { }
+            catch { } // best-effort cleanup of a temp leftover
         }
     }
 
@@ -537,7 +537,7 @@ public static partial class RomAudio
         {
             File.Delete(file);
         }
-        catch { }
+        catch { } // best-effort cleanup of a temp leftover
     }
 
     static bool PathsEqual(string a, string b) =>

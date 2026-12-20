@@ -799,7 +799,7 @@ public static class RomInstaller
                 {
                     Directory.Delete(tmp, true);
                 }
-                catch { }
+                catch { } // best-effort cleanup of a temp leftover
             }
         }
 
@@ -881,7 +881,7 @@ public static class RomInstaller
                     {
                         Directory.Delete(tmp, true);
                     }
-                    catch { }
+                    catch { } // best-effort cleanup of a temp leftover
                 }
             }
         }

@@ -106,7 +106,7 @@ public static class LobbyFiles
                     PicturePrefixes.Any(p => name.StartsWith(p, StringComparison.OrdinalIgnoreCase))
             );
         }
-        catch
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             // A cache that stays where it was is read again when needed: never worth stopping for.
         }

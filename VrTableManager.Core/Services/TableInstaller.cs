@@ -112,7 +112,13 @@ public static class TableInstaller
                 ? JsonSerializer.Deserialize<InstallMarker>(File.ReadAllText(p))
                 : null;
         }
-        catch
+        catch (Exception e)
+            when (e
+                    is IOException
+                        or UnauthorizedAccessException
+                        or JsonException
+                        or NotSupportedException
+            )
         {
             return null;
         }
@@ -522,7 +528,7 @@ public static class TableInstaller
             {
                 Directory.Delete(staging, true);
             }
-            catch { }
+            catch { } // best-effort cleanup of a temp leftover
         }
     }
 
@@ -923,7 +929,7 @@ public static class TableInstaller
                     File.Copy(yourIni, tableIni + ".yours", overwrite: true);
                     putBack = true;
                 }
-                catch { }
+                catch { } // the copy beside the table failed too: the one in Temp stays
             }
             if (yourIni != null && putBack)
             {
@@ -931,7 +937,7 @@ public static class TableInstaller
                 {
                     File.Delete(yourIni);
                 }
-                catch { }
+                catch { } // best-effort cleanup of a temp leftover
             }
         }
 
@@ -1601,7 +1607,13 @@ public static class TableInstaller
                 ? JsonSerializer.Deserialize<TableManifest>(File.ReadAllText(path))
                 : null;
         }
-        catch
+        catch (Exception e)
+            when (e
+                    is IOException
+                        or UnauthorizedAccessException
+                        or JsonException
+                        or NotSupportedException
+            )
         {
             return null;
         }

@@ -42,7 +42,7 @@ public static class DiskUsage
                 )
                 .Sum(f => f.Length);
         }
-        catch
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             return 0;
         }
@@ -115,7 +115,7 @@ public static class AppFolders
                 );
             }
         }
-        catch
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         { /* list what we could */
         }
         return dirs;
@@ -199,7 +199,7 @@ public static class AppFolders
                     File.Delete(f);
                     freed += len;
                 }
-                catch { }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // in use or gone: passed over
             }
 
             foreach (var d in Directory.EnumerateDirectories(dir))
@@ -221,7 +221,7 @@ public static class AppFolders
                     Directory.Delete(d, true);
                     freed += len;
                 }
-                catch { }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // in use or gone: passed over
             }
         }
         return freed;
@@ -259,7 +259,7 @@ public static class VpxLog
                 );
             }
         }
-        catch { }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // no log folder to read
         return candidates.OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault();
     }
 
@@ -294,7 +294,7 @@ public static class VpxLog
             using var sr = new StreamReader(fs);
             lines = sr.ReadToEnd().Split('\n').Select(l => l.TrimEnd('\r')).ToList();
         }
-        catch
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             return null;
         }
@@ -485,7 +485,7 @@ public static class Backup
             {
                 File.Delete(tmp);
             }
-            catch { }
+            catch { } // best-effort cleanup of a temp leftover
             throw;
         }
     }
@@ -632,7 +632,7 @@ public static class Backup
                 {
                     File.Delete(tmp);
                 }
-                catch { }
+                catch { } // cleanup while the real error is rethrown
                 throw;
             }
             SafeFile.MoveReplacing(tmp, dest); // tried again a moment while it's open; the tmp never left behind

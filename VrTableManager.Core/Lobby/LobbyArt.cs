@@ -199,7 +199,7 @@ public static class LobbyArt
                 .ThenBy(f => f, StringComparer.OrdinalIgnoreCase)
                 .FirstOrDefault();
         }
-        catch
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             return null;
         }

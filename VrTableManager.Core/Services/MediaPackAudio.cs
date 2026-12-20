@@ -340,7 +340,7 @@ public static class MediaPackAudio
             {
                 File.Delete(output);
             }
-            catch { }
+            catch { } // best-effort cleanup of a temp leftover
         }
     }
 
@@ -388,7 +388,7 @@ public static class MediaPackAudio
                         {
                             File.Delete(tmp);
                         }
-                        catch { }
+                        catch { } // best-effort cleanup of a temp leftover
                     }
                 }
             }
@@ -426,7 +426,7 @@ public static class MediaPackAudio
                     {
                         File.Delete(tmp);
                     }
-                    catch { }
+                    catch { } // best-effort cleanup of a temp leftover
                 }
             }
         }

@@ -218,7 +218,7 @@ public static partial class VrBackglass
                 "the script never ran the block (VPX didn't play the script copy, or the script stopped before it)"
             );
         }
-        catch (Exception) { }
+        catch (Exception) { } // the report is only a hint
     }
 
     /// <summary>The block's report from the last launch, removed once read; null when there's none. Never throws.</summary>

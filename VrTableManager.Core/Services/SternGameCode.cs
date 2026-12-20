@@ -215,7 +215,7 @@ public static partial class SternGameCode
                 {
                     Directory.Delete(work, true);
                 }
-                catch { }
+                catch { } // best-effort cleanup of a temp leftover
             }
         }
         return null;

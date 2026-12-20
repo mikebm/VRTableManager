@@ -61,7 +61,13 @@ public sealed class PlayStatus
                 ? JsonSerializer.Deserialize<PlayStatus>(text)
                 : null;
         }
-        catch
+        catch (Exception e)
+            when (e
+                    is IOException
+                        or UnauthorizedAccessException
+                        or JsonException
+                        or NotSupportedException
+            )
         {
             return null;
         }
@@ -73,6 +79,6 @@ public sealed class PlayStatus
         {
             File.Delete(path);
         }
-        catch { }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 }

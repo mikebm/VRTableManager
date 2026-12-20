@@ -27,7 +27,7 @@ public static partial class TempLeftovers
             dirs = Directory.EnumerateDirectories(temp, "vrtm-*").ToList();
             files = Directory.EnumerateFiles(temp, "vrtm-*").ToList();
         }
-        catch (Exception)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             return 0; // Temp unreadable: nothing to do
         }
@@ -44,7 +44,7 @@ public static partial class TempLeftovers
                     freed += size;
                 }
             }
-            catch (Exception) { } // in use or gone: passed over (what could go, went)
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // in use or gone: passed over (what could go, went)
         }
         foreach (var file in files)
         {
@@ -60,7 +60,7 @@ public static partial class TempLeftovers
                     freed += size;
                 }
             }
-            catch (Exception) { }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // in use or gone: passed over
         }
         return freed;
     }

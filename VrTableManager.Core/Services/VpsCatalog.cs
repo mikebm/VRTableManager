@@ -44,7 +44,13 @@ public static class VpsCatalog
             using var stream = File.OpenRead(path);
             return JsonSerializer.Deserialize<List<VpsGame>>(stream, Json);
         }
-        catch
+        catch (Exception e)
+            when (e
+                    is IOException
+                        or UnauthorizedAccessException
+                        or JsonException
+                        or NotSupportedException
+            )
         {
             return null;
         }

@@ -122,7 +122,13 @@ public sealed class LobbyState
                 s = JsonSerializer.Deserialize<LobbyState>(File.ReadAllText(path)) ?? s;
             }
         }
-        catch
+        catch (Exception e)
+            when (e
+                    is IOException
+                        or UnauthorizedAccessException
+                        or JsonException
+                        or NotSupportedException
+            )
         { /* corrupt: start fresh */
         }
         if (s.View is not ("ring" or "wall"))
@@ -211,7 +217,7 @@ public sealed class LobbyState
                 ? File.GetLastWriteTimeUtc(CollectionsPath)
                 : default;
         }
-        catch
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             return false;
         }
@@ -289,7 +295,7 @@ public sealed class LobbyState
             File.WriteAllText(Path, JsonSerializer.Serialize(this, JsonDefaults.Indented));
             _filePassthrough = Passthrough;
         }
-        catch
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         { /* not worth interrupting VR over */
         }
     }
@@ -307,7 +313,7 @@ public sealed class LobbyState
         {
             stamp = File.Exists(StatsPath) ? File.GetLastWriteTimeUtc(StatsPath) : default;
         }
-        catch
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             return false;
         }
@@ -383,7 +389,7 @@ public sealed class LobbyState
         {
             _statsStamp = File.Exists(StatsPath) ? File.GetLastWriteTimeUtc(StatsPath) : default;
         }
-        catch
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         { /* the next check reads it again: no harm */
         }
     }

@@ -264,7 +264,7 @@ public static class HighScores
                 );
                 classic = key?.GetValue("nvram_directory") as string;
             }
-            catch { }
+            catch { } // no such registry value: the other folders are tried
         }
         if (!string.IsNullOrWhiteSpace(classic))
         {
@@ -355,7 +355,7 @@ public static class HighScores
                 }
             }
         }
-        catch { }
+        catch { } // nothing readable: what was found stays
         return result;
     }
 

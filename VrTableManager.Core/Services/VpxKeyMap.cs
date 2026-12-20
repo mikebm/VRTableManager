@@ -720,7 +720,7 @@ public static class VpxKeyMap
                         File.WriteAllBytes(file, before);
                     }
                 }
-                catch { }
+                catch { } // cleanup while the real error is rethrown
             }
             throw;
         }

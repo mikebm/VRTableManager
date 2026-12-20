@@ -183,7 +183,7 @@ public static class LobbyVideo
                     Directory.Delete(_staging, true);
                 }
             }
-            catch { }
+            catch { } // best-effort cleanup of a temp leftover
         }
     }
 
@@ -453,7 +453,7 @@ public static class LobbyVideo
             {
                 proc.Kill(entireProcessTree: true);
             }
-            catch { }
+            catch { } // already gone
             if (ct.IsCancellationRequested)
             {
                 throw;

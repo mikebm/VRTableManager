@@ -102,7 +102,13 @@ public sealed class PendingDownloads
                     ?? [];
             }
         }
-        catch
+        catch (Exception e)
+            when (e
+                    is IOException
+                        or UnauthorizedAccessException
+                        or JsonException
+                        or NotSupportedException
+            )
         { /* corrupt: start empty */
         }
         return [];
@@ -115,7 +121,7 @@ public sealed class PendingDownloads
             Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
             SafeFile.WriteAllText(_path, JsonSerializer.Serialize(_items, JsonDefaults.Indented));
         }
-        catch
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         { /* losing the saved queue isn't worth interrupting a download over */
         }
     }
@@ -148,7 +154,7 @@ public sealed class PendingDownloads
 
                 removed++;
             }
-            catch
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             { /* in use: leave it for next time */
             }
         }

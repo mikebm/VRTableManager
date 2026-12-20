@@ -454,7 +454,13 @@ public static partial class VrRoomSwitch
                 ? JsonSerializer.Deserialize<Note>(File.ReadAllText(path))
                 : null;
         }
-        catch
+        catch (Exception e)
+            when (e
+                    is IOException
+                        or UnauthorizedAccessException
+                        or JsonException
+                        or NotSupportedException
+            )
         {
             return null;
         }

@@ -55,7 +55,13 @@ public static class LobbyLibrary
         {
             return Path.GetFullPath(path);
         }
-        catch
+        catch (Exception e)
+            when (e
+                    is ArgumentException
+                        or NotSupportedException
+                        or IOException
+                        or System.Security.SecurityException
+            )
         {
             return path;
         }

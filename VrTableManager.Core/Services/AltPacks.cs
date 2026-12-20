@@ -188,7 +188,7 @@ public static class AltPacks
             {
                 Directory.Delete(staging, true);
             }
-            catch { }
+            catch { } // best-effort cleanup of a temp leftover
         }
     }
 
@@ -531,7 +531,7 @@ public static class AltPacks
                 Addons.DeleteIfEmpty(oldSound);
             }
         }
-        catch
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         { /* a file in use: try again next time */
         }
     }
