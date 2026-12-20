@@ -446,8 +446,8 @@ public class ZenUevrEngine(ZenGame game) : IPinballEngine
                 );
                 ZenScripts.ApplyFixed(profile, ZenScripts.TableScript, s.ZenTableDetection);
                 ZenScripts.ApplyFixed(profile, ZenScripts.InventoryScript, s.ZenTableInventory);
-                // Only for now: whether a script can add geometry to a table.
-                ZenScripts.ApplyFixed(profile, ZenScripts.BlockScript, s.ZenTableInventory);
+                // With the diagnostics while it is tried out: the body, legs and backbox the tables lack.
+                ZenScripts.ApplyFixed(profile, ZenScripts.CabinetScript, s.ZenTableInventory);
             }
             catch
             { /* the game plays without them */

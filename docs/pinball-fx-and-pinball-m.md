@@ -33,7 +33,7 @@ Hold **Back** on a gamepad and press the buttons below. They are named as on an 
 | LT / RT | keypad / and * | Move left / right |
 | X | 5 | Recenter on where your head is facing |
 | B | 0 | Undo your height, turn and move |
-| Y | 7 | Change the camera: cuts, locked, off |
+| Y | 7 | Change the camera: cuts, locked |
 
 - **Cuts** holds the view while the game's camera moves, then jumps to where it stops. A slow drift is not followed.
 - **Locked** holds the view it has.
@@ -59,7 +59,7 @@ The script looks inside the game's objects, which can bring on the startup crash
 
 ## Missing legs, cabinet and backbox
 
-Tables in these games are built to be seen by their own camera, and in a headset parts are missing. The app can't add them yet. **Diagnostics: list what the game has loaded** installs `vrtm_inventory.lua`, to find out what there is to work with. For now it also installs `vrtm_block.lua`, an experiment that puts one block above a table's backbox part to see whether geometry can be added. With table detection on, it lists each new screen by itself after 10 seconds there, up to 4 a session. It can also be asked: hold **Back** on a gamepad and press:
+Tables in these games are built to be seen by their own camera, and in a headset parts are missing. The app can't add them yet. **Diagnostics: list what the game has loaded** installs `vrtm_inventory.lua`, to find out what there is to work with. For now it also installs `vrtm_cabinet.lua`, which is being tried out: a few seconds into a table it builds a lower body, legs and a backbox round it, from the table's own wall and materials. With table detection on, it lists each new screen by itself after 10 seconds there, up to 4 a session. It can also be asked: hold **Back** on a gamepad and press:
 
 | Button | What it does |
 |---|---|

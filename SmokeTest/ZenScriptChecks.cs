@@ -370,28 +370,48 @@ static class ZenScriptChecks
         );
 
         yield return Scenario(
-            "the block experiment places one block above a table's backbox, and only once",
+            "the cabinet script builds a body, legs and backbox round a table, once",
             () =>
             {
-                using var lua = Start(ZenScripts.ScriptText(ZenScripts.BlockScript));
+                using var lua = Start(ZenScripts.ScriptText(ZenScripts.CabinetScript));
                 Do(
                     lua,
                     """
-                    SPAWNED, MESH = 0, nil
+                    SPAWNED = {}
                     Vector3f = { new = function(x, y, z) return { x = x, y = y, z = z } end }
                     StructObject = { new = function() return { Rotation = {} } end }
-                    local backbox = {
-                        get_full_name = function() return "StaticMeshComponent /Game/Map.Map.PersistentLevel.backbox.Mesh0" end,
-                        K2_GetComponentLocation = function() return { x = 0, y = -56, z = 40 } end,
+                    local function part(name, at, turn, origin, extent)
+                        return {
+                            get_full_name = function()
+                                return "StaticMeshComponent /Game/Map.Map.PersistentLevel." .. name .. ".Mesh0"
+                            end,
+                            K2_GetComponentLocation = function() return at end,
+                            K2_GetComponentRotation = function() return turn end,
+                            GetMaterial = function() return name .. " material" end,
+                            StaticMesh = {
+                                name = name,
+                                GetBounds = function() return { Origin = origin, BoxExtent = extent } end,
+                            },
+                        }
+                    end
+                    local none = { x = 0, y = 0, z = 0 }
+                    local parts = {
+                        part("cabinet", { x = 1, y = 10, z = 16 }, none, none, { x = 34, y = 70, z = 16 }),
+                        -- Turned a quarter: thin along the table, wide across it.
+                        part("backbox", { x = 0, y = -56, z = 40 }, { x = 0, y = 90, z = 0 }, none,
+                            { x = 38, y = 1, z = 9 }),
+                        part("cabinet_sidewall_left", { x = -30, y = 24, z = 14 }, none, none,
+                            { x = 0, y = 54, z = 14 }),
                     }
                     local statics = {
                         BeginDeferredActorSpawnFromClass = function(_, _, _, transform)
-                            SPAWNED, AT = SPAWNED + 1, transform.Translation
+                            local made = { at = transform.Translation, scale = transform.Scale3D }
+                            SPAWNED[#SPAWNED + 1] = made
                             return {
-                                get_full_name = function() return "StaticMeshActor new" end,
                                 StaticMeshComponent = {
                                     SetMobility = function() end,
-                                    SetStaticMesh = function(_, mesh) MESH = mesh end,
+                                    SetStaticMesh = function(_, mesh) made.mesh = mesh end,
+                                    SetMaterial = function() end,
                                 },
                             }
                         end,
@@ -401,23 +421,34 @@ static class ZenScriptChecks
                         get_engine = function() return { GameViewport = { World = {} } } end,
                         find_uobject = function(_, name)
                             if name == "Class /Script/Engine.StaticMeshComponent" then
-                                return { get_objects_matching = function() return { backbox } end }
+                                return { get_objects_matching = function() return parts end }
                             end
                             if name == "Class /Script/Engine.GameplayStatics" then
                                 return { get_class_default_object = function() return statics end }
                             end
+                            if name:find("^Class /Script/") and not name:find("StaticMeshActor") then
+                                return { get_objects_matching = function() return {} end }
+                            end
+                            if name:find("BasicShapes") then return nil end
                             return name
                         end,
                     }
                     tick(5)
-                    check(SPAWNED == 0, "placed something with no table")
+                    check(#SPAWNED == 0, "built something with no table")
                     VRTM_table_id, VRTM_level = 59, "Map"
                     tick(1) tick(5) tick(5)
-                    check(SPAWNED == 1 and MESH:find("Cube"), "not one cube")
-                    check(AT.y == -56 and AT.z > 80, "not above the backbox")
+                    -- 4 body walls, 4 legs of 2 crossed walls, 4 backbox walls; each wall two faces.
+                    check(#SPAWNED == 32, "made " .. #SPAWNED)
+                    local low, high = 0, 0
+                    for _, made in ipairs(SPAWNED) do
+                        check(made.mesh.name == "cabinet_sidewall_left", "not the table's wall")
+                        low, high = math.min(low, made.at.z), math.max(high, made.at.z)
+                    end
+                    check(low < -50 and high > 90, "not from the legs to above the speaker panel")
+                    check(math.abs(SPAWNED[1].scale.y - 140 / 108) < 0.01, "the side isn't the cabinet's length")
                     """
                 );
-                return Log(lua).Contains("VRTM block: placed");
+                return Log(lua).Contains("VRTM cabinet: built 16 of 16 parts");
             }
         );
 

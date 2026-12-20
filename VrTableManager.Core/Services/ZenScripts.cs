@@ -16,7 +16,7 @@ public static class ZenScripts
 
     /// <summary>Diagnostics: lists what the game has loaded, and shows hidden parts.</summary>
     public const string InventoryScript = "vrtm_inventory.lua";
-    public const string BlockScript = "vrtm_block.lua";
+    public const string CabinetScript = "vrtm_cabinet.lua";
 
     static readonly Regex StartLine = new(@"^local START_MODE, [^\r\n]*", RegexOptions.Multiline);
     static readonly Regex KeyboardLine = new(@"^local KEYBOARD = [^\r\n]*", RegexOptions.Multiline);

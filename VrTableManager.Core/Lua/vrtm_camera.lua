@@ -4,7 +4,7 @@
 -- The game flies its camera about (zooming onto a table, moving round the menu room), which in a
 -- headset moves the whole room and the menus with it, and each menu tab's camera tilts its own way.
 -- This holds the view still, keeps it level, and lets you place yourself. Hold Back on a gamepad:
---   Y                 change how the camera behaves: cuts, locked, off
+--   Y                 change how the camera behaves: cuts, locked
 --   D-pad up / down   raise / lower yourself
 --   D-pad left/right  turn
 --   LB / RB           move back / forward
@@ -72,7 +72,8 @@ local loaded_at -- when the game last said a table is loaded
 local places = { [0] = { mode, height, turn, forward, side } }
 for id, place in pairs(TABLE_PLACES) do
     for index, name in ipairs(MODES) do
-        if name == place[1] then
+        -- "off" saved for one table (an older build let Y choose it) would leave that table to the game's camera.
+        if name == place[1] and name ~= "off" then
             places[id] = { index, place[2], place[3], place[4], place[5] or 0 }
         end
     end
@@ -226,7 +227,7 @@ uevr.sdk.callbacks.on_early_calculate_stereo_view_offset(
 local function press(button)
     follow_table()
     if button == Y then
-        mode = mode % #MODES + 1
+        mode = mode == 1 and 2 or 1 -- "off" is for Setup only: easy to choose by accident here
         shown = nil
     elseif button == UP then
         height = height + STEP_MOVE
