@@ -7,8 +7,8 @@
 -- logged on lines starting "VRTM cabinet:". It also logs what the game draws the DMD and backglass with
 -- ("VRTM display:"), to put them on the backbox later.
 
-local WAIT = 0.3 -- seconds on a table before the first look for its parts
-local AGAIN, GIVE_UP = 0.5, 10.0 -- between looks while they aren't there yet, and when to stop
+local WAIT = 0.05 -- seconds on a table before the first look for its parts
+local AGAIN, GIVE_UP = 0.1, 10.0 -- between looks while they aren't there yet, and when to stop
 
 -- The intro room cabinet, in cm from the floor under its middle: its playfield slopes down towards the player,
 -- and this point of it (near the middle) is what goes on the table's flat playfield.
@@ -260,7 +260,9 @@ end
 local function intro_cabinet(game_folder, playfield, walls, live)
     local mesh, materials, from
     local glass = {}
-    if game_folder then
+    local dressed_mesh = live and try(function() return live.StaticMesh end)
+    -- The blueprint is only for when the manager gave nothing: looking for one that isn't there is slow.
+    if game_folder and not dressed_mesh then
         local folder = "/Game/Tables/" .. game_folder .. "/Cabinet/"
         load("BlueprintGeneratedClass", folder .. "BP_Cabinet_" .. game_folder,
             "BP_Cabinet_" .. game_folder .. "_C")

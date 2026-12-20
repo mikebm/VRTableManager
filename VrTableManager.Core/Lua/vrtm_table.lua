@@ -1,7 +1,7 @@
 -- VR Table Manager: which table is loaded in Pinball FX / Pinball M.
 -- Installed by the app before each VR launch when "detect the table" is ticked on Setup.
 --
--- Once a second this asks the game which table is active and writes it to UEVR's log when it changes:
+-- A few times a second this asks the game which table is active and writes it to UEVR's log when it changes:
 --   VRTM table: <id> <short name> | has=<a table is loaded> ctx=<active id> level=<map> name=<name>
 --   VRTM table: none | ...
 -- and lists every table the game knows, once ("VRTM tables: <id> <short name>"). The camera script
@@ -9,7 +9,7 @@
 --
 -- It looks inside the game's objects, so UEVR has to search them as the game starts.
 
-local INTERVAL = 1.0 -- seconds between looks
+local INTERVAL = 0.2 -- seconds between looks: the cabinet waits on this
 local MOST_TABLES = 500
 
 local function log(text)
@@ -96,7 +96,7 @@ local function look()
     if not holder then
         VRTM_table_id, VRTM_table_name, VRTM_in_menu, VRTM_level = nil, nil, nil, nil
         misses = misses + 1
-        if misses == 30 then
+        if misses == 150 then
             local chain, class = {}, instance and try(function()
                 return instance:get_class()
             end)
