@@ -1,15 +1,19 @@
 // VR Table Manager's UEVR plugin: shows Pinball FX / M's cabinet-mode DMD and backglass windows in
-// the headset, by copying their picture into the texture UEVR shows the game's menus on.
+// the headset, by copying their picture into the texture UEVR shows the game's menus on. In the menus
+// it also lets a VR controller work the mouse, by pointing at that screen.
 //
-// It uses UEVR's C interface directly and registers only "present" and "device reset". The C++
+// It uses UEVR's C interface directly and registers only "present", "device reset" and "XInput". The C++
 // wrapper (Plugin.hpp) registers every callback, including the camera ones that make UEVR scan the
 // game's internals, which Pinball FX can crash on.
 
 #include "panels.h"
 
 #include <dxgi.h>
+#include <xinput.h>
 
 #include <atomic>
+#include <cstdlib>
+#include <cstring>
 #include <fstream>
 #include <iterator>
 #include <mutex>
@@ -33,6 +37,9 @@ bool g_cursorOnly = false;
 std::atomic<HWND> g_mainWindow{nullptr};
 std::atomic<int> g_textureWidth{0};
 std::atomic<int> g_textureHeight{0};
+// What the table script last said, and when a controller last pointed at the screen.
+std::atomic<panels::Scene> g_scene{panels::Scene::Unknown};
+std::atomic<ULONGLONG> g_aimedAt{0};
 
 // What to draw, already at the size it is drawn.
 struct Panel {
@@ -111,6 +118,7 @@ DWORD WINAPI CaptureLoop(LPVOID) {
     auto scene = panels::Scene::Unknown;
     for (;;) {
         FollowLog(scene);
+        g_scene = scene;
         const auto main = g_mainWindow.load();
         const int width = g_textureWidth, height = g_textureHeight;
         if (!main || width <= 0) {
@@ -189,6 +197,9 @@ std::vector<panels::CursorRow> Cursor(int textureWidth, int textureHeight) {
     }
     seen = true;
     last = at;
+    if (g_aimedAt && now - g_aimedAt < 200) {
+        movedAt = now; // shown for as long as a controller points at the screen
+    }
     if (!movedAt || now - movedAt > 3000 || !ScreenToClient(window, &at) || !GetClientRect(window, &client) ||
         client.right <= 0 || client.bottom <= 0 || at.x >= client.right || at.y >= client.bottom || at.x < 0 ||
         at.y < 0) {
@@ -350,6 +361,128 @@ void OnPresent() {
     }
 }
 
+// One of UEVR's own settings, as config.txt would have it.
+std::string Setting(const char* key, const char* fallback) {
+    char value[64]{};
+    g_param->vr->get_mod_value(key, value, sizeof(value));
+    return value[0] ? value : fallback;
+}
+
+float Number(const char* key, const char* fallback) {
+    return static_cast<float>(std::atof(Setting(key, fallback).c_str()));
+}
+
+bool Down(const char* action, UEVR_InputSourceHandle source) {
+    const auto vr = g_param->vr;
+    const auto handle = vr->get_action_handle((std::string("/actions/default/in/") + action).c_str());
+    return vr->is_action_active(handle, source);
+}
+
+// Only in the menus (on a table the triggers are flippers), with the controllers on and in use, the game in front, and
+// UEVR's screen the flat one this can work out. Not while Menu or the left stick is held: those move the camera.
+bool CanAim(HWND window) {
+    const auto vr = g_param->vr;
+    return window && g_scene.load() == panels::Scene::Menu && vr->is_using_controllers() &&
+           !g_param->functions->is_drawing_ui() && GetForegroundWindow() == window &&
+           Setting("UI_OverlayType", "0") == "0" && Setting("VR_DecoupledPitchUIAdjust", "false") == "false" &&
+           !Down("SystemButton", vr->get_left_joystick_source()) &&
+           !Down("SystemButton", vr->get_right_joystick_source()) &&
+           !Down("JoystickClick", vr->get_left_joystick_source());
+}
+
+panels::Screen MenuScreen() {
+    const auto vr = g_param->vr;
+    panels::Screen screen{};
+    screen.distance = Number("UI_Distance", "2");
+    screen.size = Number("UI_Size", "2");
+    screen.xOffset = Number("UI_X_Offset", "0");
+    screen.yOffset = Number("UI_Y_Offset", "0");
+    const auto height = vr->get_ui_height();
+    screen.aspect = height ? static_cast<float>(vr->get_ui_width()) / height : 0;
+    UEVR_Vector3f origin{};
+    UEVR_Quaternionf turn{};
+    turn.w = 1;
+    if (Setting("UI_FollowView", "false") == "true") {
+        vr->get_pose(vr->get_hmd_index(), &origin, &turn);
+        screen.facing = {turn.x, turn.y, turn.z, turn.w};
+    } else {
+        vr->get_standing_origin(&origin);
+        vr->get_rotation_offset(&turn);
+        screen.facing = {-turn.x, -turn.y, -turn.z, turn.w}; // the offset's inverse
+    }
+    screen.origin = {origin.x, origin.y, origin.z};
+    return screen;
+}
+
+void MouseButton(bool press) {
+    INPUT input{};
+    input.type = INPUT_MOUSE;
+    const bool swapped = GetSystemMetrics(SM_SWAPBUTTON) != 0;
+    input.mi.dwFlags = press ? (swapped ? MOUSEEVENTF_RIGHTDOWN : MOUSEEVENTF_LEFTDOWN)
+                             : (swapped ? MOUSEEVENTF_RIGHTUP : MOUSEEVENTF_LEFTUP);
+    SendInput(1, &input, sizeof(input));
+}
+
+// Called as the game reads its gamepad, after UEVR has put the controllers into it and before the Lua scripts see it.
+void OnXInput(unsigned int*, unsigned int user, void* data) {
+    const auto vr = g_param->vr;
+    if (!data || user != vr->get_lowest_xinput_index()) {
+        return;
+    }
+    static panels::Pointer pointer;
+    static int hand = 1; // the right, until the other trigger is pulled
+    static bool before[2]{};
+    const auto window = g_mainWindow.load();
+    RECT client{};
+    if (!CanAim(window) || !GetClientRect(window, &client) || client.right <= 0 || client.bottom <= 0) {
+        if (pointer.Stop().release) {
+            MouseButton(false);
+        }
+        return;
+    }
+
+    const UEVR_InputSourceHandle source[2] = {vr->get_left_joystick_source(), vr->get_right_joystick_source()};
+    bool trigger[2]{};
+    for (int i = 0; i < 2; i++) {
+        trigger[i] = Down("Trigger", source[i]);
+        if (trigger[i] && !before[i] && !before[1 - i]) {
+            hand = i;
+        }
+        before[i] = trigger[i];
+    }
+
+    UEVR_Vector3f at{};
+    UEVR_Quaternionf turn{};
+    vr->get_aim_pose(hand ? vr->get_right_controller_index() : vr->get_left_controller_index(), &at, &turn);
+    float u = 0, v = 0;
+    bool hit = panels::AimAt(MenuScreen(), {at.x, at.y, at.z}, {turn.x, turn.y, turn.z, turn.w}, u, v);
+    POINT point{static_cast<LONG>(u * (client.right - 1)), static_cast<LONG>(v * (client.bottom - 1))};
+    if (hit) {
+        // Never click on anything but the game: another window may lie over it.
+        POINT screen = point;
+        ClientToScreen(window, &screen);
+        const auto under = WindowFromPoint(screen);
+        hit = under == window || IsChild(window, under);
+    }
+
+    const auto step = pointer.Step(hit, point.x, point.y, trigger[hand], client.right);
+    if (hit) {
+        g_aimedAt = GetTickCount64();
+    }
+    if (step.move) {
+        POINT to{step.x, step.y};
+        ClientToScreen(window, &to);
+        SetCursorPos(to.x, to.y);
+    }
+    if (step.press || step.release) {
+        MouseButton(step.press);
+    }
+    if (step.takeTrigger) {
+        auto& pad = static_cast<XINPUT_STATE*>(data)->Gamepad;
+        (hand ? pad.bRightTrigger : pad.bLeftTrigger) = 0;
+    }
+}
+
 // pfx_panels.ini sits beside the DLL; the app writes it.
 void LoadSettings() {
     wchar_t path[MAX_PATH]{};
@@ -378,6 +511,9 @@ extern "C" __declspec(dllexport) bool uevr_plugin_initialize(const UEVR_PluginIn
     g_cursorOnly = GetFileAttributesW(off.c_str()) != INVALID_FILE_ATTRIBUTES;
     param->callbacks->on_present(OnPresent);
     param->callbacks->on_device_reset(OnDeviceReset);
+    if (param->callbacks->on_xinput_get_state && param->vr) {
+        param->callbacks->on_xinput_get_state(OnXInput);
+    }
 
     // The capture thread runs for the life of the game, so the DLL mustn't be unloaded from under it.
     HMODULE pinned = nullptr;

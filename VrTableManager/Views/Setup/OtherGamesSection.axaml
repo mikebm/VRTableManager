@@ -80,7 +80,7 @@
                 <CheckBox Content="Apply pinball settings to UEVR before each VR launch (recommended)" IsChecked="{Binding ApplyPinballUevrProfile}" />
                 <CheckBox Content="Play with the Quest controllers (experimental)" IsChecked="{Binding ZenQuestControllers}" IsEnabled="{Binding ApplyPinballUevrProfile}" />
                 <TextBlock Classes="muted" TextWrapping="Wrap"
-                           Text="Grips or triggers flip, the right stick pulls the plunger, the left stick nudges, A selects, and tapping the left Menu button pauses. To move the camera, hold the Menu button or hold the left stick clicked in; the guide lists the buttons. Not tried in a headset yet, and players report crashes with VR controllers in Pinball FX. A gamepad still works while the Quest controllers are left alone." />
+                           Text="Grips or triggers flip, the right stick pulls the plunger, the left stick nudges, A selects, and tapping the left Menu button pauses. To move the camera, hold the Menu button or hold the left stick clicked in; the guide lists the buttons. Not tried in a headset yet, and players report crashes with VR controllers in Pinball FX. A gamepad still works while the Quest controllers are left alone. To point at the menus and click with the trigger, also tick table detection below." />
                 <CheckBox Content="Show the 'before you start' checklist before launching" IsChecked="{Binding ShowZenReminder}" />
                 <CheckBox Content="Stop the game's camera flying about, and let me place myself" IsChecked="{Binding ZenSteadyCamera}" />
                 <CheckBox Content="Also place myself with the number pad (experimental)" IsChecked="{Binding ZenCameraKeys}" IsEnabled="{Binding ZenSteadyCamera}" />
