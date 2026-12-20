@@ -275,8 +275,9 @@ static void Plugin(Gpu& gpu) {
     param.sdk = &sdk;
     Check(initialize(&param) && host::present && host::reset, "the plugin starts and asks for its two callbacks");
 
-    const auto run = [] {
+    const auto run = [&] {
         for (int i = 0; i < 100; i++) {
+            swapchain->Present(0, 0);
             host::present();
             Pump(20);
         }
@@ -290,6 +291,10 @@ static void Plugin(Gpu& gpu) {
     };
     run();
     Check(shown(), "the backglass and DMD windows appear in the UI texture, one above the other");
+    HMODULE atPresent = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                       reinterpret_cast<LPCWSTR>((*reinterpret_cast<void***>(swapchain.Get()))[8]), &atPresent);
+    Check(atPresent == dll, "they are drawn as the frame is presented, over what the game drew");
     Check(host::log.find("[backglass \"Backglass\"") != std::string::npos &&
               host::log.find("[dmd \"DMD\"") != std::string::npos,
           "the windows the game opened are logged");

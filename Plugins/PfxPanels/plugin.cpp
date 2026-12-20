@@ -171,13 +171,6 @@ DWORD WINAPI CaptureLoop(LPVOID) {
     }
 }
 
-void OnDeviceReset() {
-    delete g_painter;
-    g_painter = nullptr;
-    g_failed = false;
-    g_mainWindow = nullptr;
-}
-
 // The game's mouse pointer is Windows' own, which never reaches the headset: draw one where it is while it is being
 // moved, and for a few seconds after.
 std::vector<panels::CursorRow> Cursor(int textureWidth, int textureHeight) {
@@ -205,35 +198,21 @@ std::vector<panels::CursorRow> Cursor(int textureWidth, int textureHeight) {
                                textureWidth, textureHeight);
 }
 
-void OnPresent() {
-    const auto renderer = g_param->renderer;
-    if (g_failed || renderer->renderer_type != UEVR_RENDERER_D3D12) {
-        return;
-    }
-    if (!g_mainWindow.load()) {
-        DXGI_SWAP_CHAIN_DESC chain{};
-        if (renderer->swapchain && SUCCEEDED(static_cast<IDXGISwapChain*>(renderer->swapchain)->GetDesc(&chain))) {
-            g_mainWindow = chain.OutputWindow;
-        }
-    }
+// What the last "present" from UEVR said to draw with. The target is held so that it can't go away between then and
+// the next frame, when it is drawn into.
+Microsoft::WRL::ComPtr<ID3D12Resource> g_target;
+ID3D12Device* g_device = nullptr;
+ID3D12CommandQueue* g_queue = nullptr;
 
-    const auto texture = g_param->sdk->stereo_hook->get_ui_render_target();
-    if (!texture) {
+void Paint() {
+    if (g_failed || !g_target) {
         return;
     }
-    const auto target = static_cast<ID3D12Resource*>(g_param->sdk->frhitexture2d->get_native_resource(texture));
-    if (!target) {
-        return;
-    }
-    const auto desc = target->GetDesc();
-    g_textureWidth = static_cast<int>(desc.Width);
-    g_textureHeight = static_cast<int>(desc.Height);
-
+    const auto desc = g_target->GetDesc();
     std::string error;
     if (!g_painter) {
         auto painter = new panels::Painter();
-        if (!painter->Init(static_cast<ID3D12Device*>(renderer->device),
-                           static_cast<ID3D12CommandQueue*>(renderer->command_queue), error)) {
+        if (!painter->Init(g_device, g_queue, error)) {
             delete painter;
             Log("off: " + error);
             g_failed = true;
@@ -259,9 +238,95 @@ void OnPresent() {
     for (const auto& row : cursor) {
         items.push_back({&row.image, row.box});
     }
-    if (!items.empty() && !g_painter->Draw(target, state, items, error)) {
+    if (!items.empty() && !g_painter->Draw(g_target.Get(), state, items, error)) {
         Log("off: " + error);
         g_failed = true;
+    }
+}
+
+// UEVR hands the UI texture to the headset and clears it before plugins hear of the frame, so anything drawn then
+// ends up underneath the game's menus, which are drawn after. So this goes in front of UEVR's own hook on the
+// swap chain's Present: by then the menus are in the texture, and UEVR hasn't taken it yet.
+using PresentFn = HRESULT(WINAPI*)(IDXGISwapChain*, UINT, UINT);
+PresentFn g_next = nullptr;  // whatever had the slot when this last took it
+PresentFn g_first = nullptr; // and the first time
+IDXGISwapChain* g_swapchain = nullptr;
+bool g_painted = false; // since UEVR last called
+
+HRESULT WINAPI BeforePresent(IDXGISwapChain* swapchain, UINT interval, UINT flags) {
+    static thread_local bool inside = false;
+    if (inside) {
+        return g_first(swapchain, interval, flags);
+    }
+    inside = true;
+    if (swapchain == g_swapchain && !(flags & DXGI_PRESENT_TEST)) {
+        Paint();
+        g_painted = true;
+    }
+    const auto result = g_next(swapchain, interval, flags);
+    inside = false;
+    return result;
+}
+
+// Takes the slot, and takes it again if UEVR re-hooks over it.
+void HookPresent(IDXGISwapChain* swapchain) {
+    constexpr int PresentSlot = 8;
+    auto slot = &(*reinterpret_cast<void***>(swapchain))[PresentSlot];
+    g_swapchain = swapchain;
+    DWORD old = 0;
+    if (*slot == reinterpret_cast<void*>(&BeforePresent) ||
+        !VirtualProtect(slot, sizeof(*slot), PAGE_READWRITE, &old)) {
+        return;
+    }
+    g_next = reinterpret_cast<PresentFn>(*slot);
+    if (!g_first) {
+        g_first = g_next;
+    }
+    InterlockedExchangePointer(slot, reinterpret_cast<void*>(&BeforePresent));
+    VirtualProtect(slot, sizeof(*slot), old, &old);
+}
+
+void OnDeviceReset() {
+    g_target.Reset();
+    delete g_painter;
+    g_painter = nullptr;
+    g_failed = false;
+    g_mainWindow = nullptr;
+}
+
+void OnPresent() {
+    const auto renderer = g_param->renderer;
+    if (g_failed || renderer->renderer_type != UEVR_RENDERER_D3D12 || !renderer->swapchain) {
+        return;
+    }
+    const auto swapchain = static_cast<IDXGISwapChain*>(renderer->swapchain);
+    if (!g_mainWindow.load()) {
+        DXGI_SWAP_CHAIN_DESC chain{};
+        if (SUCCEEDED(swapchain->GetDesc(&chain))) {
+            g_mainWindow = chain.OutputWindow;
+        }
+    }
+    HookPresent(swapchain);
+
+    const auto texture = g_param->sdk->stereo_hook->get_ui_render_target();
+    const auto target =
+        texture ? static_cast<ID3D12Resource*>(g_param->sdk->frhitexture2d->get_native_resource(texture)) : nullptr;
+    g_target = target;
+    if (!target) {
+        return;
+    }
+    g_device = static_cast<ID3D12Device*>(renderer->device);
+    g_queue = static_cast<ID3D12CommandQueue*>(renderer->command_queue);
+    const auto desc = target->GetDesc();
+    g_textureWidth = static_cast<int>(desc.Width);
+    g_textureHeight = static_cast<int>(desc.Height);
+
+    // A game that presents some other way never reaches the hook: draw here, under the menus, rather than not at all.
+    static int unpainted = 0;
+    unpainted = g_painted ? 0 : unpainted + 1;
+    g_painted = false;
+    if (unpainted > 60) {
+        Paint();
     }
 }
 
