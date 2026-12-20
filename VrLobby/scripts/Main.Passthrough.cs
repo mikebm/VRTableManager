@@ -74,9 +74,7 @@ public partial class Main
         // Edge smoothing mixes each outline with the key colour, which the headset software leaves as a tinted rim.
         GetViewport().Msaa3D = on ? Viewport.Msaa.Disabled : Viewport.Msaa.Msaa4X;
 
-        _wheel.AlphaCut = on
-            ? SpriteBase3D.AlphaCutMode.Discard
-            : SpriteBase3D.AlphaCutMode.Disabled;
+        _wheel.SetPassthrough(on);
 
         foreach (var cab in _pool)
         {

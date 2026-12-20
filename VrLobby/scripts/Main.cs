@@ -51,10 +51,10 @@ public partial class Main : Node3D
     public int Selected { get; private set; }
     public int RailItemCount => _railItems.Count;
     public bool BackglassIndexReady => _backglass != null;
-    public string? AttractPlaying { get; private set; }
+    public string? AttractPlaying => _attract.Playing;
 
     /// <summary>How many seconds the playing (or last) attract sound plays for: Setup's music length.</summary>
-    public double AttractPlaysFor { get; private set; }
+    public double AttractPlaysFor => _attract.PlaysFor;
 
     readonly ArtLoader _art = new();
     readonly RealCabinetLoader _cabs = new();
@@ -75,16 +75,12 @@ public partial class Main : Node3D
     CabinetButtons _cabinet = CabinetButtons.None;
     readonly HashSet<CabinetAction> _cabinetHeld = [];
     Vector2 _padStick; // a game controller's left stick (up = +Y)
-    readonly AudioStreamPlayer3D _attract = new() { VolumeDb = -12f, UnitSize = 3f };
-    readonly Dictionary<string, string?> _attractFiles = [];
+    AttractSound _attract = null!;
     readonly PlayfieldVideo _video = new();
     readonly LoadingScreenVideo _loadingVideo = new(); // the loading screen's big screen (LoadingVideo)
 
-    // Wheel art (WheelArt): the selected game's logo, floating over its title. Shown once its picture has loaded.
-    readonly Sprite3D _wheel = new();
-    string? _wheelKey;
-    const float WheelMaxWidth = 0.75f,
-        WheelMaxHeight = 0.28f;
+    // Wheel art (WheelArt): the selected game's logo, floating over its title.
+    WheelLogo _wheel = null!;
 
     /// <summary>Folder of the lobby video playing on the selected cabinet, or null.</summary>
     public string? VideoPlaying => _video.Playing;
@@ -109,9 +105,6 @@ public partial class Main : Node3D
         _perfEvents.Add(what);
         GD.Print($"  {_perfClock:0.00}s {what}");
     }
-
-    readonly RomRecorder _recorder = new();
-    bool _recordRoms;
 
     // The cabinet's feedback through the player's DOF (Setup: off by default). Stopped while a table runs.
     readonly DofOutput _dof = new();
@@ -148,8 +141,7 @@ public partial class Main : Node3D
     const float AimMoved = 0.07f; // radians (4°): more than hand jitter, so it means "I pointed somewhere else"
     double _hoverTime,
         _flashTime,
-        _settled,
-        _attractLeft;
+        _settled;
     bool _launching;
     string? _settingsPath,
         _statePath;
@@ -269,7 +261,19 @@ public partial class Main : Node3D
         _cabs.CabinetReady += OnCabinetReady;
         AddChild(_ring);
         AddChild(_rail);
-        AddChild(_attract);
+        _attract = new AttractSound(
+            () => _closing,
+            id => !_launching && Shown.Count > 0 && Shown[Selected].Id == id,
+            Trace
+        );
+        _attract.Build(
+            this,
+            new Vector3(
+                0,
+                CabinetKit.BackglassCentreY * CabinetScale,
+                -(SelectedFront + CabinetLength) + CabinetKit.BoxDepth * CabinetScale
+            )
+        );
         AddChild(_video);
         for (var i = 0; i < PoolSize; i++) // one per cabinet: any of them may be in view, if you turn round
         {
@@ -279,8 +283,6 @@ public partial class Main : Node3D
         }
         AddChild(_loadingVideo);
         _video.FirstFrameShown += () => Trace("video first frame");
-        AddChild(_recorder);
-        _recorder.Recorded += id => _attractFiles.Remove(id); // look again: it plays if the table is still selected
         for (var s = 0; s < PoolSize; s++)
         {
             var cab = new Cabinet { Scale = Vector3.One * CabinetScale };
@@ -323,13 +325,10 @@ public partial class Main : Node3D
             GetTree().Quit(PrepareTables.Run(Library, Settings, _cabs.CacheDir));
             return;
         }
-        _recordRoms = !selfTest && Settings.LobbyRecordsRomAudio;
         // Never in the self-test, which may run on the player's real settings: it would fire their cabinet.
         _dof.Enabled = !selfTest;
         _dof.Start(Settings);
-        _recorder.ManagerExe = LobbyLauncher.FindManagerExe(Settings);
-        _recorder.PinmameDll = RomAudio.PinmameDll(Settings);
-        _recorder.Seconds = Settings.AttractSeconds;
+        _attract.Configure(Settings, recordRoms: !selfTest && Settings.LobbyRecordsRomAudio);
         _borrowAll = args.ContainsKey("borrow-all");
         _noDepth = args.ContainsKey("no-depth"); // flat playfield video, for comparing (PlayfieldDepth)
         SetupToys(args);
@@ -734,12 +733,9 @@ public partial class Main : Node3D
         _header.OutlineModulate = Palette.DmdPanel;
         _header.VerticalAlignment = VerticalAlignment.Bottom;
         _header.Position = new Vector3(0, 2.34f, -1.8f) + AboveCabinet;
-        // The game's logo floats over the title, unlit (like the lit display text) and keeping its transparency.
-        _wheel.Shaded = false;
-        _wheel.TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic;
-        _wheel.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-        _wheel.Visible = false;
-        AddChild(_wheel);
+        _wheel = new WheelLogo(_header, _art);
+        _wheel.Build();
+        AddChild(_wheel.Node);
         _status.Font = _bodyFont;
         _status.FontSize = 38;
         _status.VerticalAlignment = VerticalAlignment.Top;
@@ -1486,14 +1482,12 @@ public partial class Main : Node3D
         _header.FontSize = titleOnly ? 88 : 72;
         _header.Position = new Vector3(0, titleOnly ? 2.08f : 2.34f, -1.8f) + AboveCabinet;
         UpdateRail();
-        StopAttract();
+        _attract.Stop();
         HandSelectedVideoToSide(); // keeps playing as a side video: no drop back to the still picture
         _videoCheckedFor = null;
         _backboxFor = null;
         _settled = 0;
-        _wheel.Visible = false;
-        _wheelKey = null;
-        _wheelCheckedFor = null;
+        _wheel.OnSelectionChanged();
         UpdateList();
         if (Shown.Count == 0)
         {
@@ -1559,89 +1553,13 @@ public partial class Main : Node3D
 
     // ---- Wheel art ------------------------------------------------------------------
 
-    /// <summary>Each table's wheel art key (null: none), looked up once per lobby run: no folder reads while scrolling.</summary>
-    readonly Dictionary<string, string?> _wheelKeys = [];
-    string? _wheelCheckedFor;
-
     /// <summary>Looks each table's wheel art up again (it was added or removed in the manager).</summary>
-    public void ForgetWheelLookups()
-    {
-        _wheelKeys.Clear();
-        _wheelCheckedFor = null;
-    }
+    public void ForgetWheelLookups() => _wheel.ForgetLookups();
 
-    /// <summary>
-    /// Once the ring has (nearly) brought a table in, as for its playfield video, asks for its logo;
-    /// <see cref="ShowWheel"/> puts it up when it's loaded. Tables flown past are never looked up or decoded.
-    /// </summary>
-    void MaybeRequestWheel()
-    {
-        if (Shown.Count == 0 || Shown[Selected] is not { } t || _wheelCheckedFor == t.Id)
-        {
-            return;
-        }
-
-        _wheelCheckedFor = t.Id;
-        if (!_wheelKeys.TryGetValue(t.Id, out var key))
-        {
-            try
-            {
-                key = LobbyArt.WheelFor(t);
-            }
-            catch (Exception e)
-            {
-                GD.PushWarning($"Wheel art for {t.Title}: {e.Message}");
-                key = null;
-            }
-            _wheelKeys[t.Id] = key;
-        }
-        _wheelKey = key;
-        if (_wheelKey != null)
-        {
-            _art.Request(_wheelKey, maxSide: ArtLoader.MaxSide, keepAlpha: true);
-        }
-    }
-
-    void ShowWheel(Texture2D tex)
-    {
-        int w = tex.GetWidth(),
-            h = tex.GetHeight();
-        if (w <= 0 || h <= 0)
-        {
-            return;
-        }
-
-        _wheel.Texture = tex;
-        _wheel.PixelSize = Math.Min(WheelMaxWidth / w, WheelMaxHeight / h);
-        PlaceWheel();
-        _wheel.Visible = true;
-    }
-
-    /// <summary>Just over the title, however many lines it wrapped to.</summary>
-    void PlaceWheel()
-    {
-        if (_wheel.Texture is not { } tex)
-        {
-            return;
-        }
-
-        var title = (_header.Font ?? ThemeDB.FallbackFont).GetMultilineStringSize(
-            _header.Text,
-            HorizontalAlignment.Center,
-            _header.Width,
-            _header.FontSize
-        );
-        var height = tex.GetHeight() * _wheel.PixelSize;
-        _wheel.Position =
-            _header.Position + Vector3.Up * (title.Y * _header.PixelSize + 0.04f + height / 2);
-    }
-
-    public bool WheelShowing => _wheel.Visible;
-    public string? WheelKey => _wheelKey;
-    public bool WheelTransparent =>
-        _wheel.Texture?.GetImage() is { } img && img.DetectAlpha() != Image.AlphaMode.None;
-    public bool WheelAboveTitle =>
-        _wheel.Position.Y - _wheel.Texture!.GetHeight() * _wheel.PixelSize / 2 > _header.Position.Y;
+    public bool WheelShowing => _wheel.Showing;
+    public string? WheelKey => _wheel.Key;
+    public bool WheelTransparent => _wheel.Transparent;
+    public bool WheelAboveTitle => _wheel.AboveTitle;
 
     // ---- High scores ------------------------------------------------------------------
 
@@ -1848,54 +1766,7 @@ public partial class Main : Node3D
         }
     }
 
-    // ---- Attract sound -----------------------------------------------------------------
-
-    /// <summary>
-    /// When a cabinet has been selected for a moment, plays a few seconds of a sound file from the
-    /// table's own folder (if there is one), quietly, from its backbox. Never downloads anything.
-    /// </summary>
-    void MaybePlayAttract()
-    {
-        if (Shown.Count == 0 || AttractPlaying != null)
-        {
-            return;
-        }
-
-        var t = Shown[Selected];
-        if (!_attractFiles.TryGetValue(t.Id, out var file))
-        {
-            _attractFiles[t.Id] = file = LobbyArt.AttractSound(t, Settings.AttractSeconds);
-        }
-
-        if (file == null)
-        {
-            // A ROM table: record its own sound in the background, once; it plays when ready.
-            if (_recordRoms)
-            {
-                _recorder.Request(t);
-            }
-
-            return;
-        }
-        // Read off the main thread: a recorded ROM sound is a WAV of several MB, and reading it on the main
-        // thread cost the headset a frame just as the table arrived.
-        if (_attractLoading == t.Id)
-        {
-            return;
-        }
-
-        _attractLoading = t.Id;
-        var id = t.Id;
-        LobbyWork
-            .Run(() => LoadSound(file))
-            .ContinueWith(task =>
-            {
-                if (!_closing)
-                {
-                    Callable.From(() => PlayLoadedSound(task, id, file)).CallDeferred();
-                }
-            });
-    }
+    // ---- Closing -----------------------------------------------------------------
 
     /// <summary>Set when the lobby leaves the tree: background work finishing after that doesn't call back in.</summary>
     volatile bool _closing;
@@ -1906,59 +1777,6 @@ public partial class Main : Node3D
         _dof.Stop(); // DOF lets go of the output boards and its helper exits
         // Every way out, not just Leave: closing the desktop window (X, Alt+F4) quits without it.
         LobbyWork.StopAndWait(1500);
-    }
-
-    void PlayLoadedSound(Task<AudioStream?> task, string id, string file)
-    {
-        if (_attractLoading != id)
-        {
-            return; // moved on (or stopped) while it loaded
-        }
-
-        _attractLoading = null;
-        var stream = task.IsCompletedSuccessfully ? task.Result : null;
-        if (stream == null)
-        {
-            _attractFiles[id] = null;
-            return;
-        } // unreadable: don't try again
-        if (_launching || AttractPlaying != null || Shown.Count == 0 || Shown[Selected].Id != id)
-        {
-            return;
-        }
-
-        _attract.Stream = stream;
-        _attract.Position = new Vector3(
-            0,
-            CabinetKit.BackglassCentreY * CabinetScale,
-            -(SelectedFront + CabinetLength) + CabinetKit.BoxDepth * CabinetScale
-        );
-        _attract.VolumeDb = -12f;
-        _attract.Play();
-        Trace("attract " + Path.GetFileName(file));
-        AttractPlaying = file;
-        _attractLeft = AttractPlaysFor = Settings.AttractSeconds;
-    }
-
-    string? _attractLoading;
-
-    static AudioStream? LoadSound(string file)
-    {
-        try
-        {
-            return Path.GetExtension(file).ToLowerInvariant() switch
-            {
-                ".ogg" => AudioStreamOggVorbis.LoadFromFile(file),
-                ".mp3" => new AudioStreamMP3 { Data = File.ReadAllBytes(file) },
-                ".wav" => AudioStreamWav.LoadFromFile(file),
-                _ => null,
-            };
-        }
-        catch (Exception e)
-        {
-            GD.PushWarning($"Attract sound {file}: {e.Message}");
-            return null;
-        }
     }
 
     /// <summary>
@@ -2197,18 +2015,6 @@ public partial class Main : Node3D
         _video.Stop();
     }
 
-    void StopAttract()
-    {
-        _attractLoading = null;
-        if (AttractPlaying == null)
-        {
-            return;
-        }
-
-        _attract.Stop();
-        AttractPlaying = null;
-    }
-
     // ---- Input / frame -------------------------------------------------------------
 
     public override void _Process(double delta)
@@ -2267,7 +2073,7 @@ public partial class Main : Node3D
             {
                 MaybePlayVideo();
                 UpdateSideVideos();
-                MaybeRequestWheel();
+                _wheel.Request(Shown.Count == 0 ? null : Shown[Selected]);
             }
             // The sound waits until it has (nearly) arrived and you've stayed on it for a moment.
             if (away < 0.02f)
@@ -2276,28 +2082,11 @@ public partial class Main : Node3D
                 UpdateBackbox();
                 if (_settled > AttractAfter)
                 {
-                    MaybePlayAttract();
+                    _attract.MaybePlay(Shown[Selected]);
                 }
             }
         }
-        if (AttractPlaying != null)
-        {
-            _attractLeft -= delta;
-            if (_attractLeft < 1.5)
-            {
-                _attract.VolumeDb = Mathf.Lerp(
-                    -40f,
-                    -12f,
-                    Mathf.Clamp((float)_attractLeft / 1.5f, 0f, 1f)
-                );
-            }
-
-            if (_attractLeft <= 0)
-            {
-                _attract.Stop();
-                _attractLeft = double.MaxValue;
-            } // played once per selection
-        }
+        _attract.Update(delta);
         if (_flashTime > 0)
         {
             _flashTime -= delta;
@@ -2901,10 +2690,7 @@ public partial class Main : Node3D
     void OnArtLoaded(string url, Texture2D tex, Color average)
     {
         Trace("art " + Path.GetFileName(url));
-        if (url == _wheelKey)
-        {
-            ShowWheel(tex);
-        }
+        _wheel.OnArtLoaded(url, tex);
 
         foreach (var cab in _pool)
         {
@@ -2951,9 +2737,9 @@ public partial class Main : Node3D
         _launching = true;
         UpdateList();
         _keyboard.Stop(); // the table must get the keyboard: don't take it back from under it
-        StopAttract();
+        _attract.Stop();
         _video.Freeze(); // keeps the playfield's depth: dropping to flat as the table starts is a jarring change
-        _recorder.StopAll();
+        _attract.StopRecording();
         var dof = _dof.Running;
         _dof.Pulse(LobbyDof.GameStart);
         // A cabinet's lobby always waits behind the table.
@@ -2969,7 +2755,7 @@ public partial class Main : Node3D
         else
         {
             _header.Text = "Starting " + t.Title;
-            PlaceWheel(); // a longer title may wrap to another line
+            _wheel.Place(); // a longer title may wrap to another line
             _status.Text = "";
             await ToSignal(GetTree().CreateTimer(0.8), SceneTreeTimer.SignalName.Timeout);
         }
@@ -3068,7 +2854,7 @@ public partial class Main : Node3D
         _rail.Visible = _hint.Visible = _scores.Visible = _scoresPanel.Visible = false;
         _chase.Visible = true;
         _header.Text = t.Title;
-        PlaceWheel();
+        _wheel.Place();
         _status.Modulate = Palette.Text;
         ShowLoadingText();
         StartLoadingVideo(t);
@@ -3360,7 +3146,7 @@ public partial class Main : Node3D
         _padStick = Vector2.Zero;
         // VPX's window closing hands focus to whatever is next; keyboard-type cabinet boards need it here.
         TakeKeyboard();
-        _wheelKeys.Clear(); // wheel art may have been added in the manager while the table played
+        _wheel.ForgetKeys(); // wheel art may have been added in the manager while the table played
         StopLoading(); // the ring, rail and the table's stats again
         RefreshFromStats();
         _returning = 0;
