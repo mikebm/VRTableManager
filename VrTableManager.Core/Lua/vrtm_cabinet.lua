@@ -571,64 +571,65 @@ local function displays()
     log("VRTM display: " .. seen .. " score displays looked at")
 end
 
--- A first try at putting the score display in the backbox's window, which is where the table's own speaker
--- panel stood: one of the game's score display widgets is moved onto a surface there ("VRTM dmd:").
-local WINDOW_WIDE = 33.0 -- cm
+-- The score display, in the backbox's window. With cabinet mode on, the game draws it into an image of its
+-- own for the display window (WBP_RenderTarget's ImageWidget); that image is shown on a flat surface where the
+-- table's speaker panel stood ("VRTM dmd:").
+local WINDOW_WIDE, WINDOW_TALL = 44.0, 12.0 -- cm
+local WINDOW_RIGHT, WINDOW_DOWN = 6.5, 2.8 -- cm, from the middle of the table's speaker panel
 
-local function score_display(head)
-    local chosen
+-- The widest of the display windows' images: the score display rather than the backglass.
+local function score_image()
+    local best, best_shape
     for _, widget in ipairs(objects_of("Class /Script/UMG.UserWidget")) do
         local name = full_name(widget)
-        if name:find("^WBP_DotMatrix_C /Engine/Transient") and name:find("%.DotMatrix_%a+$")
-            and not name:find("Texture", 1, true) then
-            if try(function() return widget:IsVisible() end) then
-                chosen = widget
-                break
-            end
-            if not chosen or name:find("TopCenter", 1, true) then
-                chosen = widget
+        if name:find("^WBP_RenderTarget_C /Engine/Transient") then
+            local image = try(function() return widget.ImageWidget.Brush.ResourceObject end)
+            if image then
+                local wide = try(function() return image:Blueprint_GetSizeX() end) or 4
+                local tall = try(function() return image:Blueprint_GetSizeY() end) or 1
+                log(string.format("VRTM dmd: image %s %sx%s", full_name(image):gsub("%%", ""), wide, tall))
+                local shape = wide / math.max(tall, 1)
+                if not best or shape > best_shape then
+                    best, best_shape = image, shape
+                end
             end
         end
     end
-    if not chosen then
-        log("VRTM dmd: no score display widget")
+    return best, best_shape
+end
+
+local function score_display(head)
+    local image, shape = score_image()
+    local surface_mesh = load("StaticMesh", "/Engine/BasicShapes/Plane")
+    local plain = load("Material", "/Engine/EngineMaterials/Widget3DPassThrough_Opaque")
+    if not (image and surface_mesh and plain) then
+        log("VRTM dmd: nothing to show it with")
         return
     end
-    log("VRTM dmd: using " .. full_name(chosen))
 
     local world = uevr.api:get_engine().GameViewport.World
     local statics = find("Class /Script/Engine.GameplayStatics"):get_class_default_object()
     local transform = StructObject.new(find("ScriptStruct /Script/CoreUObject.Transform"))
-    transform.Translation = Vector3f.new(head.x, head.y + head.ey + 2.0, head.z)
-    -- Facing the player (a quarter turn), leaning back with the backbox.
-    local lean, turn = math.rad(SLOPE) / 2, math.rad(90) / 2
-    transform.Rotation.X = math.sin(lean) * math.sin(turn)
-    transform.Rotation.Y = -math.sin(lean) * math.cos(turn)
-    transform.Rotation.Z = math.cos(lean) * math.sin(turn)
-    transform.Rotation.W = math.cos(lean) * math.cos(turn)
-    transform.Scale3D = Vector3f.new(1, 1, 1)
+    transform.Translation = Vector3f.new(head.x + WINDOW_RIGHT, head.y + head.ey + 2.0, head.z - WINDOW_DOWN)
+    -- Stood up to face the player, leaning back with the backbox.
+    local roll = math.rad(SLOPE - 90) / 2
+    transform.Rotation.X = math.sin(roll)
+    transform.Rotation.W = math.cos(roll)
+    local tall = math.min(WINDOW_TALL, WINDOW_WIDE / shape)
+    transform.Scale3D = Vector3f.new(WINDOW_WIDE / 100.0, tall / 100.0, 1.0)
 
     local actor = statics:BeginDeferredActorSpawnFromClass(world, find("Class /Script/Engine.StaticMeshActor"),
         transform, 1, nil)
-    actor.StaticMeshComponent:SetMobility(2)
+    local component = actor.StaticMeshComponent
+    component:SetMobility(2)
+    component:SetStaticMesh(surface_mesh)
+    local material = component:CreateDynamicMaterialInstance(0, plain, "None")
+    material:SetTextureParameterValue("SlateUI", image)
+    local white = StructObject.new(find("ScriptStruct /Script/CoreUObject.LinearColor"))
+    white.R, white.G, white.B, white.A = 1.0, 1.0, 1.0, 1.0
+    material:SetVectorParameterValue("TintColorAndOpacity", white)
+    try(function() component:SetCollisionEnabled(0) end)
     statics:FinishSpawningActor(actor, transform)
-
-    local inside = StructObject.new(find("ScriptStruct /Script/CoreUObject.Transform"))
-    inside.Rotation.W = 1.0
-    inside.Scale3D = Vector3f.new(1, 1, 1)
-    local surface = actor:AddComponentByClass(find("Class /Script/UMG.WidgetComponent"), false, inside, false)
-    log("VRTM dmd: surface " .. full_name(surface))
-
-    local size = StructObject.new(find("ScriptStruct /Script/CoreUObject.Vector2D"))
-    size.X, size.Y = 640.0, 160.0
-    chosen:RemoveFromParent()
-    surface:SetDrawSize(size)
-    surface:SetWidget(chosen)
-    try(function() chosen:SetVisibility(0) end)
-    try(function() surface:SetTwoSided(true) end)
-    try(function() surface:SetCollisionEnabled(0) end)
-    local scale = WINDOW_WIDE / 640.0
-    surface:SetRelativeScale3D(Vector3f.new(scale, scale, scale))
     log("VRTM dmd: placed")
 end
 
