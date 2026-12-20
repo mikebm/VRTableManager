@@ -162,7 +162,7 @@ public sealed partial class AddonsViewModel(MainViewModel app) : ChildViewModel(
             );
             return;
         }
-        if (!App.Library.TryBeginBusy(table.TablePath))
+        if (!App.Status.TryBeginBusy(table.TablePath))
         {
             return;
         }
@@ -173,7 +173,7 @@ public sealed partial class AddonsViewModel(MainViewModel app) : ChildViewModel(
         }
         finally
         {
-            App.Library.EndBusy(table.TablePath);
+            App.Status.EndBusy(table.TablePath);
         }
     }
 
@@ -278,7 +278,7 @@ public sealed partial class AddonsViewModel(MainViewModel app) : ChildViewModel(
             App.Catalog._allGames.FirstOrDefault(g => g.Id == table.Manifest.GameId)
             ?? new VpsGame { Id = table.Manifest.GameId, Name = table.Manifest.MatchName };
 
-        if (!App.Library.TryBeginBusy(table.TablePath))
+        if (!App.Status.TryBeginBusy(table.TablePath))
         {
             return;
         }
@@ -289,7 +289,7 @@ public sealed partial class AddonsViewModel(MainViewModel app) : ChildViewModel(
         }
         finally
         {
-            App.Library.EndBusy(table.TablePath);
+            App.Status.EndBusy(table.TablePath);
         }
     }
 
@@ -636,11 +636,11 @@ public sealed partial class AddonsViewModel(MainViewModel app) : ChildViewModel(
                 Addons.SetRecord(table, slot.Kind, null);
                 TableInstaller.SaveManifest(table);
             }
-            App.Library.PlayStatus = $"Removed {slot.Item.Title}'s {slot.Name}.";
+            App.Status.Text = $"Removed {slot.Item.Title}'s {slot.Name}.";
         }
         catch (Exception e)
         {
-            App.Library.PlayStatus = $"Couldn't remove the {slot.Name}: " + e.Message;
+            App.Status.Text = $"Couldn't remove the {slot.Name}: " + e.Message;
         }
         App.Library.RefreshInstalled();
     }

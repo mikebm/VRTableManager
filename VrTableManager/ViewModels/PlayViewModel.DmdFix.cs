@@ -90,7 +90,7 @@ public sealed partial class PlayViewModel
         switch (pick < 0 ? "CANCEL" : buttons[pick])
         {
             case "FIX AND PLAY":
-                App.Library.PlayStatus = $"Fixing {item.Title}'s {what}…";
+                App.Status.Text = $"Fixing {item.Title}'s {what}…";
                 try
                 {
                     await Task.Run(() => VrDmdFix.Apply(path, dmds: pup, backglassFile: b2s));
@@ -134,7 +134,7 @@ public sealed partial class PlayViewModel
             )
             {
                 File.Delete(VrDmdFix.BackupPath(path));
-                App.Library.PlayStatus =
+                App.Status.Text =
                     $"{item.Title} has been updated since the display fix; removed the old backup.";
             }
             else
@@ -145,13 +145,13 @@ public sealed partial class PlayViewModel
                     Settings.DmdFixDeclined.Add(path);
                     Settings.Save();
                 }
-                App.Library.PlayStatus =
+                App.Status.Text =
                     $"Put {item.Title}'s original table file back. MORE → \"Fix the VR cabinet's displays\" applies the fix again.";
             }
         }
         catch (Exception e)
         {
-            App.Library.PlayStatus = "Couldn't undo the display fix: " + e.Message;
+            App.Status.Text = "Couldn't undo the display fix: " + e.Message;
             return;
         }
         item.HasDmdFix = false;
@@ -180,18 +180,17 @@ public sealed partial class PlayViewModel
             var fixedOnes = await Task.Run(() => VrDmdFix.Apply(path, dmds));
             if (fixedOnes.Count == 0)
             {
-                App.Library.PlayStatus =
+                App.Status.Text =
                     $"{item.Title} doesn't need the VR display fix (no DMD or backglass screen set up the old way).";
                 return;
             }
             item.HasDmdFix = true;
-            App.Library.PlayStatus =
+            App.Status.Text =
                 $"Fixed {item.Title}'s VR displays; the original is kept and MORE can put it back.";
         }
         catch (Exception e)
         {
-            App.Library.PlayStatus =
-                "The display fix didn't work; the table wasn't changed: " + e.Message;
+            App.Status.Text = "The display fix didn't work; the table wasn't changed: " + e.Message;
         }
     }
 }

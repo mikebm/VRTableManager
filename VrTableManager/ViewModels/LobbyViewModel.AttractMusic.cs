@@ -100,7 +100,7 @@ public sealed partial class LobbyViewModel
         {
             if (!quietIfNone)
             {
-                App.Library.PlayStatus = why;
+                App.Status.Text = why;
             }
             return null;
         }
@@ -192,7 +192,7 @@ public sealed partial class LobbyViewModel
             }
             else
             {
-                App.Library.PlayStatus = "Couldn't record the attract music: " + e.Message;
+                App.Status.Text = "Couldn't record the attract music: " + e.Message;
             }
             return null;
         }

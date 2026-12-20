@@ -188,7 +188,7 @@ public sealed partial class PlayViewModel(MainViewModel app) : ChildViewModel(ap
         {
             if (vr && !await PreflightAsync(item, engine))
             {
-                App.Library.PlayStatus = "";
+                App.Status.Text = "";
                 return;
             }
             if (
@@ -198,13 +198,13 @@ public sealed partial class PlayViewModel(MainViewModel app) : ChildViewModel(ap
                 && !await ZenReminderAsync(zen)
             )
             {
-                App.Library.PlayStatus = "";
+                App.Status.Text = "";
                 return;
             }
-            App.Library.PlayStatus = $"Starting {item.Title}…";
+            App.Status.Text = $"Starting {item.Title}…";
             // Busy while the launch prepares it: an update, removal or change of the table now would be undone or
             // half applied.
-            var held = App.Library.TryBeginBusy(item.Table.TablePath);
+            var held = App.Status.TryBeginBusy(item.Table.TablePath);
             try
             {
                 proc = await engine.LaunchAsync(Settings, item.Table, mode, CancellationToken.None);
@@ -213,7 +213,7 @@ public sealed partial class PlayViewModel(MainViewModel app) : ChildViewModel(ap
             {
                 if (held)
                 {
-                    App.Library.EndBusy(item.Table.TablePath);
+                    App.Status.EndBusy(item.Table.TablePath);
                 }
             }
 
@@ -223,7 +223,7 @@ public sealed partial class PlayViewModel(MainViewModel app) : ChildViewModel(ap
                 App.RefreshSetupStatus();
             }
 
-            App.Library.PlayStatus = $"Playing {item.Title}…";
+            App.Status.Text = $"Playing {item.Title}…";
             var started = DateTime.Now;
             TableRunning = true;
             var path = item.Table.TablePath;
@@ -262,7 +262,7 @@ public sealed partial class PlayViewModel(MainViewModel app) : ChildViewModel(ap
             TableRunning = false;
             TrySaveStats(st => st.AddTime(path, DateTime.Now - started));
             item.ApplyStats(App.Library._stats);
-            App.Library.PlayStatus = $"Finished {item.Title}. Pick your next table.";
+            App.Status.Text = $"Finished {item.Title}. Pick your next table.";
             Ui.ShowAfterPlay();
             if (item.Table.IsVpx)
             {
@@ -275,11 +275,11 @@ public sealed partial class PlayViewModel(MainViewModel app) : ChildViewModel(ap
         }
         catch (System.ComponentModel.Win32Exception e) when (e.NativeErrorCode == 1223)
         {
-            App.Library.PlayStatus = "Launch cancelled (administrator prompt declined).";
+            App.Status.Text = "Launch cancelled (administrator prompt declined).";
         }
         catch (Exception e)
         {
-            App.Library.PlayStatus = "Couldn't start the table: " + e.Message;
+            App.Status.Text = "Couldn't start the table: " + e.Message;
         }
         finally
         {
@@ -315,7 +315,7 @@ public sealed partial class PlayViewModel(MainViewModel app) : ChildViewModel(ap
     {
         while (true)
         {
-            App.Library.PlayStatus = "Checking your headset…";
+            App.Status.Text = "Checking your headset…";
             var hs = await HeadsetCheck.CheckAsync(Settings, TimeSpan.FromSeconds(15));
             if (hs.State is HeadsetState.Ready or HeadsetState.Unknown)
             {
@@ -407,7 +407,7 @@ public sealed partial class PlayViewModel(MainViewModel app) : ChildViewModel(ap
         {
             // Play counting must never get in the way of playing: just say so. (Also called from the background wait.)
             Avalonia.Threading.Dispatcher.UIThread.Post(() =>
-                App.Library.PlayStatus = "Couldn't save the play count and time: " + e.Message
+                App.Status.Text = "Couldn't save the play count and time: " + e.Message
             );
         }
     }
@@ -426,12 +426,11 @@ public sealed partial class PlayViewModel(MainViewModel app) : ChildViewModel(ap
         {
             VrFit.WriteTableHeight(item.Table.TablePath, null);
             item.TableVrHeight = null;
-            App.Library.PlayStatus =
-                $"{item.Title} sits at the same height as every table again in VR.";
+            App.Status.Text = $"{item.Title} sits at the same height as every table again in VR.";
         }
         catch (Exception e)
         {
-            App.Library.PlayStatus = "Couldn't save the table's settings: " + e.Message;
+            App.Status.Text = "Couldn't save the table's settings: " + e.Message;
         }
     }
 
@@ -449,13 +448,13 @@ public sealed partial class PlayViewModel(MainViewModel app) : ChildViewModel(ap
         {
             VpxGraphics.WriteTableScale(c.Item.Table.TablePath, c.Scale);
             c.Item.TableScale = c.Scale;
-            App.Library.PlayStatus = c.Scale is { } s
+            App.Status.Text = c.Scale is { } s
                 ? $"{c.Item.Title} will render at {GraphicsViewModel.ScaleText(s)} (other tables use {App.Graphics.GfxRenderScale})."
                 : $"{c.Item.Title} uses the global render scale again ({App.Graphics.GfxRenderScale}).";
         }
         catch (Exception e)
         {
-            App.Library.PlayStatus = "Couldn't save the table's settings: " + e.Message;
+            App.Status.Text = "Couldn't save the table's settings: " + e.Message;
         }
     }
 
@@ -521,7 +520,7 @@ public sealed partial class PlayViewModel(MainViewModel app) : ChildViewModel(ap
         {
             // Back on the UI thread: the table's record is bound to the view.
             PupPacks.RecordScriptName(item.Table, pupMoved);
-            App.Library.PlayStatus = $"{item.Title}: {pupMoved.Done}.";
+            App.Status.Text = $"{item.Title}: {pupMoved.Done}.";
         }
 
         if (!await OfferDmdFixAsync(item))
@@ -558,8 +557,7 @@ public sealed partial class PlayViewModel(MainViewModel app) : ChildViewModel(ap
                 case "SWITCH TO META QUEST LINK":
                     if (!await OpenXrRuntimes.SetActiveAsync(meta!))
                     {
-                        App.Library.PlayStatus =
-                            "The runtime wasn't changed; playing through SteamVR.";
+                        App.Status.Text = "The runtime wasn't changed; playing through SteamVR.";
                     }
 
                     App.Headset.RefreshVrStatus();
@@ -617,7 +615,7 @@ public sealed partial class PlayViewModel(MainViewModel app) : ChildViewModel(ap
                 : $"{item.Title} stopped unexpectedly";
         if (!Settings.ShowVpxExitSummary)
         {
-            App.Library.PlayStatus =
+            App.Status.Text =
                 $"{what}. Setup → Maintenance → VIEW LAST VPX RUN shows what VPX logged.";
             return;
         }

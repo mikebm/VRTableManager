@@ -19,7 +19,7 @@ public sealed partial class LobbyMediaViewModel
     async Task GetLoadingVideo(InstalledItem item)
     {
         var table = item.Table;
-        if (!item.CanGetLoadingVideo || !App.Library.TryBeginBusy(table.TablePath))
+        if (!item.CanGetLoadingVideo || !App.Status.TryBeginBusy(table.TablePath))
         {
             return;
         }
@@ -35,7 +35,7 @@ public sealed partial class LobbyMediaViewModel
         }
         finally
         {
-            App.Library.EndBusy(table.TablePath);
+            App.Status.EndBusy(table.TablePath);
         }
     }
 
@@ -53,7 +53,7 @@ public sealed partial class LobbyMediaViewModel
             return;
         }
 
-        if (!App.Library.TryBeginBusy(table.TablePath))
+        if (!App.Status.TryBeginBusy(table.TablePath))
         {
             return;
         }
@@ -75,7 +75,7 @@ public sealed partial class LobbyMediaViewModel
         }
         finally
         {
-            App.Library.EndBusy(table.TablePath);
+            App.Status.EndBusy(table.TablePath);
         }
     }
 
@@ -93,11 +93,11 @@ public sealed partial class LobbyMediaViewModel
         }
         catch (Exception e)
         {
-            App.Library.PlayStatus = "Couldn't remove the loading video: " + e.Message;
+            App.Status.Text = "Couldn't remove the loading video: " + e.Message;
             return;
         }
         SetHasLoadingVideo(item.Table.TablePath, false);
-        App.Library.PlayStatus = App.Lobby.HasDefaultLoadingVideo
+        App.Status.Text = App.Lobby.HasDefaultLoadingVideo
             ? $"Removed {item.Title}'s loading video: it plays the one for every table now."
             : $"Removed {item.Title}'s loading video.";
     }
@@ -118,7 +118,7 @@ public sealed partial class LobbyMediaViewModel
     async Task RotateLoadingVideo(InstalledItem item)
     {
         var table = item.Table;
-        if (!item.HasLoadingVideo || !App.Library.TryBeginBusy(table.TablePath))
+        if (!item.HasLoadingVideo || !App.Status.TryBeginBusy(table.TablePath))
         {
             return;
         }
@@ -133,7 +133,7 @@ public sealed partial class LobbyMediaViewModel
         }
         finally
         {
-            App.Library.EndBusy(table.TablePath);
+            App.Status.EndBusy(table.TablePath);
         }
     }
 
@@ -293,7 +293,7 @@ public sealed partial class LobbyMediaViewModel
     async Task GetWheelArt(InstalledItem item)
     {
         var table = item.Table;
-        if (!item.CanGetWheelArt || !App.Library.TryBeginBusy(table.TablePath))
+        if (!item.CanGetWheelArt || !App.Status.TryBeginBusy(table.TablePath))
         {
             return;
         }
@@ -308,7 +308,7 @@ public sealed partial class LobbyMediaViewModel
         }
         finally
         {
-            App.Library.EndBusy(table.TablePath);
+            App.Status.EndBusy(table.TablePath);
         }
     }
 
@@ -326,11 +326,11 @@ public sealed partial class LobbyMediaViewModel
         }
         catch (Exception e)
         {
-            App.Library.PlayStatus = "Couldn't remove the wheel art: " + e.Message;
+            App.Status.Text = "Couldn't remove the wheel art: " + e.Message;
             return;
         }
         SetHasWheelArt(item.Table.TablePath, false);
-        App.Library.PlayStatus = $"Removed {item.Title}'s wheel art.";
+        App.Status.Text = $"Removed {item.Title}'s wheel art.";
     }
 
     void SetHasWheelArt(string tablePath, bool on)

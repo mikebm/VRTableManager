@@ -57,7 +57,7 @@ public sealed partial class LobbyViewModel
 
         if (App.Play.TableRunning)
         {
-            App.Library.PlayStatus = "A table is running. Close it first.";
+            App.Status.Text = "A table is running. Close it first.";
             return;
         }
 
@@ -68,8 +68,7 @@ public sealed partial class LobbyViewModel
             // Off the UI thread: it goes through every table's PuP pack first.
             using var vpx = await Task.Run(() => Launcher.StartVpxFrontend(Settings));
             App.Play.TableRunning = true; // the buttons are VPX's now
-            App.Library.PlayStatus =
-                "VPX's frontend is running. This window comes back when you quit it.";
+            App.Status.Text = "VPX's frontend is running. This window comes back when you quit it.";
             Ui.HideForPlay();
             hidden = true;
             await vpx.WaitForExitAsync();
@@ -78,11 +77,11 @@ public sealed partial class LobbyViewModel
             App.Controls.RefreshControls();
             App.Graphics.LoadGraphics();
             App.Cabinet.Reload();
-            App.Library.PlayStatus = "Back from VPX's frontend.";
+            App.Status.Text = "Back from VPX's frontend.";
         }
         catch (Exception e)
         {
-            App.Library.PlayStatus = "Couldn't start VPX's frontend: " + e.Message;
+            App.Status.Text = "Couldn't start VPX's frontend: " + e.Message;
         }
         finally
         {

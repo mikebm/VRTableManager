@@ -30,21 +30,21 @@ public sealed partial class LobbyViewModel
 
         if (IsLobbyRunning)
         {
-            App.Library.PlayStatus = "Close the VR lobby first, then prepare its tables.";
+            App.Status.Text = "Close the VR lobby first, then prepare its tables.";
             return;
         }
 
         if (App.Media.IsBatchRecording && App.Media._batchUsesVpx)
         {
             // VPX has each table open in turn, and a cabinet read that fails then is kept as "no cabinet".
-            App.Library.PlayStatus =
+            App.Status.Text =
                 "Tables are being recorded in VPX: wait for them, or press STOP, then prepare the tables.";
             return;
         }
 
         if (!LobbyRunner.Available)
         {
-            App.Library.PlayStatus = "Couldn't find the VrLobby folder next to this app.";
+            App.Status.Text = "Couldn't find the VrLobby folder next to this app.";
             return;
         }
         // As for LAUNCH VR LOBBY: an exported lobby finds its .NET itself; a project runs on this app's own, else the
@@ -311,13 +311,13 @@ public sealed partial class LobbyViewModel
     {
         if (IsLobbyRunning)
         {
-            App.Library.PlayStatus = "Close the VR lobby first: recording runs the tables in VPX.";
+            App.Status.Text = "Close the VR lobby first: recording runs the tables in VPX.";
             return true;
         }
 
         if (IsPreparingLobbyTables)
         {
-            App.Library.PlayStatus =
+            App.Status.Text =
                 "Tables are being prepared for the VR lobby: wait for it, or cancel it under Downloads, then record.";
             return true;
         }

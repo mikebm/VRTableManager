@@ -213,7 +213,7 @@ public sealed partial class RomsViewModel(MainViewModel app) : ChildViewModel(ap
 
     internal async Task GetRomAsync(InstalledTable table)
     {
-        if (!App.Library.TryBeginBusy(table.TablePath))
+        if (!App.Status.TryBeginBusy(table.TablePath))
         {
             return; // already fetching this table's ROM
         }
@@ -224,7 +224,7 @@ public sealed partial class RomsViewModel(MainViewModel app) : ChildViewModel(ap
         }
         finally
         {
-            App.Library.EndBusy(table.TablePath);
+            App.Status.EndBusy(table.TablePath);
         }
     }
 
@@ -256,8 +256,7 @@ public sealed partial class RomsViewModel(MainViewModel app) : ChildViewModel(ap
         catch (Exception e)
         {
             // The table file is open elsewhere (the VPX editor) or gone.
-            App.Library.PlayStatus =
-                $"Couldn't read {table.Manifest.GameName}'s ROM needs: {e.Message}";
+            App.Status.Text = $"Couldn't read {table.Manifest.GameName}'s ROM needs: {e.Message}";
             return;
         }
         var job = new JobItem($"ROM for {table.Manifest.GameName}")
@@ -628,7 +627,7 @@ public sealed partial class RomsViewModel(MainViewModel app) : ChildViewModel(ap
         }
         catch (Exception e)
         {
-            App.Library.PlayStatus = "Couldn't add the ROM: " + e.Message;
+            App.Status.Text = "Couldn't add the ROM: " + e.Message;
             return;
         }
         App.Library.RefreshInstalled();

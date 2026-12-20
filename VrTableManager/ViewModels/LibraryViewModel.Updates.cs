@@ -154,7 +154,7 @@ public sealed partial class LibraryViewModel
             // vrtm.json from what it read at its start, and would undo the link, or this would undo its work.
             var tables = _allInstalled
                 .Select(i => i.Table)
-                .Where(t => !_busyTables.Contains(t.TablePath))
+                .Where(t => !App.Status.IsBusy(t.TablePath))
                 .ToList();
             // Progress<T> posts back to the UI thread; shown as a count, as a big library takes a while.
             var linking = true; // a report still queued when the run ends mustn't overwrite what comes next

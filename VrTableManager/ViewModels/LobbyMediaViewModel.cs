@@ -154,7 +154,7 @@ public sealed partial class LobbyMediaViewModel(MainViewModel app) : ChildViewMo
     {
         if (item.NeedsRom)
         {
-            App.Library.PlayStatus =
+            App.Status.Text =
                 why
                 + $" VPX could record {item.Title}'s attract mode instead, once the table has its ROM.";
             return;
@@ -188,12 +188,12 @@ public sealed partial class LobbyMediaViewModel(MainViewModel app) : ChildViewMo
         var needs = LobbyMedia.Needs.Of(table);
         if (!needs.Any)
         {
-            App.Library.PlayStatus =
+            App.Status.Text =
                 $"{item.Title} already has all its VR lobby media. MORE has Replace items to swap one.";
             return;
         }
 
-        if (!App.Library.TryBeginBusy(table.TablePath))
+        if (!App.Status.TryBeginBusy(table.TablePath))
         {
             return;
         }
@@ -205,7 +205,7 @@ public sealed partial class LobbyMediaViewModel(MainViewModel app) : ChildViewMo
         }
         finally
         {
-            App.Library.EndBusy(table.TablePath);
+            App.Status.EndBusy(table.TablePath);
         }
 
         if (r == null)
@@ -226,7 +226,7 @@ public sealed partial class LobbyMediaViewModel(MainViewModel app) : ChildViewMo
         }
         else if (!r.Ran)
         {
-            App.Library.PlayStatus =
+            App.Status.Text =
                 $"The catalog has no media pack, wheel art or sound file for {item.Title}. "
                 + "MORE → My artwork and the Use my own… items take files you have.";
         }
@@ -285,7 +285,7 @@ public sealed partial class LobbyMediaViewModel(MainViewModel app) : ChildViewMo
                 }
                 return;
             }
-            App.Library.PlayStatus =
+            App.Status.Text =
                 shown.Count == 0
                     ? "Every table shown already has all its VR lobby media."
                     : "The catalog has nothing more for the tables shown, and none can be recorded (they need a ROM first).";
@@ -384,7 +384,7 @@ public sealed partial class LobbyMediaViewModel(MainViewModel app) : ChildViewMo
                 var (item, before) = shown[n];
                 var table = item.Table;
                 BatchRecordingText = $"■  STOP ({n + 1}/{shown.Count})";
-                if (!App.Library.TryBeginBusy(table.TablePath))
+                if (!App.Status.TryBeginBusy(table.TablePath))
                 {
                     skipped++; // something else is running for this table
                     continue;
@@ -397,7 +397,7 @@ public sealed partial class LobbyMediaViewModel(MainViewModel app) : ChildViewMo
                 }
                 finally
                 {
-                    App.Library.EndBusy(table.TablePath);
+                    App.Status.EndBusy(table.TablePath);
                 }
 
                 if (r == null)
@@ -450,7 +450,7 @@ public sealed partial class LobbyMediaViewModel(MainViewModel app) : ChildViewMo
             _batchJob = null;
         }
 
-        App.Library.PlayStatus =
+        App.Status.Text =
             LobbyMedia.BatchSummary(
                 filled,
                 recorded,

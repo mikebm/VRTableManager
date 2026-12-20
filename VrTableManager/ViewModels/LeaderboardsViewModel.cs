@@ -223,7 +223,7 @@ public sealed partial class LeaderboardsViewModel(MainViewModel app) : ChildView
         catch (Exception e)
         {
             item.Table.Manifest.Pinemhi = before;
-            App.Library.PlayStatus = "Couldn't save the PINemHi choice: " + e.Message;
+            App.Status.Text = "Couldn't save the PINemHi choice: " + e.Message;
             return;
         }
 
@@ -250,13 +250,12 @@ public sealed partial class LeaderboardsViewModel(MainViewModel app) : ChildView
         {
             if (await Task.Run(() => PinemhiTable.Remove(item.Table.TablePath)))
             {
-                App.Library.PlayStatus = $"Took the PINemHi panel out of {item.Title}.";
+                App.Status.Text = $"Took the PINemHi panel out of {item.Title}.";
             }
         }
         catch (Exception e)
         {
-            App.Library.PlayStatus =
-                $"Couldn't take the PINemHi panel out of {item.Title}: {e.Message}";
+            App.Status.Text = $"Couldn't take the PINemHi panel out of {item.Title}: {e.Message}";
         }
         finally
         {

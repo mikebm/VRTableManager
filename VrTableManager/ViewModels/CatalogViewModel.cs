@@ -743,7 +743,7 @@ public sealed partial class CatalogViewModel(MainViewModel app) : ChildViewModel
         // Nothing installed to mark busy yet: the catalog file itself, so a second INSTALL (after picking the game
         // again, or a resumed download) doesn't install it into the same folder at the same time.
         var key = $"install:{game.Id}|{tf.Id}";
-        if (!App.Library.TryBeginBusy(key))
+        if (!App.Status.TryBeginBusy(key))
         {
             CatalogStatus = $"{game.Name} is already being installed (see Downloads).";
             return false;
@@ -755,7 +755,7 @@ public sealed partial class CatalogViewModel(MainViewModel app) : ChildViewModel
         }
         finally
         {
-            App.Library.EndBusy(key);
+            App.Status.EndBusy(key);
         }
     }
 
@@ -775,7 +775,7 @@ public sealed partial class CatalogViewModel(MainViewModel app) : ChildViewModel
                 : await InstallNewAsync(game, tf);
         }
 
-        if (!App.Library.TryBeginBusy(replacing.TablePath))
+        if (!App.Status.TryBeginBusy(replacing.TablePath))
         {
             CatalogStatus =
                 $"{replacing.Manifest.GameName} has a job running (see Downloads): wait for it, then try again.";
@@ -788,7 +788,7 @@ public sealed partial class CatalogViewModel(MainViewModel app) : ChildViewModel
         }
         finally
         {
-            App.Library.EndBusy(replacing.TablePath);
+            App.Status.EndBusy(replacing.TablePath);
         }
     }
 }

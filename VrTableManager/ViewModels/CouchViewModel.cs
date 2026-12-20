@@ -236,7 +236,7 @@ public sealed partial class CouchViewModel(MainViewModel app) : ChildViewModel(a
         }
         else
         {
-            App.Library.PlayStatus =
+            App.Status.Text =
                 $"{item.Title} didn't finish installing. Leave couch mode and press Reinstall on its card.";
         }
     }

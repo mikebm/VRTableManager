@@ -167,9 +167,9 @@ public sealed partial class LibraryViewModel
     {
         var name = Path.GetFileName(file);
         // Replacing: an update, ROM fetch or add-on running for the table would be writing into the same folder.
-        if (replacing != null && !TryBeginBusy(replacing.TablePath))
+        if (replacing != null && !App.Status.TryBeginBusy(replacing.TablePath))
         {
-            PlayStatus =
+            App.Status.Text =
                 $"{game.Name} has a job running (see Downloads): wait for it, then add the file again.";
             return;
         }
@@ -228,7 +228,7 @@ public sealed partial class LibraryViewModel
         {
             if (replacing != null)
             {
-                EndBusy(replacing.TablePath);
+                App.Status.EndBusy(replacing.TablePath);
                 replacing = null;
             }
         }
@@ -410,7 +410,7 @@ public sealed partial class LibraryViewModel
         }
 
         // An update, add-on or ROM job on this table rewrites its vrtm.json from what it read at the start.
-        if (!TryBeginBusy(table.TablePath))
+        if (!App.Status.TryBeginBusy(table.TablePath))
         {
             job.Finish(
                 "This table has a job running (see above): fix its match once that's done.",
@@ -450,7 +450,7 @@ public sealed partial class LibraryViewModel
         }
         finally
         {
-            EndBusy(table.TablePath);
+            App.Status.EndBusy(table.TablePath);
         }
 
         item.Relinked(); // name, picture and everything else the card reads from the manifest

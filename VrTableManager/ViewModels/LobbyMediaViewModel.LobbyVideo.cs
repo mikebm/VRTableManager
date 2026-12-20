@@ -65,7 +65,7 @@ public sealed partial class LobbyMediaViewModel
     async Task GetLobbyVideo(InstalledItem item)
     {
         var table = item.Table;
-        if (!item.CanHaveLobbyVideo || !App.Library.TryBeginBusy(table.TablePath))
+        if (!item.CanHaveLobbyVideo || !App.Status.TryBeginBusy(table.TablePath))
         {
             return;
         }
@@ -82,7 +82,7 @@ public sealed partial class LobbyMediaViewModel
         }
         finally
         {
-            App.Library.EndBusy(table.TablePath);
+            App.Status.EndBusy(table.TablePath);
         }
 
         if (r is { Left.Video: true })
@@ -117,7 +117,7 @@ public sealed partial class LobbyMediaViewModel
             return true;
         }
 
-        if (!App.Library.TryBeginBusy(table.TablePath))
+        if (!App.Status.TryBeginBusy(table.TablePath))
         {
             return true; // something else is running for this table: skip it
         }
@@ -192,7 +192,7 @@ public sealed partial class LobbyMediaViewModel
         }
         finally
         {
-            App.Library.EndBusy(table.TablePath);
+            App.Status.EndBusy(table.TablePath);
         }
         return true;
     }
@@ -245,7 +245,7 @@ public sealed partial class LobbyMediaViewModel
                 : "";
         if (todo.Count == 0)
         {
-            App.Library.PlayStatus =
+            App.Status.Text =
                 without.Count == 0
                     ? "Every table already has a lobby video."
                     : "No table can be recorded yet:" + noRomNote;
@@ -312,7 +312,7 @@ public sealed partial class LobbyMediaViewModel
             _batchUsesVpx = false;
             _batchJob = null;
         }
-        App.Library.PlayStatus =
+        App.Status.Text =
             $"Recorded lobby videos for {recorded} table{(recorded == 1 ? "" : "s")}."
             + (failed > 0 ? $" {failed} didn't record (the Downloads list says why)." : "")
             + (stopped ? $" Stopped; {todo.Count - recorded - failed} not done." : "");
@@ -343,11 +343,11 @@ public sealed partial class LobbyMediaViewModel
         }
         catch (Exception e)
         {
-            App.Library.PlayStatus = "Couldn't remove the lobby video: " + e.Message;
+            App.Status.Text = "Couldn't remove the lobby video: " + e.Message;
             return;
         }
         SetHasLobbyVideo(item.Table.TablePath, false);
-        App.Library.PlayStatus = $"Removed {item.Title}'s lobby video.";
+        App.Status.Text = $"Removed {item.Title}'s lobby video.";
     }
 
     void SetHasLobbyVideo(string tablePath, bool on)

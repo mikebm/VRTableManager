@@ -35,27 +35,8 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
         );
     }
 
-    /// <summary>Tables with a ROM fetch, update or reinstall running (by table path).</summary>
-    readonly HashSet<string> _busyTables = new(StringComparer.OrdinalIgnoreCase);
-
-    internal bool TryBeginBusy(string tablePath)
-    {
-        if (!_busyTables.Add(tablePath))
-        {
-            return false;
-        }
-
-        SetBusy(tablePath, true);
-        return true;
-    }
-
-    internal void EndBusy(string tablePath)
-    {
-        _busyTables.Remove(tablePath);
-        SetBusy(tablePath, false);
-    }
-
-    void SetBusy(string tablePath, bool on)
+    /// <summary>Greys the table's card buttons while a job has the table (see <see cref="AppStatus"/>).</summary>
+    internal void SetBusy(string tablePath, bool on)
     {
         foreach (
             var i in _allInstalled.Where(i =>
@@ -70,9 +51,6 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
     // ---- My tables -------------------------------------------------------------
 
     public ObservableCollection<InstalledItem> Installed { get; } = [];
-
-    [ObservableProperty]
-    public partial string PlayStatus { get; set; } = "";
 
     public string[] InstalledFilters { get; } =
     [
@@ -258,7 +236,7 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
         foreach (var (item, files) in cards)
         {
             item.ApplyStats(_stats);
-            item.IsBusy = _busyTables.Contains(item.Table.TablePath); // keep a running fetch's button greyed after a rescan
+            item.IsBusy = App.Status.IsBusy(item.Table.TablePath); // keep a running fetch's button greyed after a rescan
             (item.UserCard, item.UserPlayfield, item.UserBackglass, item.UserWheel) = files.Artwork;
             item.Compact = IsCompactCards;
             item.RefreshPinemhi(Settings);
@@ -547,7 +525,7 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
         }
         catch (Exception e)
         {
-            PlayStatus = "Couldn't save the favourite: " + e.Message;
+            App.Status.Text = "Couldn't save the favourite: " + e.Message;
             return;
         }
         item.ApplyStats(_stats);
@@ -575,7 +553,7 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
         catch (Exception e)
         {
             item.Table.Manifest.TrackUpdates = trackUpdates;
-            PlayStatus = "Couldn't save update tracking: " + e.Message;
+            App.Status.Text = "Couldn't save update tracking: " + e.Message;
             return;
         }
 
@@ -601,7 +579,7 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
         catch (Exception e)
         {
             item.Table.Manifest.VrBackglass = before;
-            PlayStatus = "Couldn't save the VR backglass choice: " + e.Message;
+            App.Status.Text = "Couldn't save the VR backglass choice: " + e.Message;
             return;
         }
 
@@ -621,7 +599,7 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
 
         if (!File.Exists(item.Table.TablePath))
         {
-            PlayStatus =
+            App.Status.Text =
                 $"Couldn't open {item.Title} in Visual Pinball: the table file is missing.";
             return;
         }
@@ -631,7 +609,7 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
             var exe = VpxSetup.FindExe(Settings);
             if (exe is null)
             {
-                PlayStatus =
+                App.Status.Text =
                     "Couldn't open the table in Visual Pinball: it's not installed yet (Setup tab).";
                 return;
             }
@@ -651,7 +629,7 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
         }
         catch (Exception e)
         {
-            PlayStatus = $"Couldn't open {item.Title} in Visual Pinball: " + e.Message;
+            App.Status.Text = $"Couldn't open {item.Title} in Visual Pinball: " + e.Message;
         }
     }
 
@@ -681,9 +659,9 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
         // would undo the new name: wait for it. A rescan may also have replaced the table while the box was open,
         // so everything below reads the current one.
         var table = item.Table;
-        if (!TryBeginBusy(table.TablePath))
+        if (!App.Status.TryBeginBusy(table.TablePath))
         {
-            PlayStatus = $"“{table.Manifest.GameName}” is busy. Rename it once that's done.";
+            App.Status.Text = $"“{table.Manifest.GameName}” is busy. Rename it once that's done.";
             return;
         }
 
@@ -697,17 +675,17 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
         }
         catch (Exception e)
         {
-            PlayStatus = $"Couldn't rename “{old}”: {e.Message}";
+            App.Status.Text = $"Couldn't rename “{old}”: {e.Message}";
             return;
         }
         finally
         {
-            EndBusy(table.TablePath);
+            App.Status.EndBusy(table.TablePath);
         }
 
         item.NameChanged();
         FilterInstalled(); // A–Z order and search go by the name
-        PlayStatus =
+        App.Status.Text =
             table.Manifest.OriginalName == null
                 ? $"“{old}” is back to “{table.Manifest.GameName}”."
                 : $"Renamed “{old}” to “{table.Manifest.GameName}”.";
@@ -719,9 +697,9 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
         // A ROM fetch, update, add-on or recording for this table would write into the folder as it goes.
         var busyText =
             $"{item.Title} has a job running (see Downloads): wait for it, or cancel it, then remove the table.";
-        if (_busyTables.Contains(item.Table.TablePath))
+        if (App.Status.IsBusy(item.Table.TablePath))
         {
-            PlayStatus = busyText;
+            App.Status.Text = busyText;
             return;
         }
 
@@ -733,9 +711,9 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
             return;
         }
 
-        if (_busyTables.Contains(item.Table.TablePath))
+        if (App.Status.IsBusy(item.Table.TablePath))
         {
-            PlayStatus = busyText; // one started while you were asked
+            App.Status.Text = busyText; // one started while you were asked
             return;
         }
 
@@ -747,7 +725,7 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
         }
         catch (Exception e)
         {
-            PlayStatus = "Couldn't remove: " + e.Message;
+            App.Status.Text = "Couldn't remove: " + e.Message;
         }
     }
 
@@ -762,7 +740,7 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
         var tf = game?.TableFiles?.FirstOrDefault(f => f.Id == fileId);
         if (game == null || tf == null)
         {
-            PlayStatus =
+            App.Status.Text =
                 $"Couldn't find {item.Title} in the catalog to reinstall it. Remove it and install it again from Get Tables.";
             return;
         }
@@ -774,7 +752,7 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
             return;
         }
         // Cut off before the table file arrived: nothing to replace, but still mark this card busy.
-        if (!TryBeginBusy(item.Table.TablePath))
+        if (!App.Status.TryBeginBusy(item.Table.TablePath))
         {
             return;
         }
@@ -785,7 +763,7 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
         }
         finally
         {
-            EndBusy(item.Table.TablePath);
+            App.Status.EndBusy(item.Table.TablePath);
         }
     }
 
@@ -812,7 +790,7 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
             }
             catch (Exception e)
             {
-                PlayStatus = $"Couldn't make {item.Title}'s settings file: " + e.Message;
+                App.Status.Text = $"Couldn't make {item.Title}'s settings file: " + e.Message;
                 return;
             }
         }
@@ -834,10 +812,10 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
         }
         catch (Exception e)
         {
-            PlayStatus = "Couldn't clear the cache (is the table running?): " + e.Message;
+            App.Status.Text = "Couldn't clear the cache (is the table running?): " + e.Message;
             return;
         }
-        PlayStatus =
+        App.Status.Text =
             $"Cleared {item.Title}'s texture cache ({DiskUsage.Format(freed)}). Its next start rebuilds it.";
         _ = RefreshSizesAsync();
     }

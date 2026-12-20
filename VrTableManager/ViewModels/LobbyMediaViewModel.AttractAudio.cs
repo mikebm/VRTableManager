@@ -18,7 +18,7 @@ public sealed partial class LobbyMediaViewModel
     async Task GetAttractAudio(InstalledItem item)
     {
         var table = item.Table;
-        if (!item.CanGetAttractAudio || !App.Library.TryBeginBusy(table.TablePath))
+        if (!item.CanGetAttractAudio || !App.Status.TryBeginBusy(table.TablePath))
         {
             return;
         }
@@ -34,7 +34,7 @@ public sealed partial class LobbyMediaViewModel
         }
         finally
         {
-            App.Library.EndBusy(table.TablePath);
+            App.Status.EndBusy(table.TablePath);
         }
     }
 
@@ -56,7 +56,7 @@ public sealed partial class LobbyMediaViewModel
             return;
         }
 
-        if (!App.Library.TryBeginBusy(table.TablePath))
+        if (!App.Status.TryBeginBusy(table.TablePath))
         {
             return;
         }
@@ -66,21 +66,21 @@ public sealed partial class LobbyMediaViewModel
             var saved = MediaPackAudio.Save(file, table.Folder, table.Manifest.GameName);
             if (saved == null)
             {
-                App.Library.PlayStatus =
+                App.Status.Text =
                     "Couldn't use that audio. Choose a non-empty .mp3, .ogg or .wav under 20 MB.";
                 return;
             }
 
             SetHasAttractAudio(table.TablePath, true);
-            App.Library.PlayStatus = $"Saved your attract audio for {item.Title}.";
+            App.Status.Text = $"Saved your attract audio for {item.Title}.";
         }
         catch (Exception e)
         {
-            App.Library.PlayStatus = "Couldn't use that audio: " + e.Message;
+            App.Status.Text = "Couldn't use that audio: " + e.Message;
         }
         finally
         {
-            App.Library.EndBusy(table.TablePath);
+            App.Status.EndBusy(table.TablePath);
         }
     }
 
@@ -133,11 +133,11 @@ public sealed partial class LobbyMediaViewModel
         }
         catch (Exception e)
         {
-            App.Library.PlayStatus = "Couldn't remove the attract audio: " + e.Message;
+            App.Status.Text = "Couldn't remove the attract audio: " + e.Message;
             return;
         }
         SetHasAttractAudio(item.Table.TablePath, false);
-        App.Library.PlayStatus = $"Removed {item.Title}'s attract audio.";
+        App.Status.Text = $"Removed {item.Title}'s attract audio.";
     }
 
     void SetHasAttractAudio(string tablePath, bool on)

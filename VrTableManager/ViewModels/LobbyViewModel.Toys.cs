@@ -35,7 +35,7 @@ public sealed partial class LobbyViewModel
         RefreshToyCacheText();
         if (dropped > 0)
         {
-            App.Library.PlayStatus =
+            App.Status.Text =
                 $"Dropped the saved 3D toys of {dropped} table(s) used longest ago, to fit {LobbyToyCacheChoices[value]}.";
         }
     }
@@ -64,7 +64,7 @@ public sealed partial class LobbyViewModel
     {
         var freed = ToyFiles.ClearAll();
         RefreshToyCacheText();
-        App.Library.PlayStatus =
+        App.Status.Text =
             freed > 0
                 ? $"Cleared the saved 3D toys ({freed / (1024.0 * 1024 * 1024):0.0} GB). The VR lobby reads a table's again when you pick it, or PREPARE TABLES does them all."
                 : "There were no saved 3D toys to clear.";

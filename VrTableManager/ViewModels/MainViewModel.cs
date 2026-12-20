@@ -16,6 +16,9 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
 
     public IUiHost Ui { get; }
 
+    /// <summary>The status line and the busy gate every screen shares.</summary>
+    public AppStatus Status { get; } = new();
+
     // ---- Screens ----
     public CatalogViewModel Catalog { get; }
     public LibraryViewModel Library { get; }
@@ -78,6 +81,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
             Maintenance = new(this),
             Leaderboards = new(this),
         ];
+        Status.BusyChanged += Library.SetBusy;
         LoadChildSettings(Settings);
 
         SetupSection = Settings.SetupSection;

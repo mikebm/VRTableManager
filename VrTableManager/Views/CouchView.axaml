@@ -119,7 +119,7 @@
           <Button Content="★  REMOVE FROM FAVOURITES" Focusable="False" Command="{Binding ToggleFavouriteCommand}"
                   IsVisible="{Binding Selected.IsFavourite}" />
         </StackPanel>
-        <TextBlock FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource Lamp}" Text="{Binding App.Library.PlayStatus}" TextWrapping="Wrap" />
+        <TextBlock FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource Lamp}" Text="{Binding App.Status.Text}" TextWrapping="Wrap" />
       </StackPanel>
 
       <Panel>

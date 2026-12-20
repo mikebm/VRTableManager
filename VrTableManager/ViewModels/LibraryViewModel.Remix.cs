@@ -84,7 +84,7 @@ public sealed partial class LibraryViewModel
 
         if (VpuRemix.CandidateFor(onto, tf) is not { } candidate)
         {
-            PlayStatus =
+            App.Status.Text =
                 $"{onto.Manifest.GameName}: the table file to patch is gone (rescan My Tables, or install the "
                 + "original again from Get Tables).";
             return;
@@ -177,9 +177,9 @@ public sealed partial class LibraryViewModel
             return;
         }
 
-        if (!TryBeginBusy(remix.TablePath))
+        if (!App.Status.TryBeginBusy(remix.TablePath))
         {
-            PlayStatus =
+            App.Status.Text =
                 $"{remix.Manifest.GameName} has a job running (see Downloads): wait for it, then try again.";
             return;
         }
@@ -187,18 +187,18 @@ public sealed partial class LibraryViewModel
         try
         {
             var back = await Task.Run(() => TableInstaller.RevertRemix(remix, Settings));
-            PlayStatus =
+            App.Status.Text =
                 $"Put {original.GameName} back in place of the remix. Its VR lobby video is the remix's: record "
                 + "it again if they look different."
                 + back.InstallNote;
         }
         catch (Exception e)
         {
-            PlayStatus = "Couldn't put the original back: " + e.Message;
+            App.Status.Text = "Couldn't put the original back: " + e.Message;
         }
         finally
         {
-            EndBusy(remix.TablePath);
+            App.Status.EndBusy(remix.TablePath);
         }
         RefreshInstalled();
         App.Catalog.ApplyFilter();

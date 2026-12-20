@@ -46,11 +46,11 @@ public sealed partial class LobbyMediaViewModel
         }
         catch (Exception e)
         {
-            App.Library.PlayStatus = $"Couldn't use that picture: {e.Message}";
+            App.Status.Text = $"Couldn't use that picture: {e.Message}";
             return;
         }
         RefreshArtwork(item.Table.TablePath);
-        App.Library.PlayStatus =
+        App.Status.Text =
             kind == UserArtwork.Kind.Card
                 ? $"{item.Title} now shows your picture."
                 : $"{item.Title}'s cabinet uses your picture the next time the VR lobby opens.";
@@ -68,12 +68,11 @@ public sealed partial class LobbyMediaViewModel
         }
         catch (Exception e)
         {
-            App.Library.PlayStatus = "Couldn't remove your pictures: " + e.Message;
+            App.Status.Text = "Couldn't remove your pictures: " + e.Message;
             return;
         }
         RefreshArtwork(item.Table.TablePath);
-        App.Library.PlayStatus =
-            $"{item.Title} is back to the catalog's and the table's own pictures.";
+        App.Status.Text = $"{item.Title} is back to the catalog's and the table's own pictures.";
     }
 
     /// <summary>Puts this table on the generic cabinet in the VR lobby, or back on the one built into its file.</summary>
@@ -83,7 +82,7 @@ public sealed partial class LobbyMediaViewModel
         var generic = !item.LobbyGenericCabinet;
         SaveSetting(s => s.SetGenericCabinetTable(item.Table.TablePath, generic));
         item.LobbyGenericCabinet = generic;
-        App.Library.PlayStatus =
+        App.Status.Text =
             generic
                 ? $"{item.Title} stands on the generic cabinet, with its playfield and backglass pictures, the next time the VR lobby opens."
             : Settings.LobbyGenericCabinets
@@ -94,7 +93,7 @@ public sealed partial class LobbyMediaViewModel
     /// <summary>Deletes what the VR lobby saved of this table's 3D toys; it reads them again when the table is next picked.</summary>
     [RelayCommand]
     void ClearTableToys(InstalledItem item) =>
-        App.Library.PlayStatus = VrTableManager.Lobby.ToyFiles.Clear(item.Table.TablePath)
+        App.Status.Text = VrTableManager.Lobby.ToyFiles.Clear(item.Table.TablePath)
             ? $"Cleared {item.Title}'s saved 3D toys. The VR lobby reads them again from the table the next time you pick it."
             : $"{item.Title} has no saved 3D toys to clear.";
 
@@ -124,7 +123,7 @@ public sealed partial class LobbyMediaViewModel
             return;
         }
 
-        if (!App.Library.TryBeginBusy(table.TablePath))
+        if (!App.Status.TryBeginBusy(table.TablePath))
         {
             return;
         }
@@ -163,7 +162,7 @@ public sealed partial class LobbyMediaViewModel
         }
         finally
         {
-            App.Library.EndBusy(table.TablePath);
+            App.Status.EndBusy(table.TablePath);
         }
     }
 

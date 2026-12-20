@@ -338,7 +338,7 @@ public sealed partial class LibraryViewModel
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            PlayStatus = "Couldn't save your collections: " + e.Message;
+            App.Status.Text = "Couldn't save your collections: " + e.Message;
             ShowCollections(); // a ticked menu item goes back to how things really are
             return false;
         }
@@ -381,7 +381,7 @@ public sealed partial class LibraryViewModel
         if (saved && made == null)
         {
             // Another manager window made one with that name in the meantime.
-            PlayStatus = $"The name “{name}” is already taken; nothing was added.";
+            App.Status.Text = $"The name “{name}” is already taken; nothing was added.";
         }
     }
 
@@ -435,7 +435,7 @@ public sealed partial class LibraryViewModel
 
         if (made == null)
         {
-            PlayStatus = $"The name “{name}” is already taken; nothing was saved.";
+            App.Status.Text = $"The name “{name}” is already taken; nothing was saved.";
             return;
         }
 
@@ -495,7 +495,8 @@ public sealed partial class LibraryViewModel
         else
         {
             // Another manager window deleted it, or took the name, in the meantime.
-            PlayStatus = $"Couldn't rename “{old}” to “{name}”: it's gone, or the name is taken.";
+            App.Status.Text =
+                $"Couldn't rename “{old}” to “{name}”: it's gone, or the name is taken.";
         }
     }
 

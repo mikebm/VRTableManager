@@ -273,7 +273,7 @@ public sealed partial class LobbyViewModel(MainViewModel app) : ChildViewModel(a
     {
         if (App.Media.IsBatchRecording && App.Media._batchUsesVpx)
         {
-            App.Library.PlayStatus =
+            App.Status.Text =
                 "Tables are being recorded in VPX: wait for them, or press STOP, then launch the VR lobby.";
             return;
         }
@@ -286,14 +286,14 @@ public sealed partial class LobbyViewModel(MainViewModel app) : ChildViewModel(a
 
         if (IsPreparingLobbyTables)
         {
-            App.Library.PlayStatus =
+            App.Status.Text =
                 "Tables are being prepared for the VR lobby: wait for it, or cancel it under Downloads, then launch.";
             return;
         }
 
         if (IsGeneratingAttractMusic)
         {
-            App.Library.PlayStatus =
+            App.Status.Text =
                 "Attract music is being recorded: wait for it, or cancel it under Downloads, then launch the VR lobby.";
             return;
         }
@@ -312,7 +312,7 @@ public sealed partial class LobbyViewModel(MainViewModel app) : ChildViewModel(a
 
         if (!LobbyRunner.Available)
         {
-            App.Library.PlayStatus = "Couldn't find the VrLobby folder next to this app.";
+            App.Status.Text = "Couldn't find the VrLobby folder next to this app.";
             return;
         }
         // Off the UI thread: it runs mklink and copies hostfxr.dll.
@@ -323,13 +323,13 @@ public sealed partial class LobbyViewModel(MainViewModel app) : ChildViewModel(a
             var missing = new JobItem("VR lobby");
             App.Downloads.Jobs.Insert(0, missing);
             missing.Finish(dotnetError, error: true);
-            App.Library.PlayStatus = "";
+            App.Status.Text = "";
             return;
         }
         // The cabinet lobby is flat: no headset to ask about.
         if (!cabinet && !await App.Play.EnsureHeadsetAsync())
         {
-            App.Library.PlayStatus = "";
+            App.Status.Text = "";
             return;
         }
 
@@ -350,28 +350,28 @@ public sealed partial class LobbyViewModel(MainViewModel app) : ChildViewModel(a
             if (LobbyRunner.IsRunning(program))
             {
                 App.Downloads.Jobs.Remove(job);
-                App.Library.PlayStatus = "The lobby is already open.";
+                App.Status.Text = "The lobby is already open.";
                 return;
             }
             using var lobby = LobbyRunner.Start(program, dotnetRoot, cabinet);
             App.Downloads.Jobs.Remove(job);
-            App.Library.PlayStatus = cabinet
+            App.Status.Text = cabinet
                 ? "Cabinet lobby running. This window comes back when you quit the lobby."
                 : "VR lobby running. Put your headset on; this window comes back when you quit the lobby.";
             Ui.HideForPlay();
             hidden = true;
             await WaitForLobbySessionAsync(lobby, program.ProcessName);
-            App.Library.PlayStatus = "Back from the VR lobby.";
+            App.Status.Text = "Back from the VR lobby.";
         }
         catch (OperationCanceledException)
         {
             App.Downloads.Jobs.Remove(job);
-            App.Library.PlayStatus = "VR lobby cancelled.";
+            App.Status.Text = "VR lobby cancelled.";
         }
         catch (Exception e)
         {
             job.Finish("Couldn't start the lobby: " + e.Message, error: true);
-            App.Library.PlayStatus = "";
+            App.Status.Text = "";
         }
         finally
         {
@@ -487,7 +487,7 @@ public sealed partial class LobbyViewModel(MainViewModel app) : ChildViewModel(a
         }
         catch (Exception e)
         {
-            App.Library.PlayStatus = "Couldn't remove the loading video: " + e.Message;
+            App.Status.Text = "Couldn't remove the loading video: " + e.Message;
         }
         RefreshDefaultLoadingVideo();
     }
