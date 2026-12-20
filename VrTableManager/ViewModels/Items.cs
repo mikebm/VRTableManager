@@ -216,7 +216,7 @@ public sealed partial class InstalledItem : ObservableObject
                 this,
                 "Automatic (off for VR tables)",
                 null,
-                "Adds it for desktop and cabinet tables, and leaves it off for tables tagged VR or Hybrid, which usually have a backbox of their own. Setup can turn this off, and then VPX's own Add Backglass setting decides."
+                "Adds it for desktop and cabinet tables, and leaves it off for tables tagged VR or Hybrid, which usually have a backbox built in. Setup can turn this off, and then VPX's own Add Backglass setting decides."
             ),
             new(
                 this,
@@ -228,7 +228,7 @@ public sealed partial class InstalledItem : ObservableObject
                 this,
                 "Off",
                 false,
-                "Never adds it. For a table with its own backbox or DMD that the extra panel gets in front of."
+                "Never adds it. For a table that already has a backbox or DMD the extra panel gets in front of."
             ),
         ];
         ScaleChoices =
@@ -293,7 +293,7 @@ public sealed partial class InstalledItem : ObservableObject
 
     public string GenericCabinetMenuHeader =>
         LobbyGenericCabinet
-            ? "Use its own VR cabinet in the VR lobby"
+            ? "Use the table's VR cabinet in the VR lobby"
             : "Use the generic cabinet in the VR lobby";
 
     // ---- Disk use and per-table render scale ----
@@ -366,9 +366,31 @@ public sealed partial class InstalledItem : ObservableObject
     [ObservableProperty]
     public partial IReadOnlyList<CollectionChoice> CollectionChoices { get; set; } = [];
 
-    /// <summary>The card picture: yours (<see cref="UserArtwork"/>) when you chose one, else the catalog's.</summary>
-    public string? ImgUrl => UserCard ?? Table.Manifest.ImgUrl;
+    /// <summary>
+    /// The card picture: yours (<see cref="UserArtwork"/>) when you chose one, else the catalog's picture of the
+    /// game, else the one saved with the table (usually its version's), else any version's. The game's is looked up
+    /// rather than saved: the VR lobby puts the saved picture on a playfield. A VPU remix skips the game's, so it
+    /// doesn't look like the original.
+    /// </summary>
+    public string? ImgUrl =>
+        UserCard
+        ?? (VpuRemix.IsRemix(Table.Manifest) ? null : NotBlank(CatalogEntry?.ImgUrl))
+        ?? NotBlank(Table.Manifest.ImgUrl)
+        ?? CatalogEntry
+            ?.TableFiles?.Select(f => NotBlank(f.ImgUrl))
+            .FirstOrDefault(url => url != null);
     public bool HasImage => !string.IsNullOrEmpty(ImgUrl);
+
+    VpsGame? CatalogEntry => Owner?.Catalog.CatalogGame(Table.Manifest.GameId);
+
+    static string? NotBlank(string? url) => string.IsNullOrWhiteSpace(url) ? null : url;
+
+    /// <summary>The catalog loaded, or the table was matched to a game: the card's picture may be another now.</summary>
+    public void PictureChanged()
+    {
+        OnPropertyChanged(nameof(ImgUrl));
+        OnPropertyChanged(nameof(HasImage));
+    }
 
     // Your own pictures (art keys, null = none); set by the view model.
     [

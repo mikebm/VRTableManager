@@ -46,37 +46,50 @@ public static class FuturePinballProfile
         new(GamePlayerPath, "PlayfieldFlares", 1),
     ];
 
-    static Setting[] SettingsFor(bool vr, string gamePlayerPath, string editorPath) =>
+    /// <summary>
+    /// What a cabinet sets up for its screens. Cabinet play leaves these as they were before VR or desktop play
+    /// changed them.
+    /// </summary>
+    static readonly string[] ScreenSettings =
     [
-        new(gamePlayerPath, "ArcadeMode", 0),
-        new(gamePlayerPath, "SecondMonitorEnable", 0),
-        new(gamePlayerPath, "RotateDegrees", 0),
-        new(gamePlayerPath, "VerticalSync", vr ? 0 : 1),
-        new(gamePlayerPath, "PlayfieldReflections", vr ? 0 : 1),
-        new(gamePlayerPath, "RenderBallMirrors", 1),
-        new(gamePlayerPath, "AntiAliasing", 0),
-        new(gamePlayerPath, "TextureFilter", 1),
-        new(gamePlayerPath, "FullScreen", 1),
-        new(gamePlayerPath, "DefaultCamera", 1),
-        new(gamePlayerPath, "CameraFollowsTheBall", 1),
-        .. RequiredSettings.Select(setting =>
-            new Setting(
+        "ArcadeMode",
+        "SecondMonitorEnable",
+        "RotateDegrees",
+        "FullScreen",
+        "AspectRatio",
+        "DefaultCamera",
+        "CameraFollowsTheBall",
+    ];
+
+    static Setting[] SettingsFor(bool vr, string gamePlayerPath, string editorPath) =>
+        [
+            new(gamePlayerPath, "ArcadeMode", 0),
+            new(gamePlayerPath, "SecondMonitorEnable", 0),
+            new(gamePlayerPath, "RotateDegrees", 0),
+            new(gamePlayerPath, "VerticalSync", vr ? 0 : 1),
+            new(gamePlayerPath, "PlayfieldReflections", vr ? 0 : 1),
+            new(gamePlayerPath, "RenderBallMirrors", 1),
+            new(gamePlayerPath, "AntiAliasing", 0),
+            new(gamePlayerPath, "TextureFilter", 1),
+            new(gamePlayerPath, "FullScreen", 1),
+            new(gamePlayerPath, "DefaultCamera", 1),
+            new(gamePlayerPath, "CameraFollowsTheBall", 1),
+            .. RequiredSettings.Select(setting => new Setting(
                 setting.RegistryPath == EditorPath ? editorPath : gamePlayerPath,
                 setting.Name,
                 setting.Value
-            )
-        ),
-    ];
+            )),
+        ];
 
-    public static bool Apply(bool vr) =>
-        ApplyTo(vr, BackupPath, GamePlayerPath, EditorPath);
+    public static bool Apply(PlayMode mode) =>
+        ApplyTo(mode, BackupPath, GamePlayerPath, EditorPath);
 
     /// <summary>
     /// Applies a mode profile. The original values are saved once before any profile value is changed.
     /// The paths are injectable so smoke tests can use an isolated registry key and backup file.
     /// </summary>
     public static bool ApplyTo(
-        bool vr,
+        PlayMode mode,
         string backupPath,
         string gamePlayerPath,
         string editorPath
@@ -87,29 +100,35 @@ public static class FuturePinballProfile
             throw new PlatformNotSupportedException("Future Pinball settings are Windows-only.");
         }
 
-        return ApplyWindows(vr, backupPath, gamePlayerPath, editorPath);
+        return ApplyWindows(mode, backupPath, gamePlayerPath, editorPath);
     }
 
     [SupportedOSPlatform("windows")]
-    static bool ApplyWindows(bool vr, string backupPath, string gamePlayerPath, string editorPath)
+    static bool ApplyWindows(
+        PlayMode mode,
+        string backupPath,
+        string gamePlayerPath,
+        string editorPath
+    )
     {
-        var settings = SettingsFor(vr, gamePlayerPath, editorPath);
+        var cabinet = mode == PlayMode.Cabinet;
+        var settings = SettingsFor(mode == PlayMode.Vr, gamePlayerPath, editorPath)
+            .Where(s => !cabinet || !ScreenSettings.Contains(s.Name))
+            .ToArray();
         var allSettings = SettingsFor(false, gamePlayerPath, editorPath)
             .Select(s => (s.RegistryPath, s.Name))
             .Distinct()
             .ToHashSet();
         var fullBackupPath = Path.GetFullPath(backupPath);
         Directory.CreateDirectory(Path.GetDirectoryName(fullBackupPath)!);
-        using var gate = PlayStats.AcquireLock(fullBackupPath + ".lock")
+        using var gate =
+            PlayStats.AcquireLock(fullBackupPath + ".lock")
             ?? throw new IOException("Future Pinball settings are busy; try again.");
 
         var backedUp = !File.Exists(fullBackupPath);
         if (backedUp)
         {
-            var backup = new OriginalSettings
-            {
-                Values = Capture(allSettings),
-            };
+            var backup = new OriginalSettings { Values = Capture(allSettings) };
             PlayStats.WriteAtomic(fullBackupPath, JsonSerializer.Serialize(backup, Json));
         }
         else
@@ -117,28 +136,28 @@ public static class FuturePinballProfile
             ValidateBackup(ReadBackup(fullBackupPath), allSettings);
         }
 
+        KeepScreenSettings(cabinet, fullBackupPath, gamePlayerPath, hadBackup: !backedUp);
+
         using var currentUser = RegistryKey.OpenBaseKey(
             RegistryHive.CurrentUser,
             RegistryView.Default
         );
         foreach (var setting in settings)
         {
-            using var key = currentUser.CreateSubKey(setting.RegistryPath, writable: true)
-                ?? throw new IOException($"Couldn't open the Future Pinball registry key {setting.RegistryPath}.");
+            using var key =
+                currentUser.CreateSubKey(setting.RegistryPath, writable: true)
+                ?? throw new IOException(
+                    $"Couldn't open the Future Pinball registry key {setting.RegistryPath}."
+                );
             key.SetValue(setting.Name, setting.Value, RegistryValueKind.DWord);
         }
 
         return backedUp;
     }
 
-    public static bool RestoreOriginal() =>
-        RestoreOriginal(BackupPath, GamePlayerPath, EditorPath);
+    public static bool RestoreOriginal() => RestoreOriginal(BackupPath, GamePlayerPath, EditorPath);
 
-    public static bool RestoreOriginal(
-        string backupPath,
-        string gamePlayerPath,
-        string editorPath
-    )
+    public static bool RestoreOriginal(string backupPath, string gamePlayerPath, string editorPath)
     {
         if (!OperatingSystem.IsWindows())
         {
@@ -149,14 +168,11 @@ public static class FuturePinballProfile
     }
 
     [SupportedOSPlatform("windows")]
-    static bool RestoreOriginalWindows(
-        string backupPath,
-        string gamePlayerPath,
-        string editorPath
-    )
+    static bool RestoreOriginalWindows(string backupPath, string gamePlayerPath, string editorPath)
     {
         var fullBackupPath = Path.GetFullPath(backupPath);
-        using var gate = PlayStats.AcquireLock(fullBackupPath + ".lock")
+        using var gate =
+            PlayStats.AcquireLock(fullBackupPath + ".lock")
             ?? throw new IOException("Future Pinball settings are busy; try again.");
         if (!File.Exists(fullBackupPath))
         {
@@ -170,11 +186,67 @@ public static class FuturePinballProfile
         var backup = ReadBackup(fullBackupPath);
         ValidateBackup(backup, allSettings);
 
+        Restore(backup.Values);
+        File.Delete(ScreenPath(fullBackupPath));
+        return true;
+    }
+
+    /// <summary>Where the screen settings are kept while VR or desktop play has changed them.</summary>
+    static string ScreenPath(string backupPath) => backupPath + ".screens.json";
+
+    /// <summary>
+    /// Before VR or desktop play changes the screen settings, saves what they are. Before cabinet play, puts them
+    /// back. With no record yet but an original backup, an earlier version of the app changed them, so the originals
+    /// are what's put back.
+    /// </summary>
+    [SupportedOSPlatform("windows")]
+    static void KeepScreenSettings(
+        bool cabinet,
+        string backupPath,
+        string gamePlayerPath,
+        bool hadBackup
+    )
+    {
+        bool IsScreen(string registryPath, string name) =>
+            registryPath == gamePlayerPath && ScreenSettings.Contains(name);
+
+        var path = ScreenPath(backupPath);
+        var screens = File.Exists(path)
+            ? JsonSerializer.Deserialize<ScreenState>(File.ReadAllText(path), Json) ?? new()
+            : new ScreenState
+            {
+                Changed = hadBackup,
+                Values = hadBackup
+                    ? ReadBackup(backupPath)
+                        .Values.Where(v => IsScreen(v.RegistryPath, v.Name))
+                        .ToList()
+                    : [],
+            };
+        if (cabinet)
+        {
+            if (screens.Changed)
+            {
+                Restore(screens.Values);
+                screens.Changed = false;
+            }
+        }
+        else if (!screens.Changed)
+        {
+            screens.Values = Capture(ScreenSettings.Select(n => (gamePlayerPath, n)).ToHashSet());
+            screens.Changed = true;
+        }
+
+        PlayStats.WriteAtomic(path, JsonSerializer.Serialize(screens, Json));
+    }
+
+    [SupportedOSPlatform("windows")]
+    static void Restore(List<SavedSetting> values)
+    {
         using var currentUser = RegistryKey.OpenBaseKey(
             RegistryHive.CurrentUser,
             RegistryView.Default
         );
-        foreach (var saved in backup.Values)
+        foreach (var saved in values)
         {
             if (saved.Existed)
             {
@@ -191,14 +263,10 @@ public static class FuturePinballProfile
                 key?.DeleteValue(saved.Name, throwOnMissingValue: false);
             }
         }
-
-        return true;
     }
 
     [SupportedOSPlatform("windows")]
-    static List<SavedSetting> Capture(
-        HashSet<(string RegistryPath, string Name)> settings
-    )
+    static List<SavedSetting> Capture(HashSet<(string RegistryPath, string Name)> settings)
     {
         using var currentUser = RegistryKey.OpenBaseKey(
             RegistryHive.CurrentUser,
@@ -208,7 +276,8 @@ public static class FuturePinballProfile
         foreach (var (registryPath, name) in settings)
         {
             using var key = currentUser.OpenSubKey(registryPath);
-            var exists = key?.GetValueNames().Contains(name, StringComparer.OrdinalIgnoreCase) == true;
+            var exists =
+                key?.GetValueNames().Contains(name, StringComparer.OrdinalIgnoreCase) == true;
             if (!exists)
             {
                 saved.Add(new SavedSetting { RegistryPath = registryPath, Name = name });
@@ -216,11 +285,7 @@ public static class FuturePinballProfile
             }
 
             var kind = key!.GetValueKind(name);
-            var value = key.GetValue(
-                name,
-                null,
-                RegistryValueOptions.DoNotExpandEnvironmentNames
-            );
+            var value = key.GetValue(name, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
             if (value is null)
             {
                 throw new InvalidDataException(
@@ -248,11 +313,16 @@ public static class FuturePinballProfile
         try
         {
             return JsonSerializer.Deserialize<OriginalSettings>(File.ReadAllText(path), Json)
-                ?? throw new InvalidDataException("The saved Future Pinball settings backup is empty.");
+                ?? throw new InvalidDataException(
+                    "The saved Future Pinball settings backup is empty."
+                );
         }
         catch (JsonException e)
         {
-            throw new InvalidDataException("The saved Future Pinball settings backup is invalid.", e);
+            throw new InvalidDataException(
+                "The saved Future Pinball settings backup is invalid.",
+                e
+            );
         }
     }
 
@@ -298,6 +368,13 @@ public static class FuturePinballProfile
 
     sealed class OriginalSettings
     {
+        public List<SavedSetting> Values { get; set; } = [];
+    }
+
+    sealed class ScreenState
+    {
+        /// <summary>VR or desktop play has changed the screen settings since <see cref="Values"/> were saved.</summary>
+        public bool Changed { get; set; }
         public List<SavedSetting> Values { get; set; } = [];
     }
 

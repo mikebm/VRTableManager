@@ -599,6 +599,127 @@ await Live(
     );
 }
 
+// 6b1. A VPX 10.8 setup with every table in one folder and PuP packs in PinUPSystem\PUPVideos beside it
+{
+    var old = Path.Combine(root, "flat-108", "Visual Pinball");
+    var oldTables = Path.Combine(old, "Tables");
+    var pupVideos = Path.Combine(root, "flat-108", "PinUPSystem", "PUPVideos");
+    Directory.CreateDirectory(oldTables);
+    Directory.CreateDirectory(Path.Combine(pupVideos, "afm_113b"));
+    File.WriteAllText(Path.Combine(pupVideos, "afm_113b", "screens.pup"), "x");
+    Directory.CreateDirectory(Path.Combine(pupVideos, "jaws50"));
+    File.WriteAllText(Path.Combine(pupVideos, "jaws50", "screens.pup"), "x");
+    // A ROM table with no PuP in its script: its pack follows the DMD, named after the ROM.
+    File.WriteAllText(
+        Path.Combine(oldTables, "AttackFromMars VPW 2.0.vpx"),
+        "Const cGameName = \"afm_113b\"\r\nLoadVPM \"01560000\", \"WPC.VBS\", 3.26\r\n"
+    );
+    File.WriteAllText(
+        Path.Combine(oldTables, "Attack from Mars (Bally 1995).directb2s"),
+        "afm b2s"
+    );
+    File.WriteAllText(Path.Combine(oldTables, "Star Wars Episode I.vpx"), "");
+    File.WriteAllText(Path.Combine(oldTables, "Star Wars.directb2s"), "sw b2s");
+    Directory.CreateDirectory(Path.Combine(old, "VPinMAME", "roms"));
+    Directory.CreateDirectory(Path.Combine(old, "VPinMAME", "nvram"));
+    File.WriteAllText(Path.Combine(old, "VPinMAME", "roms", "afm_113.zip"), "parent");
+    File.WriteAllText(Path.Combine(old, "VPinMAME", "nvram", "afm_113b.nv"), "install's");
+    var into = new AppSettings
+    {
+        TablesDir = Path.Combine(root, "flat-108-into"),
+        VpxDir = Path.Combine(root, "no-vpx"),
+    };
+    var firstImport = TableImport.Import(old, into, _ => { }, CancellationToken.None);
+    var afmDir = Path.Combine(into.TablesDir, "AttackFromMars VPW 2.0");
+    Check(
+        firstImport.Copied.Count == 2
+            && File.Exists(Path.Combine(afmDir, PupPacks.FolderName, "afm_113b", "screens.pup"))
+            && !Directory.Exists(Path.Combine(afmDir, PupPacks.FolderName, "jaws50")),
+        "import 10.8: a ROM table's PuP pack named after its ROM comes from the shared PUPVideos"
+    );
+    Check(
+        File.ReadAllText(Path.Combine(afmDir, "AttackFromMars VPW 2.0.directb2s")) == "afm b2s"
+            && !File.Exists(
+                Path.Combine(into.TablesDir, "Star Wars Episode I", "Star Wars Episode I.directb2s")
+            ),
+        "import 10.8: a backglass named differently is matched by name, under the table's name; a near miss isn't"
+    );
+
+    // Imported before this: the folder lacks the pack and backglass. Importing again fills them in only.
+    Directory.Delete(Path.Combine(afmDir, PupPacks.FolderName), recursive: true);
+    File.Delete(Path.Combine(afmDir, "AttackFromMars VPW 2.0.directb2s"));
+    File.WriteAllText(Path.Combine(afmDir, "notes.txt"), "mine");
+    var nvram = Path.Combine(afmDir, "pinmame", "nvram", "afm_113b.nv");
+    var nvramCopied = File.Exists(nvram);
+    File.WriteAllText(nvram, "played");
+    // PinMAME (not here) would have said the clone needs its parent set.
+    var afmManifestPath = Path.Combine(afmDir, "vrtm.json");
+    var afmManifest = System.Text.Json.JsonSerializer.Deserialize<TableManifest>(
+        File.ReadAllText(afmManifestPath)
+    )!;
+    afmManifest.RomParents = ["afm_113"];
+    File.WriteAllText(afmManifestPath, System.Text.Json.JsonSerializer.Serialize(afmManifest));
+    var secondImport = TableImport.Import(old, into, _ => { }, CancellationToken.None);
+    Check(
+        secondImport.Copied.Count == 0
+            && secondImport.Filled.SequenceEqual(["AttackFromMars VPW 2.0"])
+            && File.Exists(Path.Combine(afmDir, PupPacks.FolderName, "afm_113b", "screens.pup"))
+            && File.Exists(Path.Combine(afmDir, "AttackFromMars VPW 2.0.directb2s"))
+            && File.ReadAllText(Path.Combine(afmDir, "pinmame", "roms", "afm_113.zip")) == "parent"
+            && nvramCopied
+            && File.ReadAllText(nvram) == "played"
+            && File.Exists(Path.Combine(afmDir, "notes.txt"))
+            && !Directory
+                .EnumerateDirectories(
+                    afmDir,
+                    "*" + TableImport.PartialSuffix,
+                    SearchOption.AllDirectories
+                )
+                .Any(),
+        "import 10.8: importing again gives tables copied earlier what they lack, and keeps the rest"
+    );
+    var third = TableImport.Import(old, into, _ => { }, CancellationToken.None);
+    Check(third.Filled.Count == 0, "import 10.8: nothing to add the next time");
+
+    string[] b2s =
+    [
+        "Attack from Mars (Bally 1995).directb2s",
+        "Medieval Madness (Williams 1997).directb2s",
+        "Medieval Madness Remake.directb2s",
+        "Star Wars.directb2s",
+        "afm_113b.directb2s",
+        "The Addams Family (Bally 1992).directb2s",
+    ];
+    Check(
+        TableImport.OtherNamedBackglass("Some Table.vpx", b2s, "afm_113b") == "afm_113b.directb2s"
+            && TableImport.OtherNamedBackglass("Addams_Family_VPW_v2.1.vpx", b2s, null)
+                == "The Addams Family (Bally 1992).directb2s"
+            && TableImport.OtherNamedBackglass("Medieval Madness DarthVito.vpx", b2s, null) == null
+            && TableImport.OtherNamedBackglass("Attack From Mars Chrome Edition.vpx", b2s, null)
+                == "Attack from Mars (Bally 1995).directb2s"
+            && TableImport.OtherNamedBackglass("Star Wars Trilogy.vpx", b2s, null) == null,
+        "import backglass match: by ROM, by the same words, by all of a longer name; not by two words"
+    );
+    Check(
+        TableImport.OtherNamedBackglass(
+            "Terminator 3 (Stern 2003).vpx",
+            ["Terminator 2 (Williams 1991).directb2s"],
+            null
+        ) == null
+            && TableImport.OtherNamedBackglass(
+                "Terminator 2 VPW 1.1.vpx",
+                ["Terminator 2 (Williams 1991).directb2s"],
+                null
+            ) == "Terminator 2 (Williams 1991).directb2s"
+            && TableImport.OtherNamedBackglass(
+                "Medieval Madness.vpx",
+                ["Medieval Madness (Williams 1997).directb2s", "Medieval Madness VR.directb2s"],
+                null
+            ) == null,
+        "import backglass match: a sequel's number counts, a version doesn't; two that fit equally, no guess"
+    );
+}
+
 // 6b2. Shared Music folder of another install: what a table plays is picked out by the script's string literals
 {
     var shared = Path.Combine(root, "shared-music");
@@ -881,6 +1002,15 @@ Check(
         && LobbyArt.BackglassUrl(G("c", null)) == null,
     "backglass: first backglass picture, else the game's image, else none"
 );
+var fullDmd = G("d", null, "photo.webp", "clean.webp");
+fullDmd.B2sFiles![0].Features = ["FullDMD"];
+var onlyFullDmd = G("e", null, "photo.webp");
+onlyFullDmd.B2sFiles![0].Features = ["FullDMD"];
+Check(
+    LobbyArt.BackglassUrl(fullDmd) == "clean.webp"
+        && LobbyArt.BackglassUrl(onlyFullDmd) == "photo.webp",
+    "backglass: a listing not marked FullDMD comes first (those are mostly photos of a backbox)"
+);
 var bgIndex = LobbyArt.BackglassIndex([
     G("x", null, "bx.webp"),
     G("y", null),
@@ -1021,7 +1151,8 @@ byte[] Prim(
     float[] size,
     float rotZ = 0,
     float traX = 0,
-    string? mat = null
+    string? mat = null,
+    string? image = null
 )
 {
     var vb = F32(verts8);
@@ -1035,6 +1166,10 @@ byte[] Prim(
     if (mat != null)
     {
         recs.AddRange(Rec("MATR", Str(mat)));
+    }
+    if (image != null)
+    {
+        recs.AddRange(Rec("IMAG", Str(image)));
     }
 
     recs.AddRange(Rec("U3DM", I32(1)));
@@ -1235,6 +1370,299 @@ Check(
         && !VpxCabinet.LooksLikeCabinetPart("TAFcabLeft"), // camel-case means a capital C
     "cabinet parts: camel-case Cab panels (AC/DC's TAFCabLeft) count, words that merely contain cab don't"
 );
+
+// Parts the script hides in VR, and side walls of a few big triangles.
+var vrHideVpx = Path.Combine(root, "vr hide table.vpx");
+using (var cfb = OpenMcdf.RootStorage.Create(vrHideVpx))
+{
+    var gs = cfb.CreateStorage("GameStg");
+    void Put(string name, byte[] bytes)
+    {
+        using var s = gs.CreateStream(name);
+        s.Write(bytes, 0, bytes.Length);
+    }
+    var code = System.Text.Encoding.Latin1.GetBytes(
+        string.Join(
+            "\r\n",
+            "Sub Options",
+            "  If RenderingMode = 2 or VRTest Then BM_Rails.visible = 0",
+            "  If RenderingMode = 2 Then",
+            "    BM_Rails_DT.visible = 0",
+            "    If NoLegs Then",
+            "      PinCab_Legs.visible = 0",
+            "    End If",
+            "  Else",
+            "    PinCab_Cabinet.visible = 0",
+            "  End If",
+            "End Sub"
+        )
+    );
+    Put(
+        "GameData",
+        [
+            .. Rec("LEFT", F32(0)),
+            .. Rec("TOPX", F32(0)),
+            .. Rec("RGHT", F32(952)),
+            .. Rec("BOTM", F32(2162)),
+            .. Rec("CODE", []),
+            .. I32(code.Length),
+            .. code,
+        ]
+    );
+    var item = 0;
+    foreach (var name in new[] { "PinCab_Cabinet", "PinCab_Legs", "BM_Rails", "BM_Rails_DT" })
+    {
+        Put(
+            $"GameItem{item++}",
+            Prim(
+                name,
+                tri,
+                [0, 1, 2],
+                compress: false,
+                pos: [100, 200, -200 * item],
+                size: [50, 50, 50]
+            )
+        );
+    }
+    // A tapered side wall the length of the playfield (tall at the back, low at the front), and a post.
+    float[] wall =
+    [
+        .. new float[] { 0, 0, 0, 1, 0, 0, 0, 0 },
+        .. new float[] { 0, 0, 397, 1, 0, 0, 0, 0 },
+        .. new float[] { 0, 2110, 20, 1, 0, 0, 0, 0 },
+        .. new float[] { 0, 2110, 0, 1, 0, 0, 0, 0 },
+    ];
+    Put(
+        $"GameItem{item++}",
+        Prim(
+            "Primitive111",
+            wall,
+            [0, 1, 2, 0, 2, 3],
+            compress: false,
+            pos: [0, 0, 0],
+            size: [1, 1, 1],
+            image: "railleft"
+        )
+    );
+    Put(
+        $"GameItem{item}",
+        Prim(
+            "Post",
+            tri,
+            [0, 1, 2],
+            compress: false,
+            pos: [400, 900, 20],
+            size: [20, 20, 20],
+            image: "post"
+        )
+    );
+}
+var vrHidden = VpxCabinet.Load(vrHideVpx)?.Parts.Select(p => p.Name).Order().ToList() ?? [];
+Check(
+    vrHidden.SequenceEqual(["PinCab_Cabinet", "PinCab_Legs"]),
+    "parts the script hides in VR are left out (not the Else branch's, or an option's): "
+        + string.Join(", ", vrHidden)
+);
+var wallToys = VpxCabinet.Toys(vrHideVpx, int.MaxValue)?.Parts.Select(p => p.Name).ToList() ?? [];
+Check(
+    wallToys.Contains("Post") && !wallToys.Contains("Primitive111"),
+    "3D toys: a tapered side wall of two triangles isn't a toy: " + string.Join(", ", wallToys)
+);
+
+// A VR cabinet whose rails are hidden until an option shows them, and a baked mesh with a side wall in it.
+var railVpx = Path.Combine(root, "hidden rails table.vpx");
+using (var cfb = OpenMcdf.RootStorage.Create(railVpx))
+{
+    var gs = cfb.CreateStorage("GameStg");
+    void Put(string name, byte[] bytes)
+    {
+        using var s = gs.CreateStream(name);
+        s.Write(bytes, 0, bytes.Length);
+    }
+    Put(
+        "GameData",
+        [
+            .. Rec("LEFT", F32(0)),
+            .. Rec("TOPX", F32(0)),
+            .. Rec("RGHT", F32(952)),
+            .. Rec("BOTM", F32(2162)),
+        ]
+    );
+    Put(
+        "GameItem0",
+        Prim(
+            "PinCab_Cabinet",
+            tri,
+            [0, 1, 2],
+            compress: false,
+            pos: [100, 200, 0],
+            size: [50, 50, 50]
+        )
+    );
+    byte[] rails = Prim(
+        "PinCab_Rails",
+        tri,
+        [0, 1, 2],
+        compress: false,
+        pos: [100, 200, -200],
+        size: [50, 50, 50]
+    );
+    // Hidden in the file, and outside the VR collection.
+    Put(
+        "GameItem1",
+        [.. rails[..^Rec("ENDB", []).Length], .. Rec("TVIS", I32(0)), .. Rec("ENDB", [])]
+    );
+    Put("Collection0", [.. Rec("NAME", WStr("VRCab")), .. Rec("ITEM", WStr("PinCab_Cabinet"))]);
+    // Two quads in one mesh: one flat on the left edge the length of the table, one in the middle.
+    float[] baked =
+    [
+        .. new float[] { 0, 100, 0, 1, 0, 0, 0, 0 },
+        .. new float[] { 0, 100, 300, 1, 0, 0, 0, 0 },
+        .. new float[] { 0, 2000, 300, 1, 0, 0, 0, 0 },
+        .. new float[] { 400, 100, 0, 1, 0, 0, 0, 0 },
+        .. new float[] { 400, 100, 300, 1, 0, 0, 0, 0 },
+        .. new float[] { 400, 2000, 300, 1, 0, 0, 0, 0 },
+        // 6-8: the tall back end of the left wall, too short to be told by its length.
+        .. new float[] { 0, 10, 250, 1, 0, 0, 0, 0 },
+        .. new float[] { 0, 10, 400, 1, 0, 0, 0, 0 },
+        .. new float[] { 0, 60, 400, 1, 0, 0, 0, 0 },
+        // 9-10: with vertex 6, a lower face joined to it.
+        .. new float[] { 0, 60, 100, 1, 0, 0, 0, 0 },
+        .. new float[] { 0, 100, 100, 1, 0, 0, 0, 0 },
+        // 11-13: a short, low face at the edge, on its own.
+        .. new float[] { 0, 200, 0, 1, 0, 0, 0, 0 },
+        .. new float[] { 0, 200, 100, 1, 0, 0, 0, 0 },
+        .. new float[] { 0, 250, 100, 1, 0, 0, 0, 0 },
+        // 14-16: a tall one half way down the table (a figure at the edge).
+        .. new float[] { 0, 1000, 100, 1, 0, 0, 0, 0 },
+        .. new float[] { 0, 1000, 400, 1, 0, 0, 0, 0 },
+        .. new float[] { 0, 1040, 400, 1, 0, 0, 0, 0 },
+    ];
+    Put(
+        "GameItem2",
+        Prim(
+            "Parts_BM_Dark_Room",
+            baked,
+            [0, 1, 2, 3, 4, 5, 6, 7, 8, 6, 9, 10, 11, 12, 13, 14, 15, 16],
+            compress: false,
+            pos: [0, 0, 0],
+            size: [1, 1, 1],
+            image: "bake"
+        )
+    );
+}
+Check(
+    VpxCabinet.Load(railVpx)?.Parts.Any(p => p.Name == "PinCab_Rails") == true,
+    "a VR cabinet with no rails shown takes its hidden ones (an option shows them)"
+);
+var bakedToy = VpxCabinet
+    .Toys(railVpx, int.MaxValue)
+    ?.Parts.FirstOrDefault(p => p.Name == "Parts_BM_Dark_Room");
+Check(
+    bakedToy?.Indices.SequenceEqual([3, 4, 5, 11, 12, 13, 14, 15, 16]) == true,
+    "3D toys: a side wall baked into a mesh, its tall back end and what's joined to that are cut out, the rest kept: "
+        + string.Join(",", bakedToy?.Indices ?? [])
+);
+
+var lit = new VpxToyModel
+{
+    Parts =
+    [
+        new() { Name = "A_BM_Dark_Room", Image = "bake" },
+        new() { Name = "A_LM_GI", Image = "broken" },
+        new() { Name = "B_BM_Dark_Room", Image = "bake" },
+        new() { Name = "B_LM_GI", Image = "fine" },
+    ],
+};
+VpxCabinet.DropLightmaps(lit, image => image == "broken");
+Check(
+    lit.Parts.Select(p => (p.Name, p.SelfLit))
+        .SequenceEqual([("A_BM_Dark_Room", 0.3f), ("B_BM_Dark_Room", 0f), ("B_LM_GI", 0f)]),
+    "3D toys: a lightmap whose picture didn't read is left out, and its bake brightened"
+);
+
+// OpenEXR, read with VPX's FreeImage: only where one is pointed at.
+var freeImageDir = Environment.GetEnvironmentVariable("VRTM_TEST_VPX_DIR");
+if (string.IsNullOrWhiteSpace(freeImageDir))
+{
+    Console.WriteLine("SKIP  OpenEXR reading (set VRTM_TEST_VPX_DIR to a VPX folder)");
+}
+else
+{
+    ExrPicture.LibraryFolder = freeImageDir;
+    // Two wide, four high, uncompressed floats: red 0.5 in the top half, green far above white, blue 0.5.
+    byte[] Exr(bool withAlpha)
+    {
+        var ms = new MemoryStream();
+        var w = new BinaryWriter(ms);
+        void Text(string s) => w.Write([.. System.Text.Encoding.ASCII.GetBytes(s), 0]);
+        void Attribute(string name, string type, byte[] value)
+        {
+            Text(name);
+            Text(type);
+            w.Write(value.Length);
+            w.Write(value);
+        }
+        var channels = withAlpha ? "ABGR" : "BGR";
+        byte[] list =
+        [
+            .. channels.SelectMany(c =>
+                (byte[])[(byte)c, 0, .. I32(2), .. I32(0), .. I32(1), .. I32(1)]
+            ),
+            0,
+        ];
+        byte[] window = [.. I32(0), .. I32(0), .. I32(1), .. I32(3)];
+        w.Write([0x76, 0x2F, 0x31, 0x01, 2, 0, 0, 0]);
+        Attribute("channels", "chlist", list);
+        Attribute("compression", "compression", [0]);
+        Attribute("dataWindow", "box2i", window);
+        Attribute("displayWindow", "box2i", window);
+        Attribute("lineOrder", "lineOrder", [0]);
+        Attribute("pixelAspectRatio", "float", F32(1));
+        Attribute("screenWindowCenter", "v2f", [.. F32(0), .. F32(0)]);
+        Attribute("screenWindowWidth", "float", F32(1));
+        w.Write((byte)0);
+        var lineBytes = channels.Length * 2 * sizeof(float);
+        var first = ms.Position + 4 * sizeof(long);
+        for (var y = 0; y < 4; y++)
+        {
+            w.Write(first + y * (8 + lineBytes));
+        }
+        for (var y = 0; y < 4; y++)
+        {
+            w.Write(y);
+            w.Write(lineBytes);
+            foreach (var c in channels)
+            {
+                var v = c switch
+                {
+                    'R' => y < 2 ? 0.5f : 0f,
+                    'G' => 100f,
+                    _ => 0.5f,
+                };
+                w.Write(v);
+                w.Write(v);
+            }
+        }
+        return ms.ToArray();
+    }
+
+    var whole = ExrPicture.Decode(Exr(false), 4);
+    var half = ExrPicture.Decode(Exr(false), 2);
+    var seeThrough = ExrPicture.Decode(Exr(true), 2);
+    Check(
+        whole is { Width: 2, Height: 4 }
+            && half is { Width: 1, Height: 2 }
+            && half.Value.Rgba.SequenceEqual<byte>([188, 255, 188, 255, 0, 255, 188, 255]),
+        "OpenEXR: halved to fit, top row first, mid values kept and bright ones below white: "
+            + string.Join(",", half?.Rgba ?? [])
+    );
+    Check(seeThrough?.Rgba[3] == 128, "OpenEXR: alpha is kept");
+    Check(
+        ExrPicture.Decode(Exr(false)[..40], 4) == null,
+        "OpenEXR: a cut-off file reads as nothing"
+    );
+}
 
 // Optional diagnostics against real tables. The smoke suite never inspects a user's table library by default.
 string? Installed(string fragment) =>
@@ -1968,7 +2396,7 @@ Check(
 //    A harmless system exe stands in for VPX and for the lobby.
 var playArgs = PlaySession.BuildArgs(
     fx.MedievalMadness,
-    vr: true,
+    PlayMode.Vr,
     fx.Settings,
     @"C:\Lobby Dir\lobby.exe",
     ["--", "--select=C:\\T (1)\\x.vpx"]
@@ -1976,7 +2404,7 @@ var playArgs = PlaySession.BuildArgs(
 var parsed = PlaySession.Parse([.. playArgs]);
 Check(
     parsed.TablePath == fx.MedievalMadness
-        && parsed.Vr
+        && parsed.Mode == PlayMode.Vr
         && parsed.SettingsPath == fx.Settings
         && parsed.ReturnExe == @"C:\Lobby Dir\lobby.exe"
         && parsed.ReturnArgs.SequenceEqual(["--", "--select=C:\\T (1)\\x.vpx"]),
@@ -2014,7 +2442,7 @@ var psi = new System.Diagnostics.ProcessStartInfo(managerExe)
 foreach (
     var a in PlaySession.BuildArgs(
         fx.MedievalMadness,
-        vr: true,
+        PlayMode.Vr,
         fx.Settings,
         stand,
         ["/Q", "where.exe"]
@@ -2032,7 +2460,7 @@ using (var play = System.Diagnostics.Process.Start(psi)!)
 var newLog = File.ReadAllLines(PlaySession.LogPath).Skip(logBefore).ToList();
 newLog.ForEach(l => Console.WriteLine("   log: " + l));
 Check(
-    newLog.Any(l => l.Contains("start Visual Pinball X") && l.Contains("vr=True"))
+    newLog.Any(l => l.Contains("start Visual Pinball X") && l.Contains("mode=Vr"))
         && newLog.Any(l => l.Contains("table exited"))
         && newLog.Any(l => l.Contains("returned to")),
     "launches through the VPX engine, waits for exit, then starts the lobby again"
@@ -2061,7 +2489,7 @@ Check(
     var withStatus = PlaySession.Parse([
         .. PlaySession.BuildArgs(
             fx.MedievalMadness,
-            vr: true,
+            PlayMode.Vr,
             fx.Settings,
             stand,
             [],
@@ -2076,7 +2504,9 @@ Check(
         "status and lobby pid args round-trip"
     );
     Check(
-        PlaySession.Parse([.. PlaySession.BuildArgs(fx.MedievalMadness, vr: true, null, null, [])])
+        PlaySession.Parse([
+            .. PlaySession.BuildArgs(fx.MedievalMadness, PlayMode.Vr, null, null, []),
+        ])
             is { StatusPath: null, LobbyPid: 0 },
         "no status or lobby pid unless asked for"
     );
@@ -2098,7 +2528,7 @@ Check(
     foreach (
         var a in PlaySession.BuildArgs(
             fx.MedievalMadness,
-            vr: true,
+            PlayMode.Vr,
             fx.Settings,
             stand,
             ["/Q", "where.exe"],
@@ -2133,7 +2563,7 @@ Check(
     foreach (
         var a in PlaySession.BuildArgs(
             Path.Combine(root, "no such table.vpx"),
-            vr: true,
+            PlayMode.Vr,
             fx.Settings,
             null,
             [],
@@ -3525,6 +3955,11 @@ foreach (var (ok, name) in VrDmdFixChecks.Run(root))
     Check(ok, name);
 }
 
+foreach (var (ok, name) in PinemhiChecks.Run(root))
+{
+    Check(ok, name);
+}
+
 foreach (var (ok, name) in VrBackglassChecks.Run(root))
 {
     Check(ok, name);
@@ -3559,6 +3994,11 @@ foreach (var (ok, name) in RenameChecks.Run(root))
 }
 
 foreach (var (ok, name) in UserArtworkChecks.Run(root))
+{
+    Check(ok, name);
+}
+
+foreach (var (ok, name) in FolderRuleChecks.Run(root))
 {
     Check(ok, name);
 }

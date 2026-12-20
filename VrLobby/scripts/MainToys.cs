@@ -2,7 +2,7 @@ using Godot;
 
 namespace VrLobby;
 
-// Every table in view shows its own 3D toys on its cabinet (Setup: AppSettings.LobbyTableToys, off by default).
+// Every table in view shows its own 3D toys on its cabinet (Setup: AppSettings.LobbyTableToys, on by default).
 public partial class Main
 {
     readonly TableToysLoader _toyLoader = new();

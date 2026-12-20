@@ -44,7 +44,7 @@
               <TextBlock Text="Cabinet style" FontWeight="SemiBold" />
               <RadioButton GroupName="LobbyCabinetStyle" IsChecked="{Binding LobbyOwnCabinets}"
                            Content="The table's own VR cabinet, when its file has one"
-                           ToolTip.Tip="VR tables carry a cabinet of their own, with the game's side art and backbox. Tables without one stand on the generic cabinet." />
+                           ToolTip.Tip="VR tables come with a cabinet, with the game's side art and backbox. Tables without one stand on the generic cabinet." />
               <RadioButton GroupName="LobbyCabinetStyle" IsChecked="{Binding LobbyGenericCabinets}"
                            Content="Always the generic cabinet, wearing the table's playfield and backglass"
                            ToolTip.Tip="Every table looks alike apart from its art, and the lobby doesn't read the tables' own cabinets. For a few tables only, use MORE → My artwork on My Tables." />
@@ -58,29 +58,31 @@
           </StackPanel>
         </Border>
 
-        <!-- A virtual pinball cabinet (CabinetLobby): the flat lobby on the playfield, art on the backbox. -->
+        <!-- Passthrough: switched in the lobby (it remembers); only the colour is set here. -->
         <Border Classes="panel">
           <StackPanel Spacing="10">
-            <TextBlock Classes="h2" Text="Pinball cabinet" />
-            <CheckBox IsChecked="{Binding LobbyCabinetMode}"
-                      Content="This is a pinball cabinet: show the lobby on its screens, without a headset"
-                      ToolTip.Tip="The lobby fills the playfield screen and the backbox shows the picked table's backglass. Tables play as they're set up for your cabinet in VPX, and the lobby always waits, open, behind them. LAUNCH IN VR on My Tables still opens the lobby in a headset." />
-            <StackPanel Spacing="10" IsVisible="{Binding LobbyCabinetMode}">
-              <Grid ColumnDefinitions="210,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="10">
-                <TextBlock Text="Playfield screen" VerticalAlignment="Center" FontWeight="SemiBold" />
-                <ComboBox Grid.Column="1" Width="320" ItemsSource="{Binding PlayfieldScreenChoices}" SelectedIndex="{Binding PlayfieldScreenIndex}" />
-                <TextBlock Grid.Row="1" Text="Turn the picture" VerticalAlignment="Center" FontWeight="SemiBold" />
-                <ComboBox Grid.Row="1" Grid.Column="1" Width="320" ItemsSource="{Binding RotationChoices}" SelectedIndex="{Binding RotationIndex}"
-                          ToolTip.Tip="If the lobby lies on its side on the playfield, turn it. Leave it at none when Windows already shows that screen as portrait." />
-                <TextBlock Grid.Row="2" Text="Backbox screen" VerticalAlignment="Center" FontWeight="SemiBold" />
-                <ComboBox Grid.Row="2" Grid.Column="1" Width="320" ItemsSource="{Binding BackboxScreenChoices}" SelectedIndex="{Binding BackboxScreenIndex}" />
-              </Grid>
-              <WrapPanel>
-                <Button Classes="small" Content="CREATE DESKTOP SHORTCUTS" Margin="0,0,8,0" Command="{Binding CreateLobbyShortcutsCommand}"
-                        ToolTip.Tip="Two shortcuts that start the lobby straight away, one for the cabinet's screens and one for VR. Put the cabinet one in your Startup folder to boot into the lobby." />
-              </WrapPanel>
-              <TextBlock Classes="mono" TextWrapping="Wrap" Text="{Binding ShortcutStatus}" />
-            </StackPanel>
+            <TextBlock Classes="h2" Text="Passthrough" />
+            <TextBlock Classes="muted" TextWrapping="Wrap"
+                       Text="Shows the cabinets in your real room. Tick the box, or in the lobby hold the left grip and press Y (Ctrl+P on the keyboard). The arcade is hidden and the background turns one solid colour, which your headset software replaces with the camera view. In Virtual Desktop, turn on colour-keyed passthrough and pick the same colour." />
+            <CheckBox IsChecked="{Binding LobbyPassthrough}" Content="Start the VR lobby in passthrough"
+                      ToolTip.Tip="The same switch as left grip + Y in the lobby: the lobby remembers it either way." />
+            <Grid ColumnDefinitions="210,Auto,*" ColumnSpacing="12">
+              <TextBlock Text="Background colour" VerticalAlignment="Center" FontWeight="SemiBold" />
+              <ComboBox Grid.Column="1" ItemsSource="{Binding PassthroughColourChoices}" SelectedIndex="{Binding PassthroughColourIndex}" PlaceholderText="Custom" Width="180" />
+              <TextBlock Grid.Column="2" Classes="muted" VerticalAlignment="Center" TextWrapping="Wrap"
+                         Text="Anything this colour on a cabinet turns see-through too. If parts of your tables disappear, try another." />
+            </Grid>
+            <Grid ColumnDefinitions="210,Auto" ColumnSpacing="12">
+              <TextBlock Text="Red, green, blue" VerticalAlignment="Center" FontWeight="SemiBold" />
+              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                <NumericUpDown Value="{Binding PassthroughRed}" Tag="{Binding PassthroughRed}" LostFocus="RefillEmptyBox" Minimum="0" Maximum="255" Increment="1" FormatString="0" Width="120"
+                               ToolTip.Tip="Red, 0 to 255" />
+                <NumericUpDown Value="{Binding PassthroughGreen}" Tag="{Binding PassthroughGreen}" LostFocus="RefillEmptyBox" Minimum="0" Maximum="255" Increment="1" FormatString="0" Width="120"
+                               ToolTip.Tip="Green, 0 to 255" />
+                <NumericUpDown Value="{Binding PassthroughBlue}" Tag="{Binding PassthroughBlue}" LostFocus="RefillEmptyBox" Minimum="0" Maximum="255" Increment="1" FormatString="0" Width="120"
+                               ToolTip.Tip="Blue, 0 to 255" />
+              </StackPanel>
+            </Grid>
           </StackPanel>
         </Border>
 
@@ -95,8 +97,8 @@
                       ToolTip.Tip="The lobby waits, hidden, while you play, and is back the moment the table closes instead of starting up again. It keeps its cabinets in memory meanwhile. Turn it off if a big table runs short of graphics memory." />
             <CheckBox IsChecked="{Binding LobbyLoadingVideos}" IsEnabled="{Binding LobbyWaitsForTable}"
                       Content="Play a loading video on the loading screen"
-                      ToolTip.Tip="A big screen shows the table's loading video, with its sound, until the table takes the headset over. A table gets its own from MORE (media pack, or your own video); the one below plays for the rest." />
-            <TextBlock Classes="muted" TextWrapping="Wrap" Text="Loading video for every table without its own:" />
+                      ToolTip.Tip="A big screen shows the table's loading video, with its sound, until the table takes the headset over. A table gets one from MORE (media pack, or your own video); the one below plays for the rest." />
+            <TextBlock Classes="muted" TextWrapping="Wrap" Text="Loading video for every table with none:" />
             <TextBlock Classes="mono" TextWrapping="Wrap" Text="{Binding DefaultLoadingVideoText}" />
             <WrapPanel>
               <Button Classes="small" Content="CHOOSE A VIDEO…" Margin="0,0,8,0" Command="{Binding ChooseDefaultLoadingVideoCommand}"
@@ -131,7 +133,7 @@
                            Content="Parallax: the lobby video's ramps and toys stand up as you move your head"
                            ToolTip.Tip="Depth worked out from the table's file and drawn into the playfield video, on the cabinet you've picked. Works for every table with a lobby video." />
               <RadioButton GroupName="LobbyPlayfieldDepth" IsChecked="{Binding LobbyTableToys}"
-                           Content="3D toys: each table's own ramps, plastics and toys on its playfield (experimental)"
+                           Content="3D toys: each table's own ramps, plastics and toys on its playfield"
                            ToolTip.Tip="Every cabinet in view shows its table's real toys, taken from its file, with its lobby video lying flat under them. No parallax on any table. Tables whose toys are too heavy for the headset, or that have none, show a flat playfield. Looks best on newer tables with baked lighting (VPW's); older tables' toys can look flat, and ramps and walls the table builds from curves aren't shown." />
             </StackPanel>
             <!-- The saved 3D toys (ToyFiles): read once per table, kept within this size. -->
@@ -182,7 +184,7 @@
             <TextBlock Classes="h2" Text="Cabinet feedback (DOF)" />
             <CheckBox IsChecked="{Binding LobbyDof}"
                       Content="Fire the cabinet's DOF effects in the VR lobby"
-                      ToolTip.Tip="The lobby runs your DOF the way PinUP Popper's menu does, with your usual DOF config: VPX's own DOF plugin (VPX 10.8.1 and later) when VPX has it switched on, else an installed DirectOutput, else VPX's plugin anyway. It lets go of DOF before a table starts, so the table's own DOF works as normal." />
+                      ToolTip.Tip="The lobby runs your DOF the way PinUP Popper's menu does, with your usual DOF config: VPX's DOF plugin when VPX has it switched on, else an installed DirectOutput, else VPX's plugin anyway. It lets go of DOF before a table starts, so the table's DOF works as normal." />
             <StackPanel Spacing="4">
               <TextBlock Text="Effects" FontWeight="SemiBold" />
               <RadioButton GroupName="LobbyDofEffects" IsChecked="{Binding DofEffectsAuto}"
@@ -198,7 +200,7 @@
           </StackPanel>
         </Border>
 
-        <Button Classes="small setupNext" Content="NEXT: DOWNLOADS  ›" Command="{Binding App.ShowSetupSectionCommand}" CommandParameter="downloads" />
+        <Button Classes="small setupNext" Content="NEXT: PINBALL CABINET  ›" Command="{Binding App.ShowSetupSectionCommand}" CommandParameter="cabinet" />
       </StackPanel>
     </Grid>
   </ScrollViewer>

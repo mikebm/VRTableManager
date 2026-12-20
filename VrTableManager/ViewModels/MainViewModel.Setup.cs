@@ -15,12 +15,14 @@ public sealed partial class MainViewModel
         "headset",
         "fit",
         "lobby",
+        "cabinet",
         "downloads",
         "updates",
         "maintenance",
         "games",
         "fp-controls",
         "uevr",
+        "leaderboards",
     ];
 
     [ObservableProperty]

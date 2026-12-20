@@ -68,8 +68,7 @@ public static class VpxSetup
         }
 
         var version = name[prefix.Length..^AssetSuffix.Length];
-        return
-            Version.TryParse(version.Split('-')[0], out var v) && v >= new Version(10, 9)
+        return Version.TryParse(version.Split('-')[0], out var v) && v >= new Version(10, 9)
             ? version
             : null;
     }
@@ -586,6 +585,12 @@ public static class VpxSetup
         CancellationToken ct
     )
     {
+        // Unzipping over an older install would change it.
+        if (WhyNotInstallInto(s.VpxDir) is { } why)
+        {
+            throw new InvalidOperationException(why);
+        }
+
         var tmp = Path.Combine(Path.GetTempPath(), rel.AssetName);
         status($"Downloading {rel.AssetName} ({rel.Size / 1_048_576} MB)…");
         try
@@ -636,6 +641,77 @@ public static class VpxSetup
         EnsureVrIni(s);
     }
 
+    /// <summary>
+    /// The version ("10.8.1") of a folder whose VPX is all older than 10.9, else null: no VPX there, a 10.9 or later
+    /// one, one whose version can't be read, or one this app installed (that one can be updated).
+    /// </summary>
+    public static string? OldVersion(string dir, Func<string, string?>? productVersion = null)
+    {
+        if (string.IsNullOrWhiteSpace(dir) || !Directory.Exists(dir))
+        {
+            return null;
+        }
+
+        productVersion ??= f => FileVersionInfo.GetVersionInfo(f).ProductVersion;
+        var needed = new Version(10, 9);
+        try
+        {
+            // Written by this app's install.
+            if (File.Exists(Path.Combine(dir, VersionFile)))
+            {
+                return null;
+            }
+
+            var versions = Executables(
+                    dir,
+                    new EnumerationOptions
+                    {
+                        RecurseSubdirectories = true,
+                        MaxRecursionDepth = 2,
+                        IgnoreInaccessible = true,
+                    }
+                )
+                .Select(f => Parse(productVersion(f)))
+                .OfType<Version>()
+                .ToList();
+            return versions.Count > 0 && versions.All(v => v < needed)
+                ? versions.Max()!.ToString(3)
+                : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+
+        // "10.8.1.5436.af26b2d93", "10, 7, 0, 0" or a tag such as "v10.9.0-7328-01908a0fb".
+        static Version? Parse(string? text)
+        {
+            var parts = (text ?? "").Trim().TrimStart('v').Split('-')[0].Split('.', ',');
+            return
+                parts.Length >= 3
+                && int.TryParse(parts[0], out var major)
+                && int.TryParse(parts[1], out var minor)
+                && int.TryParse(parts[2], out var patch)
+                ? new Version(major, minor, patch)
+                : null;
+        }
+    }
+
+    /// <summary>Why VPX isn't installed or updated into <paramref name="dir"/>, or null.</summary>
+    public static string? WhyNotInstallInto(string dir) =>
+        OldVersion(dir) is { } old
+            ? $"The VPX install folder has VPX {old}. Choose an empty or new folder for VPX 10.9, so that install stays as it is."
+            : null;
+
+    static IEnumerable<string> Executables(string dir, EnumerationOptions options) =>
+        Directory
+            .EnumerateFiles(dir, "VPinballX*", options)
+            .Where(f =>
+                OperatingSystem.IsWindows()
+                    ? f.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
+                    : Path.GetExtension(f) == ""
+            );
+
     public static string? FindExe(AppSettings s)
     {
         if (!Directory.Exists(s.VpxDir))
@@ -643,12 +719,15 @@ public static class VpxSetup
             return null;
         }
 
-        var files = Directory
-            .EnumerateFiles(s.VpxDir, "VPinballX*", SearchOption.AllDirectories)
-            .Where(f =>
-                OperatingSystem.IsWindows()
-                    ? f.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
-                    : Path.GetExtension(f) == ""
+        var files = Executables(
+                s.VpxDir,
+                new EnumerationOptions
+                {
+                    RecurseSubdirectories = true,
+                    MatchType = MatchType.Win32,
+                    AttributesToSkip = 0,
+                    IgnoreInaccessible = false,
+                }
             )
             .ToList();
         return files.FirstOrDefault(f =>
@@ -663,6 +742,10 @@ public static class VpxSetup
     /// <summary>The manager's desktop overrides on top of the player's own VPinballX.ini (<see cref="VpxIniLayers"/>).</summary>
     public static string DesktopIniPath(AppSettings s) =>
         Path.Combine(s.VpxDir, "VrTableManager-Desktop.ini");
+
+    /// <summary>The manager's cabinet overrides on top of the player's own VPinballX.ini (<see cref="VpxIniLayers"/>).</summary>
+    public static string CabinetIniPath(AppSettings s) =>
+        Path.Combine(s.VpxDir, "VrTableManager-Cabinet.ini");
 
     /// <summary>
     /// VPX reads [PlayerVR] AskToTurnOn (0 = Enabled, 1 = Autodetect, 2 = Disabled).
@@ -719,11 +802,45 @@ public static class VpxSetup
         SetPlugins(s, ini, vr: false);
     }
 
+    /// <summary>
+    /// Cabinet play: VR off and the same plugins as desktop play, and VPX's cabinet view of the table. Screens aren't
+    /// set unless the player picks them (<see cref="CabinetSetup"/>), so the cabinet's own VPX setup decides them.
+    /// </summary>
+    public static void EnsureCabinetIni(AppSettings s)
+    {
+        var ini = CabinetIniPath(s);
+        var fresh = !File.Exists(ini);
+        SeedCabinetIni(s);
+        if (fresh)
+        {
+            // Only the first time: after that, the view is whatever the player chose.
+            SetOverride(ini, "Player", "BGSet", "1");
+        }
+        SetOverride(ini, "PlayerVR", "AskToTurnOn", "2");
+        SetPlugins(s, ini, vr: false);
+    }
+
+    /// <summary>
+    /// The cabinet lobby used to play tables with the desktop file. For someone who used it
+    /// (<see cref="AppSettings.LobbyCabinetMode"/>), the cabinet file starts as a copy of that one, so nothing
+    /// changes for them.
+    /// </summary>
+    public static void SeedCabinetIni(AppSettings s)
+    {
+        var cabinet = CabinetIniPath(s);
+        var desktop = DesktopIniPath(s);
+        if (s.LobbyCabinetMode && !File.Exists(cabinet) && File.Exists(desktop))
+        {
+            File.Copy(desktop, cabinet);
+        }
+    }
+
     static void SetPlugins(AppSettings s, string ini, bool vr)
     {
         // VPX's built-in PinMAME reads each table's own pinmame\roms, nvram and alias.txt (where this app
         // puts them); without it VPX falls back to a separately installed VPinMAME and its global roms
         // folder. Serum, VNI and AltSound are its colorization and sound companions, read from the table folder.
+        // AlphaDMD turns segment score displays into a DMD picture, for tables that show their scores on a DMD flasher.
         var on = s.UseBuiltInPinmame ? "1" : "0";
         foreach (var plugin in BuiltInPinmamePlugins)
         {
@@ -760,7 +877,14 @@ public static class VpxSetup
     /// <summary>VPX's plugins for script-drawn DMDs and .directb2s backglasses.</summary>
     public static readonly string[] DisplayPlugins = ["FlexDMD", "B2S"];
 
-    public static readonly string[] BuiltInPinmamePlugins = ["PinMAME", "Serum", "VNI", "AltSound"];
+    public static readonly string[] BuiltInPinmamePlugins =
+    [
+        "PinMAME",
+        "Serum",
+        "VNI",
+        "AltSound",
+        "AlphaDMD",
+    ];
 
     /// <summary>Which OpenXR runtime VPX will talk to (Windows only).</summary>
     public static string DescribeOpenXrRuntime()
@@ -880,7 +1004,12 @@ public interface IPinballEngine
     bool ManagesFiles => true;
 
     /// <summary>Starts the table and returns the process whose exit means "back to the picker".</summary>
-    Task<Process> LaunchAsync(AppSettings s, InstalledTable table, bool vr, CancellationToken ct);
+    Task<Process> LaunchAsync(
+        AppSettings s,
+        InstalledTable table,
+        PlayMode mode,
+        CancellationToken ct
+    );
 }
 
 public sealed class VpxEngine : IPinballEngine
@@ -897,9 +1026,11 @@ public sealed class VpxEngine : IPinballEngine
     public Task<Process> LaunchAsync(
         AppSettings s,
         InstalledTable table,
-        bool vr,
+        PlayMode mode,
         CancellationToken ct
-    ) => Task.FromResult(Launcher.StartVpx(s, table.TablePath, vr, table.Manifest));
+    ) =>
+        // Off the caller's thread: preparing can copy a large table and wait for PINemHi's monitor.
+        Task.Run(() => Launcher.StartVpx(s, table.TablePath, mode, table.Manifest));
 }
 
 public sealed class FuturePinballEngine : IPinballEngine
@@ -914,9 +1045,9 @@ public sealed class FuturePinballEngine : IPinballEngine
     public Task<Process> LaunchAsync(
         AppSettings s,
         InstalledTable table,
-        bool vr,
+        PlayMode mode,
         CancellationToken ct
-    ) => Task.FromResult(Launcher.StartFp(s, table.TablePath, vr));
+    ) => Task.FromResult(Launcher.StartFp(s, table.TablePath, mode));
 }
 
 public static class Engines
@@ -937,10 +1068,11 @@ public static class Launcher
     public static Process StartVpx(
         AppSettings s,
         string tablePath,
-        bool vr,
+        PlayMode mode,
         Models.TableManifest? table = null
     )
     {
+        var vr = mode == PlayMode.Vr;
         var exe =
             VpxSetup.FindExe(s)
             ?? throw new InvalidOperationException(
@@ -951,6 +1083,8 @@ public static class Launcher
             WorkingDirectory = Path.GetDirectoryName(exe)!,
             UseShellExecute = false,
         };
+        // First, so everything after reads the table as it will be played.
+        var pinemhi = PinemhiLaunch.Prepare(s, tablePath, table, vr, PlaySession.Log);
         if (!s.ApplyVpxSettings)
         {
             foreach (var a in VpxArgs(null, tablePath))
@@ -958,17 +1092,28 @@ public static class Launcher
                 psi.ArgumentList.Add(a);
             }
 
-            var roomSwitchLaunch = PrepareTableLaunch(tablePath, vr, s, cabinetBackglass: null);
-            return StartVpxProcess(psi, roomSwitchLaunch, s.UsePupPlugin);
+            var roomSwitchLaunch = PrepareTableLaunch(
+                tablePath,
+                vr,
+                s,
+                cabinetBackglass: null,
+                pinemhi?.Panel,
+                pinemhi?.Code
+            );
+            return StartVpxProcess(psi, roomSwitchLaunch, s.UsePupPlugin, pinemhi);
         }
 
-        if (vr)
+        switch (mode)
         {
-            VpxSetup.EnsureVrIni(s);
-        }
-        else
-        {
-            VpxSetup.EnsureDesktopIni(s);
+            case PlayMode.Vr:
+                VpxSetup.EnsureVrIni(s);
+                break;
+            case PlayMode.Cabinet:
+                VpxSetup.EnsureCabinetIni(s);
+                break;
+            default:
+                VpxSetup.EnsureDesktopIni(s);
+                break;
         }
         // Only in this launch's play file, not the overrides: the next table gets its own pick.
         var extra = new List<(string, string, string)>();
@@ -1034,7 +1179,7 @@ public static class Launcher
         }
         var play = VpxIniLayers.Build(
             s,
-            vr,
+            mode,
             extra: extra,
             notKept: notKept,
             // A position the table keeps for itself isn't everyone's, and a height change in the headset is this
@@ -1058,8 +1203,15 @@ public static class Launcher
             psi.ArgumentList.Add(a);
         }
 
-        var launch = PrepareTableLaunch(tablePath, vr, s, cabinetBackglass);
-        var proc = StartVpxProcess(psi, launch, s.UsePupPlugin);
+        var launch = PrepareTableLaunch(
+            tablePath,
+            vr,
+            s,
+            cabinetBackglass,
+            pinemhi?.Panel,
+            pinemhi?.Code
+        );
+        var proc = StartVpxProcess(psi, launch, s.UsePupPlugin, pinemhi);
         VpxIniLayers.SaveBackOnExit(proc, play, PlaySession.Log);
         return proc;
     }
@@ -1067,9 +1219,12 @@ public static class Launcher
     static Process StartVpxProcess(
         ProcessStartInfo psi,
         VrRoomSwitch.Launch roomSwitchLaunch,
-        bool fixPupRoot
+        bool fixPupRoot,
+        PinemhiLaunch? pinemhi
     )
     {
+        // Before VPX: its monitor reads the table's score as it was before the game.
+        var scores = pinemhi == null ? null : PinemhiSession.Begin(pinemhi, PlaySession.Log);
         Process proc;
         try
         {
@@ -1077,9 +1232,11 @@ public static class Launcher
         }
         catch
         {
+            scores?.Abort();
             LogRoomSwitchRestore(roomSwitchLaunch, fixPupRoot);
             throw;
         }
+        scores?.Watch(proc);
         VrRoomSwitch.RestoreOnExit(proc, roomSwitchLaunch, fixPupRoot, PlaySession.Log);
         return proc;
     }
@@ -1096,7 +1253,9 @@ public static class Launcher
         string tablePath,
         bool vr,
         AppSettings s,
-        VrBackglass.Placement? cabinetBackglass
+        VrBackglass.Placement? cabinetBackglass,
+        PinemhiPanel.Spec? scorePanel,
+        PinemhiRomless.Snippet? romlessCode
     )
     {
         var roomSwitchLaunch = VrRoomSwitch.PrepareForLaunch(
@@ -1104,7 +1263,9 @@ public static class Launcher
             vr,
             s.AutoVrRoom,
             s.UsePupPlugin,
-            cabinetBackglass
+            cabinetBackglass,
+            scorePanel,
+            romlessCode
         );
         try
         {
@@ -1160,7 +1321,7 @@ public static class Launcher
                     foreach (var pack in PupPackOptions.DropCabinetFrames(pupDir))
                     {
                         PlaySession.Log(
-                            $"{Path.GetFileName(tablePath)}: PuP pack's speaker-panel frame or stranded FullDMD backdrop turned off ({pack}; its own screens.pup is in {PupPackOptions.FrameMarker})"
+                            $"{Path.GetFileName(tablePath)}: PuP pack's speaker-panel frame or stranded FullDMD backdrop turned off ({pack}; its screens.pup is in {PupPackOptions.FrameMarker})"
                         );
                     }
                 }
@@ -1213,8 +1374,9 @@ public static class Launcher
         return args;
     }
 
-    public static Process StartFp(AppSettings s, string tablePath, bool vr)
+    public static Process StartFp(AppSettings s, string tablePath, PlayMode mode)
     {
+        var vr = mode == PlayMode.Vr;
         var loader = FpSetup.LoaderPath(s, vr);
         if (!File.Exists(loader))
         {
@@ -1227,7 +1389,7 @@ public static class Launcher
 
         if (s.ApplyFpRecommendedSettings)
         {
-            FuturePinballProfile.Apply(vr);
+            FuturePinballProfile.Apply(mode);
         }
 
         return Process.Start(FpStartInfo(s, tablePath, vr))!;

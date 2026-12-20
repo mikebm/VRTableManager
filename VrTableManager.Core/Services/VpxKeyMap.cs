@@ -13,6 +13,9 @@ public enum ControlsTarget
 
     /// <summary>The desktop overrides only (<see cref="VpxSetup.DesktopIniPath"/>).</summary>
     DesktopOnly,
+
+    /// <summary>The cabinet overrides only (<see cref="VpxSetup.CabinetIniPath"/>).</summary>
+    CabinetOnly,
 }
 
 /// <summary>
@@ -399,15 +402,16 @@ public static class VpxKeyMap
         // into its override would stop later changes to the player's own file reaching that mode).
         if (edit == KeyEdit.Add)
         {
-            bool[] modes = target switch
+            PlayMode[] modes = target switch
             {
-                ControlsTarget.VrOnly => [true],
-                ControlsTarget.DesktopOnly => [false],
-                _ => [false, true],
+                ControlsTarget.VrOnly => [PlayMode.Vr],
+                ControlsTarget.DesktopOnly => [PlayMode.Desktop],
+                ControlsTarget.CabinetOnly => [PlayMode.Cabinet],
+                _ => BothModesAndCabinet(s),
             };
             if (
-                modes.All(vr =>
-                    VpxIniLayers.Effective(s, vr) is var e
+                modes.All(mode =>
+                    VpxIniLayers.Effective(s, mode) is var e
                     && EffectiveInputs(Value(e, control.Mapping), control.DefaultKey)
                         .Contains(input, StringComparer.OrdinalIgnoreCase)
                     && WithDevice(Devices(e), device) is null // and VPX reads that device
@@ -419,11 +423,26 @@ public static class VpxKeyMap
         }
 
         string where;
-        if (target is ControlsTarget.VrOnly or ControlsTarget.DesktopOnly)
+        if (
+            target
+            is ControlsTarget.VrOnly
+                or ControlsTarget.DesktopOnly
+                or ControlsTarget.CabinetOnly
+        )
         {
             // The mode's whole mapping (the player's own, or the override's) goes into the override.
-            var vr = target == ControlsTarget.VrOnly;
-            var effective = VpxIniLayers.Effective(s, vr);
+            var mode = target switch
+            {
+                ControlsTarget.VrOnly => PlayMode.Vr,
+                ControlsTarget.CabinetOnly => PlayMode.Cabinet,
+                _ => PlayMode.Desktop,
+            };
+            if (mode == PlayMode.Cabinet)
+            {
+                VpxSetup.SeedCabinetIni(s); // before the file is made with just this key in it
+            }
+
+            var effective = VpxIniLayers.Effective(s, mode);
             string Mode(string m) => Value(effective, m);
             var changes = Changes(Mode, control, edit, input);
             if (WithDevice(Devices(effective), device) is { } devices)
@@ -434,19 +453,24 @@ public static class VpxKeyMap
             var ownValues = VpxIniLayers.BasePath(s) is { } b ? IniFile.Read(b) : IniFile.Read("");
             writes.Add(
                 new(
-                    VpxIniLayers.OverridePath(s, vr),
+                    VpxIniLayers.OverridePath(s, mode),
                     changes,
                     Pins(changes, key => ownValues.GetValueOrDefault((VpxInput.Section, key)) ?? "")
                 )
             );
-            where = vr ? "in VR play" : "in desktop play";
+            where = mode switch
+            {
+                PlayMode.Vr => "in VR play",
+                PlayMode.Cabinet => "in cabinet play",
+                _ => "in desktop play",
+            };
         }
         else
         {
             if (VpxIniLayers.BasePath(s) is not { } own)
             {
                 throw new InvalidOperationException(
-                    "VPX hasn't saved settings of its own yet. Start VPinballX.exe on its own once (not from here) and it creates VPinballX.ini, or save to VR or desktop only."
+                    "VPX hasn't saved settings yet. Start VPinballX.exe on its own once (not from here) and it creates VPinballX.ini, or save to VR or desktop only."
                 );
             }
 
@@ -460,12 +484,12 @@ public static class VpxKeyMap
             }
 
             writes.Add(new(own, ownChanges, []));
-            foreach (var vr in new[] { true, false })
+            foreach (var mode in BothModesAndCabinet(s))
             {
                 writes.Add(
                     ModeChanges(
                         s,
-                        vr,
+                        mode,
                         ownValues,
                         ownChanges,
                         ownDevices,
@@ -476,7 +500,9 @@ public static class VpxKeyMap
                     )
                 );
             }
-            where = $"in desktop and VR play (saved in {own})";
+            where = File.Exists(VpxSetup.CabinetIniPath(s))
+                ? $"in desktop, VR and cabinet play (saved in {own})"
+                : $"in desktop and VR play (saved in {own})";
         }
 
         WriteAll(writes);
@@ -490,6 +516,12 @@ public static class VpxKeyMap
             _ => $"✓ {control.Label} is {InputName(input, deviceName)} on that controller {where}.",
         };
     }
+
+    /// <summary>VR and desktop play, and cabinet play once it has a settings file of its own.</summary>
+    static PlayMode[] BothModesAndCabinet(AppSettings s) =>
+        File.Exists(VpxSetup.CabinetIniPath(s))
+            ? [PlayMode.Vr, PlayMode.Desktop, PlayMode.Cabinet]
+            : [PlayMode.Vr, PlayMode.Desktop];
 
     /// <summary>
     /// The mappings an override empties while the layer under it (<paramref name="below"/>) has a value: an empty
@@ -515,7 +547,7 @@ public static class VpxKeyMap
     /// </summary>
     static Write ModeChanges(
         AppSettings s,
-        bool vr,
+        PlayMode mode,
         Dictionary<(string Section, string Key), string> ownValues,
         List<(string Key, string Value)> ownChanges,
         string? ownDevicesFixed,
@@ -525,12 +557,12 @@ public static class VpxKeyMap
         string device
     )
     {
-        var path = VpxIniLayers.OverridePath(s, vr);
+        var path = VpxIniLayers.OverridePath(s, mode);
         var values = IniFile.Read(path);
         // Put back to VPX's default in this mode during play: the mode uses the default, not the player's file.
         var setToDefault = VpxIniLayers.SetToDefault(path);
         bool Pinned(string m) => setToDefault.Contains((VpxInput.Section, "Mapping." + m));
-        var before = VpxIniLayers.Effective(s, vr);
+        var before = VpxIniLayers.Effective(s, mode);
         var changes = new List<(string Key, string Value)>();
         var leader = Value(values, control.Mapping);
         if (leader != "" || Pinned(control.Mapping))

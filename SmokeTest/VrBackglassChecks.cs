@@ -301,6 +301,59 @@ static class VrBackglassChecks
                 "VR backglass fix: found for a mesh backglassimage screen with a PuP backglass; not without a flasher to copy, for a non-mesh one (VPX converts it), or without a backglass to show"
             )
         );
+        // A .directb2s alone is something to show there too (Hearts Gain): the screen is fixed, a DMD isn't.
+        var b2sOnly = Table(
+            root,
+            "screen b2s only",
+            [Flasher("PUPDMD", idmd: 1), Screen()],
+            [],
+            pupBackglass: false
+        );
+        Directory.Delete(
+            Path.Combine(Path.GetDirectoryName(b2sOnly)!, "pupvideos"),
+            recursive: true
+        );
+        File.WriteAllBytes(Backglasses.PathFor(b2sOnly), [0]);
+        var b2sBefore = File.ReadAllBytes(b2sOnly);
+        var b2sFound = VrDmdFix.Find(b2sOnly, dmds: false);
+        var b2sApplied = VrDmdFix.Apply(b2sOnly, dmds: false);
+        results.Add(
+            (
+                b2sFound is [{ Item: 1, Backglass: true }]
+                    && b2sApplied.Count == 1
+                    && VrBackglass.HasOwnDisplay(b2sOnly)
+                    && VrDmdFix.Find(b2sOnly) is [{ Item: 0, Backglass: false }],
+                "VR backglass fix: also for a table with only a .directb2s, leaving its DMD flasher alone when asked to"
+            )
+        );
+
+        // The .directb2s removed afterwards: the DMD left alone doesn't make the backup an older version.
+        File.Delete(Backglasses.PathFor(b2sOnly));
+        var stillOriginal = VrDmdFix.BackupIsOriginal(b2sOnly);
+        // A PuP pack added later: its DMD fix keeps the backup from before the first fix, and Undo puts that back.
+        VrDmdFix.Apply(b2sOnly);
+        var keptOriginal = File.ReadAllBytes(VrDmdFix.BackupPath(b2sOnly)).SequenceEqual(b2sBefore);
+        VrDmdFix.Undo(b2sOnly);
+        results.Add(
+            (
+                stillOriginal
+                    && keptOriginal
+                    && File.ReadAllBytes(b2sOnly).SequenceEqual(b2sBefore),
+                "VR backglass fix: a later DMD fix keeps the backup from before the first one, and Undo restores it"
+            )
+        );
+
+        // With VPX's B2S plugin off, a .directb2s shows nothing on the screen.
+        var b2sOff = Table(root, "screen b2s off", [Flasher("Bulb"), Screen()], [], pupBackglass: false);
+        File.WriteAllBytes(Backglasses.PathFor(b2sOff), [0]);
+        results.Add(
+            (
+                VrBackglass.FindScreen(b2sOff) != null
+                    && VrBackglass.FindScreen(b2sOff, backglassFile: false) == null,
+                "VR backglass fix: a .directb2s doesn't count while the B2S plugin is off"
+            )
+        );
+
         var screenBefore = File.ReadAllBytes(screenVpx);
         var applied = VrDmdFix.Apply(screenVpx);
         var (type, f, points) = ReadItem(screenVpx, 1);
@@ -365,7 +418,7 @@ static class VrBackglassChecks
         File.Copy(dmdOriginal, VrDmdFix.BackupPath(dmdOriginal));
         File.Copy(dmdFixed, dmdOriginal, overwrite: true);
         var needed = VrDmdFix.Find(dmdOriginal);
-        var keeps = VrDmdFix.BackupIsOriginal(dmdOriginal, needed);
+        var keeps = VrDmdFix.BackupIsOriginal(dmdOriginal);
         VrDmdFix.Apply(dmdOriginal);
         results.Add(
             (
@@ -374,7 +427,7 @@ static class VrBackglassChecks
                     && File.ReadAllBytes(VrDmdFix.BackupPath(dmdOriginal))
                         .SequenceEqual(originalBytes)
                     && VrBackglass.HasOwnDisplay(dmdOriginal)
-                    && !VrDmdFix.BackupIsOriginal(screenVpx, VrDmdFix.Find(screenVpx)),
+                    && !VrDmdFix.BackupIsOriginal(screenVpx),
                 "VR backglass fix: on a table whose DMD was fixed earlier, the backup (its original) is kept"
             )
         );
@@ -401,13 +454,12 @@ static class VrBackglassChecks
             overwrite: true
         );
         var updatedNow = File.ReadAllBytes(updated);
+        var stale = !VrDmdFix.BackupIsOriginal(updated);
         VrDmdFix.Apply(updated);
         results.Add(
             (
-                !VrDmdFix.BackupIsOriginal(
-                    updated,
-                    [new VrDmdFix.Flasher(1, "PinCab_DMDglass", Backglass: true)]
-                ) && File.ReadAllBytes(VrDmdFix.BackupPath(updated)).SequenceEqual(updatedNow),
+                stale
+                    && File.ReadAllBytes(VrDmdFix.BackupPath(updated)).SequenceEqual(updatedNow),
                 "VR backglass fix: a table updated since its DMD fix gets its new version backed up, not the old one kept"
             )
         );

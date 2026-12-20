@@ -5,15 +5,21 @@ using VrTableManager.Services;
 
 namespace VrTableManager.ViewModels;
 
-// Setup → VR lobby → Pinball cabinet.
+// Setup → Pinball cabinet.
 public sealed partial class LobbyViewModel
 {
-    /// <summary>The lobby starts flat on the cabinet's screens (<see cref="CabinetLobby"/>).</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(LaunchLobbyText))]
-    public partial bool LobbyCabinetMode { get; set; }
+    bool CabinetPlay => App.Play.Mode == PlayMode.Cabinet;
 
-    public string LaunchLobbyText =>
-        LobbyCabinetMode ? "◉  LAUNCH CABINET LOBBY" : "◉  LAUNCH VR LOBBY";
+    public string LaunchLobbyText => CabinetPlay ? "◉  LAUNCH CABINET LOBBY" : "◉  LAUNCH VR LOBBY";
+
+    internal void PlayModeChanged()
+    {
+        OnPropertyChanged(nameof(LaunchLobbyText));
+        if (CabinetPlay)
+        {
+            LoadScreens(Settings); // a screen may have been plugged in since
+        }
+    }
 
     static readonly int[] Rotations = [0, 90, 270];
 
@@ -43,15 +49,6 @@ public sealed partial class LobbyViewModel
         _backboxKeys = [""];
     bool _loadingScreens;
 
-    partial void OnLobbyCabinetModeChanged(bool value)
-    {
-        SaveSetting(s => s.LobbyCabinetMode = value);
-        if (value)
-        {
-            LoadScreens(Settings); // a screen may have been plugged in since
-        }
-    }
-
     partial void OnRotationIndexChanged(int value)
     {
         if (value >= 0)
@@ -80,7 +77,6 @@ public sealed partial class LobbyViewModel
     void LoadCabinetModeSettings(AppSettings s)
     {
         RotationIndex = Math.Max(0, Array.IndexOf(Rotations, s.LobbyCabinetRotation));
-        LobbyCabinetMode = s.LobbyCabinetMode;
         LoadScreens(s);
     }
 

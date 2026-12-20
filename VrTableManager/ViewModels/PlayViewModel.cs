@@ -76,21 +76,95 @@ public sealed partial class PlayViewModel(MainViewModel app) : ChildViewModel(ap
         VrAutoBackglass = s.VrAutoBackglass;
         DesktopBloomOff = s.DesktopBloomOff;
         AutoVrRoom = s.AutoVrRoom;
+        Mode = s.CurrentPlayMode;
+        ModeChanged();
+    }
+
+    // ---- Play mode: VR, desktop or cabinet -------------------------------------------------
+
+    static readonly PlayModeChoice[] AllModes =
+    [
+        new(PlayMode.Vr, "VR", "Play in your headset (Ctrl+1)"),
+        new(PlayMode.Desktop, "Desktop", "Play on your monitor (Ctrl+2)"),
+        new(PlayMode.Cabinet, "Cabinet", "Play on your pinball cabinet's screens (Ctrl+3)"),
+    ];
+
+    /// <summary>The mode each card's Play button launches in, and the lobby button follows.</summary>
+    [ObservableProperty]
+    public partial PlayMode Mode { get; set; }
+
+    /// <summary>What the switcher on My Tables offers.</summary>
+    public IReadOnlyList<PlayModeChoice> ModeChoices => AllModes;
+
+    public PlayModeChoice? SelectedMode
+    {
+        get => ModeChoices.FirstOrDefault(c => c.Mode == Mode);
+        set
+        {
+            if (value != null) // null while the list is being swapped
+            {
+                Mode = value.Mode;
+            }
+        }
+    }
+
+    // The card menu's one-off launches: the modes that aren't picked.
+    public bool ShowPlayVr => Mode != PlayMode.Vr;
+    public bool ShowPlayDesktop => Mode != PlayMode.Desktop;
+    public bool ShowPlayCabinet => Mode != PlayMode.Cabinet;
+
+    /// <summary>Picks a mode (the hotkeys).</summary>
+    public void SwitchTo(PlayMode mode) => Mode = mode;
+
+    partial void OnModeChanged(PlayMode value)
+    {
+        if (Settings.CurrentPlayMode != value)
+        {
+            SaveSetting(s => s.LastPlayMode = value);
+        }
+
+        ModeChanged();
+    }
+
+    /// <summary>Everything that shows the mode.</summary>
+    internal void ModeChanged()
+    {
+        OnPropertyChanged(nameof(SelectedMode));
+        OnPropertyChanged(nameof(ShowPlayVr));
+        OnPropertyChanged(nameof(ShowPlayDesktop));
+        OnPropertyChanged(nameof(ShowPlayCabinet));
+        App.Library.PlayModeChanged();
+        App.Lobby?.PlayModeChanged(); // not built yet while this one loads
     }
 
     // ---- Playing ----
 
     [RelayCommand]
-    Task PlayVr(InstalledItem item) => PlayAsync(item, vr: true);
+    Task Play(InstalledItem item) => PlayAsync(item, Mode);
 
     [RelayCommand]
-    Task PlayDesktop(InstalledItem item) => PlayAsync(item, vr: false);
+    Task PlayVr(InstalledItem item) => PlayAsync(item, PlayMode.Vr);
 
-    async Task PlayAsync(InstalledItem item, bool vr)
+    [RelayCommand]
+    Task PlayDesktop(InstalledItem item) => PlayAsync(item, PlayMode.Desktop);
+
+    [RelayCommand]
+    Task PlayCabinet(InstalledItem item) => PlayAsync(item, PlayMode.Cabinet);
+
+    bool _starting; // a launch is on its way; each way of playing is a separate command
+
+    async Task PlayAsync(InstalledItem item, PlayMode mode)
     {
+        if (_starting)
+        {
+            return;
+        }
+
+        var vr = mode == PlayMode.Vr;
         var engine = Engines.For(item.Table.Manifest.Engine);
         System.Diagnostics.Process? proc = null;
         var waitsInBackground = false; // the background wait disposes it, once the table has closed
+        _starting = true;
         try
         {
             if (vr && !await PreflightAsync(item, engine))
@@ -109,7 +183,22 @@ public sealed partial class PlayViewModel(MainViewModel app) : ChildViewModel(ap
                 return;
             }
             App.Library.PlayStatus = $"Starting {item.Title}…";
-            proc = await engine.LaunchAsync(Settings, item.Table, vr, CancellationToken.None);
+            // Busy while the launch prepares it: an update, removal or change of the table now would be undone or
+            // half applied.
+            var held = App.Library.TryBeginBusy(item.Table.TablePath);
+            try
+            {
+                proc = await engine.LaunchAsync(Settings, item.Table, mode, CancellationToken.None);
+            }
+            finally
+            {
+                if (held)
+                {
+                    App.Library.EndBusy(item.Table.TablePath);
+                }
+            }
+
+            _starting = false;
             if (item.Table.Manifest.Engine == TableManifest.FuturePinball)
             {
                 App.RefreshSetupStatus();
@@ -180,6 +269,7 @@ public sealed partial class PlayViewModel(MainViewModel app) : ChildViewModel(ap
         }
         finally
         {
+            _starting = false;
             if (!waitsInBackground)
             {
                 proc?.Dispose();
@@ -281,7 +371,7 @@ public sealed partial class PlayViewModel(MainViewModel app) : ChildViewModel(ap
             "• UEVR's own menu: hold both thumbsticks for a moment (or press Insert). A quick click no longer opens it.",
             Settings.ApplyPinballUevrProfile
                 ? "• Pinball settings are applied: level table, menus in front of you. Change them on the Setup tab."
-                : "• Pinball settings are switched off on the Setup tab, so UEVR uses its own.",
+                : "• Pinball settings are switched off on the Setup tab, so UEVR uses its settings.",
         };
         string[] buttons = ["PLAY", "PLAY, DON'T SHOW AGAIN", "CANCEL"];
         var pick = await Ui.ChoiceAsync(
@@ -520,6 +610,9 @@ public sealed partial class PlayViewModel(MainViewModel app) : ChildViewModel(ap
         );
     }
 }
+
+/// <summary>One choice in My Tables' play mode switcher.</summary>
+public sealed record PlayModeChoice(PlayMode Mode, string Label, string Tip);
 
 /// <summary>One entry in a card's "Render scale" menu.</summary>
 public sealed record TableScaleChoice(InstalledItem Item, string Label, double? Scale);

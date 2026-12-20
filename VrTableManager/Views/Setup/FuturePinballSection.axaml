@@ -11,7 +11,7 @@
       </Grid.ColumnDefinitions>
       <StackPanel Classes="setupPage">
         <StackPanel Classes="setupHead">
-          <TextBlock Classes="eyebrow" Text="10 · FUTURE PINBALL" />
+          <TextBlock Classes="eyebrow" Text="11 · FUTURE PINBALL" />
           <TextBlock Classes="display" FontSize="42" Text="Future Pinball" />
           <TextBlock Classes="body" Text="Install and configure Future Pinball for desktop or VR. VPX doesn't require it." />
         </StackPanel>

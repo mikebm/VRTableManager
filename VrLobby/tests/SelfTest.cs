@@ -874,6 +874,36 @@ public static class SelfTest
             "reset puts it back and saves"
         );
 
+        // ---- Passthrough -----------------------------------------------------------------
+        var room = lobby.BackgroundColour;
+        lobby.TogglePassthrough();
+        Check(
+            !lobby.RoomShown
+                && lobby.BackgroundColour == new Color(lobby.Settings.LobbyPassthroughColour)
+                && lobby.Cabinets.All(c => !c.ContactShadow),
+            "passthrough hides the room and fills the background with the key colour"
+        );
+        Check(
+            LobbyState.Load(lobby.State.Path).Passthrough,
+            "passthrough saved to the lobby state file"
+        );
+        lobby.TogglePassthrough();
+        Check(
+            lobby.RoomShown
+                && lobby.BackgroundColour == room
+                && lobby.Cabinets.All(c => c.ContactShadow)
+                && !LobbyState.Load(lobby.State.Path).Passthrough,
+            "and switching it off brings the room back"
+        );
+        LobbyState.WritePassthrough(true, lobby.State.Path); // as the app's checkbox does
+        lobby.State.Save();
+        lobby.CheckPassthroughSetting();
+        Check(
+            !lobby.RoomShown && LobbyState.ReadPassthrough(lobby.State.Path) == true,
+            "a switch made in the app is taken up, not written over"
+        );
+        lobby.TogglePassthrough();
+
         // ---- Shared favourites / plays ---------------------------------------------------
         Check(
             LobbyNav.Filters.Contains("Pinball M") && LobbyNav.Filters.Contains("Most played"),

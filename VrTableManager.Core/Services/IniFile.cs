@@ -77,13 +77,18 @@ public static class IniFile
     public static void Set(string path, string section, string key, string value) =>
         SetMany(path, section, [(key, value)]);
 
-    /// <summary>Sets several keys of one section in a single read and write.</summary>
+    /// <summary>
+    /// Sets several keys of one section in a single read and write. Without <paramref name="spaced"/> the lines are
+    /// written "Key=value", for programs that read "Key = value" as no value at all.
+    /// </summary>
     public static void SetMany(
         string path,
         string section,
-        IEnumerable<(string Key, string Value)> values
+        IEnumerable<(string Key, string Value)> values,
+        bool spaced = true
     )
     {
+        var equals = spaced ? " = " : "=";
         var lines = Load(path, out var text);
         var header = $"[{section}]";
         var start = lines.FindIndex(l =>
@@ -119,7 +124,7 @@ public static class IniFile
             }
             if (existing >= 0)
             {
-                lines[existing] = $"{key} = {value}";
+                lines[existing] = $"{key}{equals}{value}";
             }
             else
             {
@@ -130,7 +135,7 @@ public static class IniFile
                     at--;
                 }
 
-                lines.Insert(at, $"{key} = {value}");
+                lines.Insert(at, $"{key}{equals}{value}");
             }
         }
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);

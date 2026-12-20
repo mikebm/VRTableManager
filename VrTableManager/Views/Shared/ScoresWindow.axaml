@@ -1,0 +1,82 @@
+<!-- A table's high scores: its own, and PINemHi's boards when there are any. -->
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:VrTableManager.ViewModels"
+        xmlns:s="using:VrTableManager.Services"
+        x:Class="VrTableManager.Views.Shared.ScoresWindow"
+        x:DataType="vm:ScoresViewModel"
+        Title="High scores" Width="640" SizeToContent="Height" MaxHeight="760" CanResize="False"
+        WindowStartupLocation="CenterOwner">
+  <Window.Styles>
+    <Style Selector="Border.row">
+      <Setter Property="Background" Value="{StaticResource Surface}" />
+      <Setter Property="BorderBrush" Value="{StaticResource Line}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Padding" Value="10,7" />
+      <Setter Property="Margin" Value="0,0,0,6" />
+    </Style>
+    <Style Selector="Border.row.champion">
+      <Setter Property="Background" Value="{StaticResource LampSoft}" />
+      <Setter Property="BorderBrush" Value="{StaticResource Lamp}" />
+    </Style>
+  </Window.Styles>
+
+  <DockPanel Margin="24">
+    <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+      <TextBlock Classes="eyebrow" Text="HIGH SCORES" />
+      <TextBlock Classes="display" FontSize="32" Text="{Binding Table}" TextWrapping="Wrap" />
+    </StackPanel>
+
+    <StackPanel DockPanel.Dock="Bottom" Spacing="10" Margin="0,12,0,0">
+      <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Footer}" IsVisible="{Binding HasFooter}" />
+      <Button Classes="primary" Content="CLOSE" HorizontalAlignment="Right" Click="CloseClicked" IsCancel="True" />
+    </StackPanel>
+
+    <Grid>
+      <TextBlock Classes="body" Text="No scores yet. Play the table and they show here." IsVisible="{Binding NoBoards}" />
+      <TabControl x:Name="Tabs" ItemsSource="{Binding Boards}" IsVisible="{Binding HasBoards}" Padding="0,10,0,0">
+        <TabControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:ScoreBoard">
+            <TextBlock FontFamily="{StaticResource Display}" FontWeight="ExtraBold" FontSize="15" Text="{Binding Tab}" />
+          </DataTemplate>
+        </TabControl.ItemTemplate>
+        <TabControl.ContentTemplate>
+          <DataTemplate x:DataType="vm:ScoreBoard">
+            <ScrollViewer MaxHeight="460">
+              <StackPanel Margin="0,0,10,0">
+                <TextBlock Classes="muted" Text="{Binding Updated}" IsVisible="{Binding HasUpdated}" Margin="0,0,0,8" />
+                <ItemsControl ItemsSource="{Binding Rows}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="s:ScoreRow">
+                      <Panel>
+                        <StackPanel Margin="2,10,0,6" IsVisible="{Binding IsHeading}">
+                          <TextBlock Classes="eyebrow" Text="{Binding Name}" TextWrapping="Wrap" />
+                          <TextBlock Classes="muted" Text="{Binding Hint}" FontSize="11.5" TextWrapping="Wrap"
+                                     IsVisible="{Binding Hint.Length}" />
+                        </StackPanel>
+                        <Border Classes="row" Classes.champion="{Binding IsChampion}" IsVisible="{Binding !IsHeading}">
+                          <Grid ColumnDefinitions="40,*,Auto">
+                            <TextBlock Text="{Binding Rank}" FontFamily="{StaticResource Display}" FontWeight="Black" FontSize="22"
+                                       Foreground="{StaticResource Lamp}" VerticalAlignment="Center" />
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                              <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="15" TextTrimming="CharacterEllipsis" />
+                              <TextBlock Classes="muted" Text="{Binding Note}" FontSize="11.5"
+                                         IsVisible="{Binding Note.Length}" />
+                            </StackPanel>
+                            <TextBlock Grid.Column="2" Classes="dmd" FontSize="20" Text="{Binding Value}"
+                                       VerticalAlignment="Center" Margin="12,0,2,0" />
+                          </Grid>
+                        </Border>
+                      </Panel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </ScrollViewer>
+          </DataTemplate>
+        </TabControl.ContentTemplate>
+      </TabControl>
+    </Grid>
+  </DockPanel>
+</Window>

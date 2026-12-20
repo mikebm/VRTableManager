@@ -145,9 +145,17 @@ public static partial class VpuRemix
     public static bool IsRemix(TableManifest m) =>
         m.Features.Any(f => string.Equals(f, Feature, StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>The file a patch reads for this table file: the original a VR DMD fix kept, else the file itself.</summary>
-    public static string PatchSource(string vpx) =>
-        VrDmdFix.HasBackup(vpx) ? VrDmdFix.BackupPath(vpx) : vpx;
+    /// <summary>
+    /// The file a patch reads for this table file: the one from before any change this app made to it. A VR DMD fix
+    /// and the PINemHi panel each keep a copy; the fix's is the older one unless it was made over the panel.
+    /// </summary>
+    public static string PatchSource(string vpx)
+    {
+        var fix = VrDmdFix.HasBackup(vpx) ? VrDmdFix.BackupPath(vpx) : null;
+        return fix != null && !PinemhiTable.HasPanel(fix)
+            ? fix
+            : PinemhiTable.Original(vpx) ?? fix ?? vpx;
+    }
 
     /// <summary>What a table a remix replaced is kept as, in its folder: "Name.vpx.original" (not seen as a table).</summary>
     public const string KeptSuffix = ".original";

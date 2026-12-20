@@ -28,9 +28,9 @@
             <MenuItem Header="{Binding FileMenuHeader}" IsVisible="{Binding CanAddFile}" Command="{Binding Item.Owner.Addons.InstallAddonFileCommand}" CommandParameter="{Binding}" />
             <MenuItem Header="Open folder" IsVisible="{Binding IsInstalled}" Command="{Binding Item.Owner.Addons.OpenAddonFolderCommand}" CommandParameter="{Binding}" />
             <MenuItem Header="Remove" IsVisible="{Binding IsInstalled}" Command="{Binding Item.Owner.Addons.RemoveAddonCommand}" CommandParameter="{Binding}" />
-            <!-- The PuP display fix changes what PuP and the backglass show, so both their menus have it too. -->
-            <MenuItem Header="Fix the PuP displays for VR" Command="{Binding Item.Owner.Play.ApplyDmdFixCommand}" CommandParameter="{Binding Item}"
-                      ToolTip.Tip="Shows the PuP pack&apos;s DMD and backglass on the VR cabinet in VPX 10.8.1 and later (the original table file is kept)">
+            <!-- The VR display fix changes what PuP and the backglass show, so both their menus have it too. -->
+            <MenuItem Header="Fix the VR cabinet's displays" Command="{Binding Item.Owner.Play.ApplyDmdFixCommand}" CommandParameter="{Binding Item}"
+                      ToolTip.Tip="Shows the DMD and backglass on the VR cabinet in VPX 10.9 (the original table file is kept)">
               <MenuItem.IsVisible>
                 <MultiBinding Converter="{x:Static BoolConverters.And}">
                   <Binding Path="ShowsDisplayFix" />
@@ -38,7 +38,7 @@
                 </MultiBinding>
               </MenuItem.IsVisible>
             </MenuItem>
-            <MenuItem Header="Undo the PuP display fix (put the original table back)" Command="{Binding Item.Owner.Play.UndoDmdFixCommand}" CommandParameter="{Binding Item}"
+            <MenuItem Header="Undo the VR display fix (put the original table back)" Command="{Binding Item.Owner.Play.UndoDmdFixCommand}" CommandParameter="{Binding Item}"
                       ToolTip.Tip="Restores the table file saved before its VR displays were fixed">
               <MenuItem.IsVisible>
                 <MultiBinding Converter="{x:Static BoolConverters.And}">
@@ -84,6 +84,7 @@
           <Border Classes="chip" IsVisible="{Binding Colour.IsInstalled}" ToolTip.Tip="{Binding Colour.Status}"><TextBlock Text="COLOUR" /></Border>
           <Border Classes="chip" IsVisible="{Binding Sound.IsInstalled}" ToolTip.Tip="{Binding Sound.Status}"><TextBlock Text="ALTSOUND" /></Border>
           <Border Classes="chip" IsVisible="{Binding Backglass.IsInstalled}" ToolTip.Tip="{Binding Backglass.Status}"><TextBlock Text="B2S" /></Border>
+          <Border Classes="chip" Classes.green="{Binding PinemhiShown}" IsVisible="{Binding PinemhiOn}" ToolTip.Tip="{Binding PinemhiTip}"><TextBlock Text="{Binding PinemhiBadge}" /></Border>
         </StackPanel>
       </Grid>
       </Border>
@@ -94,10 +95,6 @@
                   HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                   IsEnabled="{Binding !IsBusy}" Command="{Binding Owner.Library.ReinstallCommand}" CommandParameter="{Binding}" />
           <WrapPanel Margin="0,4,0,0">
-            <Panel IsVisible="{Binding !Compact}">
-              <Button Classes="small" Content="DESKTOP" Margin="0,0,6,6" IsVisible="{Binding CanPlayDesktop}"
-                      Command="{Binding Owner.Play.PlayDesktopCommand}" CommandParameter="{Binding}" />
-            </Panel>
             <Panel IsVisible="{Binding !Compact}">
               <Button Classes="small primary" Content="GET ROM" Margin="0,0,6,6" IsVisible="{Binding CanGetRom}"
                       ToolTip.Tip="Download this table's ROM from the catalog (usually VPForums) and install it"
@@ -148,6 +145,11 @@
               </Button>
             </Panel>
             <Panel IsVisible="{Binding !Compact}">
+              <Button Classes="small" Content="SCORES" Margin="0,0,6,6" IsVisible="{Binding IsVpx}"
+                      ToolTip.Tip="This table&apos;s high scores"
+                      Command="{Binding Owner.Leaderboards.ShowCommand}" CommandParameter="{Binding}" />
+            </Panel>
+            <Panel IsVisible="{Binding !Compact}">
               <Button Classes="small" Content="FOLDER" Margin="0,0,6,6"
                       Command="{Binding Owner.Library.OpenTableFolderCommand}" CommandParameter="{Binding}" />
             </Panel>
@@ -160,17 +162,33 @@
           <Grid ColumnDefinitions="*,Auto" Margin="0,4,0,0">
             <Button Grid.Column="0" Classes="primary" Content="{Binding Owner.Library.PlayLabel}" IsVisible="{Binding CanPlay}"
                     HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                    Command="{Binding Owner.Play.PlayVrCommand}" CommandParameter="{Binding}" />
+                    Command="{Binding Owner.Play.PlayCommand}" CommandParameter="{Binding}" />
           <Button Grid.Column="1" Classes="small" Content="⋯" FontSize="20" Padding="12,0" Margin="8,0,0,0" VerticalAlignment="Stretch" VerticalContentAlignment="Center" ToolTip.Tip="More: add-ons, collections, VR lobby media, artwork, table settings, folders">
             <Button.Flyout>
               <MenuFlyout Placement="BottomEdgeAlignedLeft">
-                <!-- Grouped: what the card's buttons do (compact cards only), add-ons, VR lobby media, artwork,
+                <!-- Grouped: playing in the other modes, what the card's buttons do (compact cards only), add-ons, VR lobby media, artwork,
                      the table's own settings, then folders and pages. Each group is a sub-menu. -->
+                <MenuItem Header="Play in VR" Command="{Binding Owner.Play.PlayVrCommand}" CommandParameter="{Binding}">
+                <MenuItem.IsVisible>
+                  <MultiBinding Converter="{x:Static BoolConverters.And}">
+                    <Binding Path="CanPlay" />
+                    <Binding Path="Owner.Play.ShowPlayVr" />
+                  </MultiBinding>
+                </MenuItem.IsVisible>
+                </MenuItem>
                 <MenuItem Header="Play on desktop" Command="{Binding Owner.Play.PlayDesktopCommand}" CommandParameter="{Binding}">
                 <MenuItem.IsVisible>
                   <MultiBinding Converter="{x:Static BoolConverters.And}">
-                    <Binding Path="Compact" />
                     <Binding Path="CanPlayDesktop" />
+                    <Binding Path="Owner.Play.ShowPlayDesktop" />
+                  </MultiBinding>
+                </MenuItem.IsVisible>
+                </MenuItem>
+                <MenuItem Header="Play on cabinet" Command="{Binding Owner.Play.PlayCabinetCommand}" CommandParameter="{Binding}">
+                <MenuItem.IsVisible>
+                  <MultiBinding Converter="{x:Static BoolConverters.And}">
+                    <Binding Path="CanPlay" />
+                    <Binding Path="Owner.Play.ShowPlayCabinet" />
                   </MultiBinding>
                 </MenuItem.IsVisible>
                 </MenuItem>
@@ -266,10 +284,10 @@
                     <MenuItem Header="Open folder" IsVisible="{Binding Backglass.IsInstalled}" Command="{Binding Owner.Addons.OpenAddonFolderCommand}" CommandParameter="{Binding Backglass}" />
                     <MenuItem Header="Remove" IsVisible="{Binding Backglass.IsInstalled}" Command="{Binding Owner.Addons.RemoveAddonCommand}" CommandParameter="{Binding Backglass}" />
                   </MenuItem>
-                  <MenuItem Header="Fix the PuP displays for VR" IsVisible="{Binding CanApplyDmdFix}"
-                            ToolTip.Tip="Shows the PuP pack&apos;s DMD and backglass on the VR cabinet in VPX 10.8.1 and later (the table&apos;s PuP DMD shows VPX&apos;s Score View, its backglass screen VPX&apos;s Backglass; the original file is kept)"
+                  <MenuItem Header="Fix the VR cabinet's displays" IsVisible="{Binding CanApplyDmdFix}"
+                            ToolTip.Tip="Shows the DMD and backglass on the VR cabinet in VPX 10.9 (a PuP DMD shows VPX&apos;s Score View, the backglass screen VPX&apos;s Backglass; the original file is kept)"
                             Command="{Binding Owner.Play.ApplyDmdFixCommand}" CommandParameter="{Binding}" />
-                  <MenuItem Header="Undo the PuP display fix (put the original table back)" IsVisible="{Binding HasDmdFix}"
+                  <MenuItem Header="Undo the VR display fix (put the original table back)" IsVisible="{Binding HasDmdFix}"
                             ToolTip.Tip="Restores the table file saved before its VR displays were fixed"
                             Command="{Binding Owner.Play.UndoDmdFixCommand}" CommandParameter="{Binding}" />
                 </MenuItem>
@@ -415,7 +433,19 @@
                   <MenuItem Header="Open the artwork folder" Command="{Binding Owner.Media.OpenArtworkFolderCommand}" CommandParameter="{Binding}" />
                   <MenuItem Header="Remove my pictures" IsVisible="{Binding HasUserArtwork}" Command="{Binding Owner.Media.RemoveUserArtworkCommand}" CommandParameter="{Binding}" />
                 </MenuItem>
+                <MenuItem Header="High scores…" IsVisible="{Binding IsVpx}" Command="{Binding Owner.Leaderboards.ShowCommand}" CommandParameter="{Binding}" />
                 <MenuItem Header="Table settings" IsVisible="{Binding IsVpx}">
+                  <MenuItem Header="{Binding PinemhiMenuHeader}" IsVisible="{Binding PinemhiAvailable}" ItemsSource="{Binding PinemhiChoices}" ToolTip.Tip="{Binding PinemhiTip}">
+                    <MenuItem.ItemTemplate>
+                      <DataTemplate x:DataType="vm:PinemhiChoice"><TextBlock Text="{Binding Label}" /></DataTemplate>
+                    </MenuItem.ItemTemplate>
+                    <MenuItem.Styles>
+                      <Style Selector="MenuItem > MenuItem" x:DataType="vm:PinemhiChoice">
+                        <Setter Property="Command" Value="{Binding Item.Owner.Leaderboards.SetTableCommand}" />
+                        <Setter Property="CommandParameter" Value="{Binding}" />
+                      </Style>
+                    </MenuItem.Styles>
+                  </MenuItem>
                   <MenuItem Header="{Binding ScaleMenuHeader}" ItemsSource="{Binding ScaleChoices}">
                     <MenuItem.ItemTemplate>
                       <DataTemplate x:DataType="vm:TableScaleChoice">
@@ -512,6 +542,7 @@
             <Border Classes="chip" Margin="0,0,5,4" IsVisible="{Binding Colour.IsInstalled}" ToolTip.Tip="{Binding Colour.Status}"><TextBlock Text="COLOUR" /></Border>
             <Border Classes="chip" Margin="0,0,5,4" IsVisible="{Binding Sound.IsInstalled}" ToolTip.Tip="{Binding Sound.Status}"><TextBlock Text="ALTSOUND" /></Border>
             <Border Classes="chip" Margin="0,0,5,4" IsVisible="{Binding Backglass.IsInstalled}" ToolTip.Tip="{Binding Backglass.Status}"><TextBlock Text="B2S" /></Border>
+            <Border Classes="chip" Classes.green="{Binding PinemhiShown}" Margin="0,0,5,4" IsVisible="{Binding PinemhiOn}" ToolTip.Tip="{Binding PinemhiTip}"><TextBlock Text="{Binding PinemhiBadge}" /></Border>
           </WrapPanel>
           <TextBlock Classes="mono" Text="{Binding Subtitle}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding TablePathTip}" />
           <!-- Which ROM it loads: tells apart copies of one game installed in different folders. -->

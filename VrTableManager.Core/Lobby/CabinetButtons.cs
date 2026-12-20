@@ -149,8 +149,8 @@ public sealed class CabinetButtons
         };
 
     /// <summary>The cabinet controls VR (or desktop) play would use with these settings.</summary>
-    public static CabinetButtons Load(AppSettings s, bool vr = true) =>
-        From(VpxIniLayers.Effective(s, vr));
+    public static CabinetButtons Load(AppSettings s, PlayMode mode = PlayMode.Vr) =>
+        From(VpxIniLayers.Effective(s, mode));
 
     public static CabinetButtons From(IReadOnlyDictionary<(string Section, string Key), string> ini)
     {

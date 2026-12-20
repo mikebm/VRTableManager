@@ -29,7 +29,7 @@ public sealed partial class FitViewModel(MainViewModel app) : ChildViewModel(app
 
     public string[] FitSizes { get; } =
     [
-        "Real size (each table its own width)",
+        "Real size (each table's width)",
         "The same width for every table (a cabinet or controller stand)",
         "VPX's default sizing (70 cm lockbar)",
     ];
@@ -63,7 +63,7 @@ public sealed partial class FitViewModel(MainViewModel app) : ChildViewModel(app
                 "VR play stops adding anything for where tables stand and how big they are, so VPX places them exactly as it "
                     + "does without this app: your own VPinballX.ini, or VPX's defaults (an 85 cm high, 70 cm wide lockbar). "
                     + "The values saved here are cleared from the VR settings. A height you set for one table in the headset "
-                    + "isn't kept for that table any more; VPX keeps it for every table, as it does on its own.",
+                    + "isn't kept for that table any more; VPX keeps it for every table, as it does without this app.",
                 ["LEAVE IT TO VPX", "CANCEL"]
             );
             if (pick != 0)

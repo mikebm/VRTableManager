@@ -30,6 +30,9 @@ public interface IUiHost
     /// <param name="details">Optional monospaced text (e.g. log lines) shown in a scrolling box under the message.</param>
     Task<int> ChoiceAsync(string title, string message, string[] buttons, string? details = null);
 
+    /// <summary>A table's high scores, in a window of their own.</summary>
+    Task ShowScoresAsync(ScoresViewModel scores);
+
     /// <summary>
     /// A list to pick one item from; null when cancelled. With <paramref name="query"/> (not null) a search box
     /// above the list refills it as you type: <paramref name="items"/> gives the list for what's typed ("" with
@@ -52,6 +55,9 @@ public interface IUiHost
 
     /// <summary>The monitors, in desktop pixels.</summary>
     IReadOnlyList<VrTableManager.Lobby.CabinetScreen> Screens();
+
+    /// <summary>Shows each monitor's number and name on it for a few seconds, to tell which is which.</summary>
+    void ShowScreenLabels(IReadOnlyList<VrTableManager.Services.Display> displays);
     void HideForPlay();
     void ShowAfterPlay();
     void OpenExternal(string pathOrUrl);

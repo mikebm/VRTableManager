@@ -3,6 +3,8 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Data.Converters;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
@@ -17,13 +19,38 @@ public partial class MainWindow : Window, IUiHost
     readonly MainViewModel _vm;
     bool _closeConfirmed;
 
+    /// <summary>Ctrl+1, 2 and 3 pick VR, desktop and cabinet play.</summary>
+    void OnPlayModeKey(object? sender, KeyEventArgs e)
+    {
+        // Setup → Controls takes the next key for itself. AltGr, which is Ctrl+Alt, types characters on some keyboards.
+        if (e.KeyModifiers != KeyModifiers.Control || _vm.Controls.CapturingRow != null)
+        {
+            return;
+        }
+
+        PlayMode? mode = e.Key switch
+        {
+            Key.D1 or Key.NumPad1 => PlayMode.Vr,
+            Key.D2 or Key.NumPad2 => PlayMode.Desktop,
+            Key.D3 or Key.NumPad3 => PlayMode.Cabinet,
+            _ => null,
+        };
+        if (mode is { } picked)
+        {
+            _vm.Play.SwitchTo(picked);
+            e.Handled = true;
+        }
+    }
+
     public MainWindow()
     {
         InitializeComponent();
         DataContext = _vm = new MainViewModel(this);
         RestorePlacement();
+        AddHandler(KeyDownEvent, OnPlayModeKey, RoutingStrategies.Tunnel);
         Opened += async (_, _) =>
         {
+            _ = Task.Run(Services.PinemhiSession.Sweep); // after a crash mid-game
             await _vm.WarnIfSettingsUnreadableAsync();
             await _vm.Catalog.LoadCatalogAsync();
         };
@@ -38,7 +65,7 @@ public partial class MainWindow : Window, IUiHost
                     running == 1
                         ? "A download is still running"
                         : $"{running} downloads are still running",
-                    "If you close now they stop, and VR Table Manager offers to start them again the next time you open it.",
+                    "If you close now they stop, and VR Table Manager offers to start downloads again the next time you open it. A table copy you have to start again yourself.",
                     ["KEEP OPEN", "CLOSE ANYWAY"]
                 );
                 if (pick == 1)
@@ -47,6 +74,17 @@ public partial class MainWindow : Window, IUiHost
                     Close();
                 }
                 return;
+            }
+            // The VPX folder box saves when it is left: closing while still in it saves it too.
+            if (
+                FocusManager?.GetFocusedElement() is TextBox
+                {
+                    Name: "VpxDirBox",
+                    DataContext: ViewModels.VpxViewModel vpx
+                } box
+            )
+            {
+                vpx.VpxDir = box.Text ?? "";
             }
             SavePlacement();
             _vm.Controls.CancelKeyCapture();
@@ -388,6 +426,9 @@ public partial class MainWindow : Window, IUiHost
         return result;
     }
 
+    public Task ShowScoresAsync(ScoresViewModel scores) =>
+        new Shared.ScoresWindow { DataContext = scores, Icon = Icon }.ShowDialog(this);
+
     public async Task<T?> PickAsync<T>(
         string title,
         string message,
@@ -535,6 +576,69 @@ public partial class MainWindow : Window, IUiHost
                 s.IsPrimary
             )),
         ];
+
+    public void ShowScreenLabels(IReadOnlyList<VrTableManager.Services.Display> displays)
+    {
+        for (var i = 0; i < displays.Count; i++)
+        {
+            var d = displays[i];
+            var label = new Window
+            {
+                WindowDecorations = WindowDecorations.None,
+                ShowInTaskbar = false,
+                Topmost = true,
+                CanResize = false,
+                WindowStartupLocation = WindowStartupLocation.Manual,
+                Position = new PixelPoint(d.X, d.Y),
+                Width = 1,
+                Height = 1,
+                Background = Brushes.Black,
+                Content = new StackPanel
+                {
+                    VerticalAlignment = VerticalAlignment.Center,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    Children =
+                    {
+                        new TextBlock
+                        {
+                            Text = (i + 1).ToString(),
+                            FontSize = 220,
+                            FontWeight = FontWeight.Bold,
+                            Foreground = Brushes.White,
+                            HorizontalAlignment = HorizontalAlignment.Center,
+                        },
+                        new TextBlock
+                        {
+                            Text = d.Label,
+                            FontSize = 28,
+                            Foreground = Brushes.LightGray,
+                            HorizontalAlignment = HorizontalAlignment.Center,
+                        },
+                    },
+                },
+            };
+            label.Opened += (_, _) =>
+            {
+                // Sized in the screen's own pixels: Width and Height are in scaled units.
+                var scale = label.RenderScaling;
+                label.Width = d.Width / scale;
+                label.Height = d.Height / scale;
+                label.Position = new PixelPoint(d.X, d.Y);
+            };
+            label.PointerPressed += (_, _) => label.Close();
+            label.Show();
+            DispatcherTimer.RunOnce(
+                () =>
+                {
+                    if (label.IsVisible)
+                    {
+                        label.Close();
+                    }
+                },
+                TimeSpan.FromSeconds(5)
+            );
+        }
+    }
 
     public void HideForPlay() => WindowState = WindowState.Minimized;
 

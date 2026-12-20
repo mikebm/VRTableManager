@@ -1,0 +1,73 @@
+<!-- Setup → 13 Leaderboards (PINemHi). -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:VrTableManager.ViewModels"
+             x:Class="VrTableManager.Views.Setup.LeaderboardsSection"
+             x:DataType="vm:LeaderboardsViewModel">
+  <ScrollViewer>
+    <Grid>
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" MaxWidth="980" />
+      </Grid.ColumnDefinitions>
+      <StackPanel Classes="setupPage">
+        <StackPanel Classes="setupHead">
+          <TextBlock Classes="eyebrow" Text="14 · OTHER" />
+          <TextBlock Classes="display" FontSize="42" Text="Leaderboards" />
+          <TextBlock Classes="body" TextWrapping="Wrap"
+                     Text="Optional online high scores through PINemHi (pinemhi.com), a free community service for Visual Pinball." />
+        </StackPanel>
+
+        <Border Classes="panel">
+          <StackPanel Spacing="10">
+            <TextBlock Classes="h2" Text="1. PINemHi" />
+            <TextBlock Classes="muted" TextWrapping="Wrap"
+                       Text="Install it here, or choose the folder of a copy you already have. Windows Defender sometimes flags its monitor program; that is common for programs made with AutoHotkey." />
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button Content="INSTALL PINEMHI" Command="{Binding InstallCommand}" IsVisible="{Binding !Installed}" IsEnabled="{Binding !IsInstalling}" />
+              <Button Classes="small" Content="PINEMHI.COM" VerticalAlignment="Center" Command="{Binding App.OpenPageCommand}" CommandParameter="https://www.pinemhi.com/" />
+            </StackPanel>
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBox Text="{Binding Dir}" PlaceholderText="Folder containing pinemhi_rom_monitor.exe" />
+              <Button Grid.Column="1" Content="BROWSE" Margin="8,0,0,0" Command="{Binding BrowseCommand}" />
+            </Grid>
+            <TextBlock Classes="body" TextWrapping="Wrap" Text="{Binding Status}" />
+            <TextBlock Classes="body" Foreground="{StaticResource Lamp}" TextWrapping="Wrap"
+                       Text="{Binding Problem}" IsVisible="{Binding Problem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            <TextBlock Classes="h2" Text="Your account" Margin="0,8,0,0" />
+            <TextBlock Classes="muted" TextWrapping="Wrap"
+                       Text="Scores are sent under a pinemhi.com name. CREATE AN ACCOUNT opens the site's page for choosing one; enter the name and the code it gives you here." />
+            <Button Classes="small" HorizontalAlignment="Left" Content="CREATE AN ACCOUNT" Command="{Binding App.OpenPageCommand}" CommandParameter="https://www.pinemhi.com/join_form1.php" />
+            <Grid ColumnDefinitions="*,*,Auto" IsVisible="{Binding Installed}">
+              <TextBox Text="{Binding AccountName}" PlaceholderText="pinemhi.com name" />
+              <TextBox Grid.Column="1" Margin="8,0,0,0" PasswordChar="•" Text="{Binding AccountCode}" PlaceholderText="Code (leave empty to keep)" />
+              <Button Grid.Column="2" Content="SAVE" Margin="8,0,0,0" Command="{Binding SaveAccountCommand}" />
+            </Grid>
+            <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding Installed}"
+                       Text="Your name and code are saved in PINemHi's own pinemhi.ini, not in this app." />
+          </StackPanel>
+        </Border>
+
+        <Border Classes="panel">
+          <StackPanel Spacing="10">
+            <TextBlock Classes="h2" Text="2. Turn it on" />
+            <CheckBox Content="Use PINemHi: my new scores are sent to pinemhi.com under my name when I quit a table" IsChecked="{Binding Enabled}" />
+            <CheckBox Content="For every table it supports (a table can still be switched off in its ⋯ menu)" IsChecked="{Binding AllTables}" IsEnabled="{Binding Enabled}" />
+            <TextBlock Classes="muted" TextWrapping="Wrap"
+                       Text="With this off for all tables, switch tables on one at a time: ⋯ → Table settings → PINemHi. It works with ROM tables PINemHi knows, and with tables without a ROM whose script has PINemHi's code; those show a PINEMHI badge. Only new scores made from now on are sent." />
+            <TextBlock Classes="muted" TextWrapping="Wrap"
+                       Text="While a table plays, the app runs PINemHi's monitor, points it at the table's scores, and moves its hotkeys to keys no keyboard has, then puts your PINemHi settings back. Its F3 key can't be moved, so F3 shouldn't reach VPX during play." />
+          </StackPanel>
+        </Border>
+
+        <Border Classes="panel">
+          <StackPanel Spacing="10">
+            <TextBlock Classes="h2" Text="3. Panel in the headset" />
+            <ComboBox ItemsSource="{Binding PanelChoices}" SelectedIndex="{Binding PanelIndex}" MinWidth="260" />
+            <TextBlock Classes="muted" TextWrapping="Wrap"
+                       Text="A floating leaderboard beside the table in VR. To show it, the app adds it to the table file on the next VR launch and keeps a full copy of the original beside it; switching the table or the panel off takes it out again. Tables that draw a DMD themselves, or have no DMD display, don't get the panel; their scores are still sent." />
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </Grid>
+  </ScrollViewer>
+</UserControl>

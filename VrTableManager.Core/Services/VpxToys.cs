@@ -111,6 +111,7 @@ public static partial class VpxCabinet
             }
 
             ShowScriptShown(t, vpxPath);
+            DropVrHidden(t, vpxPath);
             var picked = Pick(t);
             const float cm = 1f / 100f / VpuToMetres;
             // Lit and unlit copies of a part, "…gioff" and "…gion" (Tales of the Arabian Nights's ramp, plastics, screws
@@ -259,6 +260,7 @@ public static partial class VpxCabinet
                 )
                 .ToList();
 
+            DropUnreadableLightmaps(toys, vpxPath);
             // Over budget: the lightmaps go first, biggest first, keeping every baked mesh (dark, but there).
             var total = toys.Sum(p => p.NumVerts);
             foreach (
@@ -357,9 +359,13 @@ public static partial class VpxCabinet
                         Positions = pos,
                         Normals = nrm,
                         Uvs = uv,
-                        Indices = skip.Any(s => s.Name == p.Name + "_BackBoard")
-                            ? WithoutBackBoard(p.Indices!, world, t)
-                            : (int[])p.Indices!.Clone(),
+                        Indices = WithoutSideWalls(
+                            skip.Any(s => s.Name == p.Name + "_BackBoard")
+                                ? WithoutBackBoard(p.Indices!, world, t)
+                                : (int[])p.Indices!.Clone(),
+                            world,
+                            t
+                        ),
                         Image = p.Image,
                         Material = MaterialOrDefault(p.Material, t),
                         SelfLit = Math.Clamp(p.SelfLit, 0f, 1f),
@@ -568,6 +574,179 @@ public static partial class VpxCabinet
     }
 
     /// <summary>
+    /// Takes out lightmaps whose picture the lobby can't read (OpenEXR without VPX's FreeImage): they drew as a grey
+    /// haze. Their bakes count as having none, and are brightened.
+    /// </summary>
+    static void DropUnreadableLightmaps(List<Prim> toys, string vpxPath)
+    {
+        if (ExrPicture.CanRead || !toys.Any(p => GiLightmap.IsMatch(p.Name)))
+        {
+            return;
+        }
+        var images = VpxImages.ListImages(vpxPath);
+        var unreadable = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+        bool Unreadable(string name)
+        {
+            if (!unreadable.TryGetValue(name, out var bad))
+            {
+                var info = images.FirstOrDefault(i =>
+                    string.Equals(i.Name, name, StringComparison.OrdinalIgnoreCase)
+                );
+                var bytes = info == null ? null : VpxImages.ExtractImage(vpxPath, info.Index);
+                bad = bytes != null && ExrPicture.IsExr(bytes);
+                unreadable[name] = bad;
+            }
+            return bad;
+        }
+        toys.RemoveAll(p =>
+            GiLightmap.IsMatch(p.Name) && p.Image != null && Unreadable(p.Image)
+        );
+    }
+
+    /// <summary>
+    /// Takes out the lightmaps whose picture didn't read after all (a damaged or one-channel OpenEXR, too little memory
+    /// for it): without it they drew as a grey haze. Their bakes are marked to be brightened, as ones without a lightmap
+    /// are.
+    /// </summary>
+    public static void DropLightmaps(VpxToyModel model, Func<string, bool> readFailed)
+    {
+        var dark = model
+            .Parts.Where(p => GiLightmap.IsMatch(p.Name) && (p.Image == null || readFailed(p.Image)))
+            .ToList();
+        foreach (var lightmap in dark)
+        {
+            model.Parts.Remove(lightmap);
+            var name = GiLightmap.Replace(lightmap.Name, "");
+            foreach (var bake in model.Parts)
+            {
+                if (
+                    VlmBake.IsMatch(bake.Name)
+                    && VlmBake.Replace(bake.Name, "").Equals(name, StringComparison.OrdinalIgnoreCase)
+                )
+                {
+                    bake.SelfLit = 0.3f;
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// A baked mesh's side walls cut out: faces flat on the playfield's left or right edge (within 4 mm), facing
+    /// across. Such a face goes if it reaches 5 cm up and runs a tenth of the playfield's length (a ramp's or a figure's
+    /// faces at the edge are shorter). It also goes if it's part of the wall's tall back end, which comes in small pieces:
+    /// joined faces that start within 2 cm of the table's back, reach 15 cm, and stay in its back fifth. The cabinet draws its side walls, and these showed through them as dark wedges and spikes (Iron Man's
+    /// "Parts_BM_Dark_Room").
+    /// </summary>
+    static int[] WithoutSideWalls(int[] indices, Vector3[] world, TableData t)
+    {
+        const float cm = 1f / 100f / VpuToMetres;
+        var length = (t.Bottom - t.Top) * 0.1f;
+        bool AtSide(Vector3 v) => v.X <= t.Left + 0.4f * cm || v.X >= t.Right - 0.4f * cm;
+        var flat = new List<int>(); // where each such face starts in indices
+        for (var i = 0; i + 2 < indices.Length; i += 3)
+        {
+            Vector3 a = world[indices[i]],
+                b = world[indices[i + 1]],
+                c = world[indices[i + 2]];
+            var normal = Vector3.Cross(b - a, c - a);
+            if (AtSide(a) && AtSide(b) && AtSide(c) && MathF.Abs(normal.X) > 0.8f * normal.Length())
+            {
+                flat.Add(i);
+            }
+        }
+        if (flat.Count == 0)
+        {
+            return indices;
+        }
+
+        // Faces sharing a corner (to half a millimetre: a bake splits vertices) are one piece.
+        var piece = Enumerable.Range(0, flat.Count).ToArray();
+        int Find(int f)
+        {
+            while (piece[f] != f)
+            {
+                f = piece[f] = piece[piece[f]];
+            }
+            return f;
+        }
+        var corners = new Dictionary<(int, int, int), int>();
+        for (var f = 0; f < flat.Count; f++)
+        {
+            for (var k = 0; k < 3; k++)
+            {
+                var v = world[indices[flat[f] + k]] / (0.05f * cm);
+                var at = ((int)MathF.Round(v.X), (int)MathF.Round(v.Y), (int)MathF.Round(v.Z));
+                if (corners.TryGetValue(at, out var other))
+                {
+                    piece[Find(f)] = Find(other);
+                }
+                else
+                {
+                    corners[at] = f;
+                }
+            }
+        }
+
+        var backEnd = t.Top + (t.Bottom - t.Top) / 5;
+        float Highest(int i) =>
+            MathF.Max(world[indices[i]].Z, MathF.Max(world[indices[i + 1]].Z, world[indices[i + 2]].Z));
+        bool AtBack(int i) =>
+            world[indices[i]].Y <= backEnd
+            && world[indices[i + 1]].Y <= backEnd
+            && world[indices[i + 2]].Y <= backEnd;
+
+        var tall = new HashSet<int>(); // pieces reaching 15 cm in the back fifth
+        var fromBack = new HashSet<int>(); // pieces starting at the table's back
+        for (var f = 0; f < flat.Count; f++)
+        {
+            var i = flat[f];
+            if (!AtBack(i))
+            {
+                continue;
+            }
+            if (Highest(i) >= 15 * cm)
+            {
+                tall.Add(Find(f));
+            }
+            if (Enumerable.Range(i, 3).Any(k => world[indices[k]].Y <= t.Top + 2 * cm))
+            {
+                fromBack.Add(Find(f));
+            }
+        }
+        tall.IntersectWith(fromBack);
+
+        var cut = new HashSet<int>();
+        for (var f = 0; f < flat.Count; f++)
+        {
+            var i = flat[f];
+            Vector3 a = world[indices[i]],
+                b = world[indices[i + 1]],
+                c = world[indices[i + 2]];
+            var wall =
+                Highest(i) >= 5 * cm
+                && MathF.Max(a.Y, MathF.Max(b.Y, c.Y)) - MathF.Min(a.Y, MathF.Min(b.Y, c.Y)) >= length;
+            if (wall || AtBack(i) && tall.Contains(Find(f)))
+            {
+                cut.Add(i);
+            }
+        }
+        if (cut.Count == 0)
+        {
+            return indices;
+        }
+
+        var kept = new List<int>(indices.Length);
+        for (var i = 0; i + 2 < indices.Length; i += 3)
+        {
+            if (!cut.Contains(i))
+            {
+                kept.AddRange([indices[i], indices[i + 1], indices[i + 2]]);
+            }
+        }
+        return [.. kept];
+    }
+
+    /// <summary>
     /// <summary>
     /// True when a part is only wall the lobby keeps on the default cabinet (RealCabinet.OwnWallsOn), by its numbers:
     /// at least 90% of its vertices in the playfield's outer eighth either side or its back eighth; a side's no more
@@ -594,6 +773,12 @@ public static partial class VpxCabinet
         var lo = new Vector3[3];
         var hi = new Vector3[3];
         var any = new bool[3];
+        // Each side's reach along the playfield (x) and highest point (y), back corners included: a flat wall of a few
+        // big triangles has vertices only at its ends (White Water's side walls), so without them it had no length,
+        // and a tapered one looked too low.
+        var along = new Vector2[2];
+        var top = new float[2];
+        Array.Fill(along, new Vector2(float.MaxValue, float.MinValue));
         var inner = 0;
         for (var i = 0; i < p.NumVerts; i++)
         {
@@ -602,6 +787,12 @@ public static partial class VpxCabinet
             bool left = v.X <= t.Left + w / 8,
                 right = v.X >= t.Right - w / 8,
                 back = v.Y <= t.Top + h / 8;
+            if (left || right)
+            {
+                ref var reach = ref along[left ? 0 : 1];
+                reach = new(MathF.Min(reach.X, v.Y), MathF.Max(reach.Y, v.Y));
+                top[left ? 0 : 1] = MathF.Max(top[left ? 0 : 1], v.Z);
+            }
             // The back corners are both: they count as wall but measure neither, or a side wall's back end made it
             // look 14 cm deep along, and a back board's ends as deep across.
             var band =
@@ -632,8 +823,8 @@ public static partial class VpxCabinet
                 any[s]
                 && (
                     hi[s].X - lo[s].X > 3 * cm
-                    || hi[s].Z - MathF.Max(lo[s].Z, 0) < 2 * cm
-                    || hi[s].Y - lo[s].Y < h * 0.7f
+                    || top[s] - MathF.Max(lo[s].Z, 0) < 2 * cm
+                    || along[s].Y - along[s].X < h * 0.7f
                 )
             )
             {

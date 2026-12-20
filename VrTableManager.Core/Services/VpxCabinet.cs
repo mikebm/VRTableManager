@@ -40,7 +40,7 @@ public sealed class VpxCabinetPart
     public VpxMaterial? Material { get; init; }
 
     /// <summary>VPX "disable lighting" (0..1): how much the part lights itself (backglasses, lit art) regardless of the room.</summary>
-    public float SelfLit { get; init; }
+    public float SelfLit { get; set; }
     public int VertexCount => Positions.Length / 3;
 }
 
@@ -631,6 +631,7 @@ public static partial class VpxCabinet
         {
             var t = Read(vpxPath, meshes: true);
             ShowScriptShown(t, vpxPath);
+            DropVrHidden(t, vpxPath);
             var picked = Pick(t);
             if (picked.Count == 0)
             {
@@ -971,6 +972,12 @@ public static partial class VpxCabinet
                         && t.ScriptShown.Contains(p.Name)
                 )
                 .ToList();
+            // Every cabinet has side rails and a lockdown bar. Where none are left, they're the hidden ones an option in
+            // the script shows (Teenage Mutant Ninja Turtles's "PinCab_Rails", under "Cabinet Mode").
+            if (!inVr.Any(p => CabinetRails.IsMatch(p.Name)))
+            {
+                inVr.AddRange(candidates.Where(p => CabinetRails.IsMatch(p.Name)));
+            }
             if (inVr.Any(p => CabinetBody.IsMatch(p.Name)))
             {
                 candidates = inVr;
@@ -1800,6 +1807,120 @@ public static partial class VpxCabinet
         }
     }
 
+    /// <summary>
+    /// Takes out the parts the script hides in VR ("If RenderingMode = 2 Then BM_Rails.visible = 0"). The lobby shows
+    /// the VR cabinet, so these would be drawn over it: Creature from the Black Lagoon's desktop rails and lockdown bar
+    /// showed through its VR ones.
+    /// </summary>
+    static void DropVrHidden(TableData t, string vpxPath)
+    {
+        try
+        {
+            var hidden = HiddenInVr(WithoutComments(RomAudio.Script(vpxPath)));
+            t.Prims.RemoveAll(p => hidden.Contains(p.Name));
+            t.Walls.RemoveAll(p => hidden.Contains(p.Name));
+        }
+        catch
+        {
+            // no script to read: every part stays
+        }
+    }
+
+    /// <summary>
+    /// Names a script hides directly inside an "If RenderingMode = 2" block or line, and shows in none. A nested If or
+    /// Select is an option within VR, so what it hides stays. So does the Else branch, and a condition with "And".
+    /// </summary>
+    static HashSet<string> HiddenInVr(string script)
+    {
+        var hidden = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var shown = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var blocks = new List<bool>(); // true: the VR branch of an If
+        bool IsVr(string condition) =>
+            VrCondition.IsMatch(condition) && !AndWord.IsMatch(condition);
+        void Note(string statements, bool hides)
+        {
+            foreach (Match m in ScriptShows.Matches(statements))
+            {
+                shown.Add(m.Groups[1].Value);
+            }
+            if (hides)
+            {
+                foreach (Match m in ScriptHides.Matches(statements))
+                {
+                    hidden.Add(m.Groups[1].Value);
+                }
+            }
+        }
+
+        foreach (var raw in script.Split('\n'))
+        {
+            var line = raw.Trim();
+            if (IfLine.Match(line) is { Success: true } m)
+            {
+                var vr = IsVr(m.Groups[2].Value);
+                var rest = m.Groups[3].Value.Trim(' ', ':');
+                if (m.Groups[1].Length > 0)
+                {
+                    if (blocks.Count > 0)
+                    {
+                        blocks[^1] = vr; // ElseIf
+                    }
+                }
+                else if (rest.Length == 0)
+                {
+                    blocks.Add(vr);
+                }
+                else if (vr || blocks.Contains(true))
+                {
+                    Note(ElseWord.Split(rest)[0], vr);
+                }
+            }
+            else if (SelectLine.IsMatch(line))
+            {
+                blocks.Add(false);
+            }
+            else if (EndBlockLine.IsMatch(line))
+            {
+                if (blocks.Count > 0)
+                {
+                    blocks.RemoveAt(blocks.Count - 1);
+                }
+            }
+            else if (ElseLine.IsMatch(line))
+            {
+                if (blocks.Count > 0)
+                {
+                    blocks[^1] = false;
+                }
+            }
+            else if (EndProcLine.IsMatch(line))
+            {
+                blocks.Clear();
+            }
+            else if (blocks.Contains(true))
+            {
+                Note(line, blocks[^1]);
+            }
+        }
+        hidden.ExceptWith(shown);
+        return hidden;
+    }
+
+    static readonly Regex VrCondition = new(
+        @"\bRenderingMode\s*=\s*2\b",
+        RegexOptions.IgnoreCase
+    );
+    static readonly Regex AndWord = new(@"\bAnd\b", RegexOptions.IgnoreCase);
+    static readonly Regex IfLine = new(
+        @"^(Else)?If\b(.*?)\bThen\b(.*)$",
+        RegexOptions.IgnoreCase
+    );
+    static readonly Regex ElseWord = new(@"\bElse\b", RegexOptions.IgnoreCase);
+    static readonly Regex ElseLine = new(@"^Else\b", RegexOptions.IgnoreCase);
+    static readonly Regex SelectLine = new(@"^Select\s+Case\b", RegexOptions.IgnoreCase);
+    static readonly Regex EndBlockLine = new(@"^End\s*(If|Select)\b", RegexOptions.IgnoreCase);
+    static readonly Regex EndProcLine = new(@"^End\s+(Sub|Function)\b", RegexOptions.IgnoreCase);
+
     static readonly Regex ScriptShows = new(
         @"\b([A-Za-z_]\w*)\.visible\s*=\s*(1|true)\b",
         RegexOptions.IgnoreCase
@@ -1810,6 +1931,10 @@ public static partial class VpxCabinet
         RegexOptions.IgnoreCase
     );
 
+    static readonly Regex CabinetRails = new(
+        @"(pin)?cab_?rails|side_?rails|lockdown|lockbar",
+        RegexOptions.IgnoreCase
+    );
     static readonly Regex CabinetBody = new(
         @"cabinet|^cab$|cabmain|cab_?body",
         RegexOptions.IgnoreCase

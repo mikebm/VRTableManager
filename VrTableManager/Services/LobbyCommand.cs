@@ -4,7 +4,7 @@ namespace VrTableManager.Services;
 
 /// <summary>
 /// "VrTableManager.exe --lobby [--cabinet | --vr]": starts the lobby and exits, for a shortcut or a cabinet that
-/// boots into the lobby. Without --cabinet or --vr, Setup's choice decides.
+/// boots into the lobby. Without --cabinet or --vr, the mode picked on My Tables decides.
 /// </summary>
 public static class LobbyCommand
 {
@@ -18,7 +18,9 @@ public static class LobbyCommand
         {
             var cabinet =
                 args.Contains("--cabinet")
-                || (!args.Contains("--vr") && AppSettings.Load().LobbyCabinetMode);
+                || (
+                    !args.Contains("--vr") && AppSettings.Load().CurrentPlayMode == PlayMode.Cabinet
+                );
             var (dotnetRoot, error) = LobbyRunner.Dotnet();
             if (error != null)
             {

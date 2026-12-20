@@ -68,7 +68,6 @@ public partial class Main : Node3D
         _flash = new(),
         _scores = new();
     readonly MeshInstance3D _scoresPanel = new(); // dark DMD glass behind the high scores
-    readonly Dictionary<string, IReadOnlyList<string>> _scoreLines = []; // per table id; .nv files only change while a table runs (StartPlaying drops that table's lines)
     readonly Dictionary<string, double> _held = new() { ["x"] = 0, ["jump"] = 0 };
     readonly Dictionary<string, double> _cool = new() { ["x"] = 0, ["jump"] = 0 };
 
@@ -210,7 +209,7 @@ public partial class Main : Node3D
         if (_template == null)
         {
             GD.PushWarning(
-                $"No default cabinet at {DefaultCabinetFile}: tables without their own use the drawn cabinet."
+                $"No default cabinet at {DefaultCabinetFile}: tables with no VR cabinet use the drawn cabinet."
             );
         }
         // --settings / --state (or VRLOBBY_SETTINGS / VRLOBBY_STATE) point elsewhere; used by the self-test.
@@ -290,10 +289,16 @@ public partial class Main : Node3D
             _pool.Add(cab);
         }
         ApplyHeight(); // the lobby restarts after every table, so this is where the saved height comes back
+        ApplyPassthrough(); // and passthrough, once the room and the cabinets it changes are there
         Library = LobbyLibrary.Load(Settings);
         try
         {
-            _cabinet = CabinetButtons.Load(Settings, vr: !_onCabinet);
+            if (_onCabinet)
+            {
+                VpxSetup.SeedCabinetIni(Settings); // so its controls are read before the first table
+            }
+
+            _cabinet = CabinetButtons.Load(Settings, _onCabinet ? PlayMode.Cabinet : PlayMode.Vr);
             GD.Print("Cabinet buttons: " + _cabinet.Describe());
             foreach (var id in Input.GetConnectedJoypads())
             {
@@ -498,6 +503,12 @@ public partial class Main : Node3D
         if (_vr)
         {
             _xr = xr;
+            // Virtual Desktop opens its menu when Menu is held, so holding it alone mustn't quit the lobby there.
+            _menuHoldIsTaken =
+                xr!.GetSystemInfo().TryGetValue("XRRuntimeName", out var runtime)
+                && runtime
+                    .AsString()
+                    .StartsWith("VirtualDesktop", StringComparison.OrdinalIgnoreCase);
             GetViewport().UseXR = true;
             DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled); // the headset paces frames
             // Cabinet boards that act as a keyboard (PinOne, Pinscape…) only reach the focused window, and the
@@ -530,12 +541,7 @@ public partial class Main : Node3D
                 {
                     Mesh = new BoxMesh { Size = new Vector3(0.004f, 0.004f, 3f) },
                     Position = new Vector3(0, 0, -1.5f),
-                    MaterialOverride = new StandardMaterial3D
-                    {
-                        ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-                        AlbedoColor = new Color(Palette.Lamp, 0.6f),
-                        Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-                    },
+                    MaterialOverride = _laserMaterial,
                     CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
                 }
             );
@@ -604,42 +610,45 @@ public partial class Main : Node3D
         AddChild(
             new WorldEnvironment
             {
-                Environment = new Godot.Environment
-                {
-                    BackgroundMode = Godot.Environment.BGMode.Color,
-                    BackgroundColor = Palette.Bg,
-                    AmbientLightSource = Godot.Environment.AmbientSource.Color,
-                    AmbientLightColor = new Color(0.24f, 0.24f, 0.26f),
-                    // The background stays flat black, but reflections come from a small generated map of
-                    // the room, so chrome (lockbar, rails, speaker rings) has something to mirror.
-                    Sky = new Sky
+                Environment = _environment =
+                    new Godot.Environment
                     {
-                        SkyMaterial = new PanoramaSkyMaterial { Panorama = ReflectionSky() },
-                        RadianceSize = Sky.RadianceSizeEnum.Size128,
+                        BackgroundMode = Godot.Environment.BGMode.Color,
+                        BackgroundColor = Palette.Bg,
+                        AmbientLightSource = Godot.Environment.AmbientSource.Color,
+                        AmbientLightColor = new Color(0.24f, 0.24f, 0.26f),
+                        // The background stays flat black, but reflections come from a small generated map of
+                        // the room, so chrome (lockbar, rails, speaker rings) has something to mirror.
+                        Sky = new Sky
+                        {
+                            SkyMaterial = new PanoramaSkyMaterial { Panorama = ReflectionSky() },
+                            RadianceSize = Sky.RadianceSizeEnum.Size128,
+                        },
+                        ReflectedLightSource = Godot.Environment.ReflectionSource.Sky,
+                        // AgX rolls highlights off instead of clipping them: a white cabinet front under the spotlight
+                        // keeps its print rather than turning into a flat orange-white block.
+                        TonemapMode = Godot.Environment.ToneMapper.Agx,
+                        TonemapExposure = 1.25f,
+                        GlowEnabled = true,
+                        GlowIntensity = 0.7f,
+                        // Only light sources bloom: at the default 1.0, a white lockbar or rail under the spotlight haloed too.
+                        GlowHdrThreshold = 1.5f,
+                        // Distant cabinets and walls fade into the dark instead of ending at a hard edge.
+                        FogEnabled = true,
+                        FogLightColor = Palette.Bg,
+                        FogDensity = 0.03f,
+                        FogSkyAffect = 0f,
                     },
-                    ReflectedLightSource = Godot.Environment.ReflectionSource.Sky,
-                    // AgX rolls highlights off instead of clipping them: a white cabinet front under the spotlight
-                    // keeps its print rather than turning into a flat orange-white block.
-                    TonemapMode = Godot.Environment.ToneMapper.Agx,
-                    TonemapExposure = 1.25f,
-                    GlowEnabled = true,
-                    GlowIntensity = 0.7f,
-                    // Only light sources bloom: at the default 1.0, a white lockbar or rail under the spotlight haloed too.
-                    GlowHdrThreshold = 1.5f,
-                    // Distant cabinets and walls fade into the dark instead of ending at a hard edge.
-                    FogEnabled = true,
-                    FogLightColor = Palette.Bg,
-                    FogDensity = 0.03f,
-                    FogSkyAffect = 0f,
-                },
             }
         );
 
         // Arcade carpet underfoot and a black drop ceiling with neon tubes overhead (ArcadeRoom); the far wall
         // stays neutral dark grey, so the lamps, the neon and the DMDs are the light in the room.
-        AddChild(ArcadeRoom.Floor(15));
-        AddChild(ArcadeRoom.Ceiling(7.2f, RingFront));
-        AddChild(
+        // All of it goes under _room, which passthrough hides.
+        AddChild(_room);
+        _room.AddChild(ArcadeRoom.Floor(15));
+        _room.AddChild(ArcadeRoom.Ceiling(7.2f, RingFront));
+        _room.AddChild(
             new MeshInstance3D
             {
                 Mesh = new CylinderMesh
@@ -665,10 +674,10 @@ public partial class Main : Node3D
         // Trim: rows of small incandescent lamps (like a marquee or a playfield's GI string) and chrome
         // edges, kept dim so the cabinets stay the brightest things in the room. Each row is one draw call.
         var ringOut = RingFront + CabinetLength + 0.35f;
-        AddChild(LampRow(ringOut, 0.02f, 72, 0.018f, 1.2f)); // on the floor behind the cabinets
-        AddChild(ChromeRing(ringOut + 0.06f, 0.006f, 0.008f)); // with a chrome edge
-        AddChild(ChromeRing(0.5f, 0.004f, 0.006f)); // a chrome circle round your feet
-        AddChild(LampRow(6.9f, 3.0f, 120, 0.025f, 0.7f)); // one row high on the far wall
+        _room.AddChild(LampRow(ringOut, 0.02f, 72, 0.018f, 1.2f)); // on the floor behind the cabinets
+        _room.AddChild(ChromeRing(ringOut + 0.06f, 0.006f, 0.008f)); // with a chrome edge
+        _room.AddChild(ChromeRing(0.5f, 0.004f, 0.006f)); // a chrome circle round your feet
+        _room.AddChild(LampRow(6.9f, 3.0f, 120, 0.025f, 0.7f)); // one row high on the far wall
 
         // A warm spotlight on the selected cabinet (the only shadow-casting light), and a neutral fill. It's the only
         // thing that makes the selected cabinet brighter: a table brightens as it swings into the pool of light and
@@ -764,11 +773,13 @@ public partial class Main : Node3D
         _hint.Text =
             _onCabinet ? buttons
             : _vr
-                ? "Stick ← → browse  ·  ↑ ↓ jump A–Z  ·  Trigger or A: play  ·  Y: random  ·  B: filter  ·  Right grip: favourite  ·  Right stick click: table list  ·  hold Menu: quit\n"
-                    + "Height: hold left grip + left stick ↑ ↓  ·  left grip + click left stick: reset\n"
+                ? "Stick ← → browse  ·  ↑ ↓ jump A–Z  ·  Trigger or A: play  ·  Y: random  ·  B: filter  ·  Right grip: favourite  ·  Right stick click: table list  ·  Left stick click: next scores  ·  "
+                    + (_menuHoldIsTaken ? "left grip + " : "")
+                    + "hold Menu: quit\n"
+                    + "Height: hold left grip + left stick ↑ ↓  ·  left grip + click left stick: reset  ·  left grip + Y: passthrough\n"
                     + buttons
-            : "← → browse  ·  ↑ ↓ / PgUp PgDn / type a letter: jump  ·  Enter: play  ·  Ctrl+R or ?: random  ·  Tab: filter  ·  F: favourite  ·  Backspace: table list  ·  Esc: quit\n"
-                + "Height: + / −  ·  Home: reset";
+            : "← → browse  ·  ↑ ↓ / PgUp PgDn / type a letter: jump  ·  Enter: play  ·  Ctrl+R or ?: random  ·  Tab: filter  ·  F: favourite  ·  Ctrl+L: next scores  ·  Backspace: table list  ·  Esc: quit\n"
+                + "Height: + / −  ·  Home: reset  ·  Ctrl+P: passthrough";
         BuildList();
         _flash.Font = _dmdFont;
         _flash.FontSize = 260;
@@ -1302,13 +1313,18 @@ public partial class Main : Node3D
             }
             else if (Groups[g].Index == -1)
             {
-                label.Modulate = new Color(Palette.Muted, 0.25f);
+                // Passthrough greys with a darker colour: a see-through letter would take on the key colour.
+                label.Modulate = PassthroughOn
+                    ? Palette.Muted.Darkened(0.6f)
+                    : new Color(Palette.Muted, 0.25f);
                 label.Scale = Vector3.One;
             }
             else
             {
                 label.Modulate =
-                    g == _hoverRail ? Palette.Lamp.Lightened(0.35f) : new Color(Palette.Text, 0.8f);
+                    g == _hoverRail
+                        ? Palette.Lamp.Lightened(0.35f)
+                        : new Color(Palette.Text, PassthroughOn ? 1f : 0.8f);
                 label.Scale = Vector3.One * (g == _hoverRail ? 1.2f : 1f);
             }
         }
@@ -1347,6 +1363,7 @@ public partial class Main : Node3D
 
     const double HoldShows = 0.3; // seconds: longer than a tap, and "HOLD TO LEAVE" shows
     double _menuHeld = -1; // seconds the controller menu button has been held, or -1
+    bool _menuHoldIsTaken; // the headset software uses a held Menu: quitting takes the left grip too
 
     /// <summary>Holding the menu button for a second leaves the lobby; letting go sooner cancels.</summary>
     void TrackMenuHold(double delta)
@@ -1373,6 +1390,16 @@ public partial class Main : Node3D
             return;
         }
         _menuHeld += Math.Min(delta, 0.1); // one long stutter mustn't turn a tap into leaving
+        var quits =
+            !_menuHoldIsTaken
+            || _cabinetHeld.Contains(CabinetAction.Leave)
+            || _left?.GetFloat("grip") > 0.6f;
+        if (!quits)
+        {
+            _menuHeld = Math.Min(_menuHeld, HoldShows); // a grip added later still gets the warning first
+            return;
+        }
+
         if (_menuHeld >= 1.0)
         {
             _menuHeld = -1;
@@ -1618,89 +1645,6 @@ public partial class Main : Node3D
 
     // ---- High scores ------------------------------------------------------------------
 
-    /// <summary>
-    /// Grand Champion and the top four from the table's PinMAME .nv file, under the stats. Read off
-    /// the main thread (a map plus up to 128 KB of NVRAM) and remembered per table; nothing is shown
-    /// for tables without a ROM, an .nv file or a known memory map.
-    /// </summary>
-    void ShowScores(LobbyTable t)
-    {
-        _scores.Text = "";
-        _scoresPanel.Visible = false;
-        if (!Settings.LobbyShowTableDetails)
-        {
-            return;
-        }
-
-        if (t.Engine != VrTableManager.Models.TableManifest.Vpx)
-        {
-            return;
-        }
-
-        if (_scoreLines.TryGetValue(t.Id, out var lines))
-        {
-            PlaceScores(lines);
-            return;
-        }
-        var id = t.Id;
-        Task.Run(() => LobbyText.HighScoreLines(HighScores.Read(t.Source)))
-            .ContinueWith(task =>
-            {
-                if (!IsInstanceValid(this))
-                {
-                    return;
-                }
-
-                var result = task.IsCompletedSuccessfully ? task.Result : [];
-                Callable
-                    .From(() =>
-                    {
-                        _scoreLines[id] = result;
-                        if (Shown.Count > 0 && Shown[Selected].Id == id)
-                        {
-                            PlaceScores(result);
-                        }
-                    })
-                    .CallDeferred();
-            });
-    }
-
-    void PlaceScores(IReadOnlyList<string> lines)
-    {
-        if (!Settings.LobbyShowTableDetails)
-        {
-            _scores.Text = "";
-            _scoresPanel.Visible = false;
-            return;
-        }
-
-        _scores.Text = string.Join("\n", lines);
-        _scoresPanel.Visible = lines.Count > 0;
-        if (lines.Count == 0)
-        {
-            return;
-        }
-        // Just under however many lines the stats text wrapped to, on a dark DMD-glass panel so the
-        // lamps on the far wall don't run through the dots.
-        var statusSize = (_status.Font ?? ThemeDB.FallbackFont).GetMultilineStringSize(
-            _status.Text,
-            HorizontalAlignment.Center,
-            _status.Width,
-            _status.FontSize
-        );
-        _scores.Position =
-            _status.Position + Vector3.Down * (statusSize.Y * _status.PixelSize + 0.035f);
-        var size =
-            (_scores.Font ?? ThemeDB.FallbackFont).GetMultilineStringSize(
-                _scores.Text,
-                HorizontalAlignment.Center,
-                -1,
-                _scores.FontSize
-            ) * _scores.PixelSize;
-        ((QuadMesh)_scoresPanel.Mesh).Size = size + new Vector2(0.06f, 0.025f);
-        _scoresPanel.Position = _scores.Position + new Vector3(0, -size.Y / 2, -0.004f);
-    }
-
     /// <summary>Fetches the community NVRAM maps once a month, in the background; re-reads scores if they just arrived.</summary>
     void RefreshHighScoreMaps()
     {
@@ -1717,7 +1661,7 @@ public partial class Main : Node3D
                 Callable
                     .From(() =>
                     {
-                        _scoreLines.Clear();
+                        _scorePages.Clear();
                         if (Shown.Count > 0)
                         {
                             ShowScores(Shown[Selected]);
@@ -2269,6 +2213,7 @@ public partial class Main : Node3D
 
     public override void _Process(double delta)
     {
+        TickScores(delta);
         if (_perfTrace)
         {
             PerfTrace(delta);
@@ -2360,7 +2305,10 @@ public partial class Main : Node3D
                 _flash,
                 Palette.Dmd,
                 Palette.DmdPanel,
-                Mathf.Clamp((float)(_flashTime / _flashFade), 0f, 0.85f)
+                // No fade in passthrough: see-through text would take on the key colour.
+                PassthroughOn
+                    ? (_flashTime > 0 ? 1f : 0f)
+                    : Mathf.Clamp((float)(_flashTime / _flashFade), 0f, 0.85f)
             );
         }
         _statsCheck -= delta;
@@ -2371,6 +2319,7 @@ public partial class Main : Node3D
         {
             _statsCheck = 2.0; // a file-time check every 2 s; only re-reads when the file changed
             RefreshFromStats();
+            CheckPassthroughSetting();
         }
         if (_heightShow > 0)
         {
@@ -2379,7 +2328,9 @@ public partial class Main : Node3D
                 _heightLabel,
                 Colors.White,
                 Colors.Black,
-                Mathf.Clamp((float)_heightShow / 0.4f, 0f, 1f)
+                PassthroughOn
+                    ? (_heightShow > 0 ? 1f : 0f)
+                    : Mathf.Clamp((float)_heightShow / 0.4f, 0f, 1f)
             );
         }
 
@@ -2665,7 +2616,6 @@ public partial class Main : Node3D
             if (button == "menu_button" && _loading != null)
             {
                 _menuHeld = 0;
-                ShowFlash(LeaveWarning);
             }
             return;
         }
@@ -2689,6 +2639,9 @@ public partial class Main : Node3D
 
                 _ = LaunchAsync();
                 break;
+            case "by_button" when controller == _left && _left!.GetFloat("grip") > 0.6f:
+                TogglePassthrough();
+                break;
             case "by_button" when controller == _left:
                 SelectRandom();
                 break; // Y
@@ -2701,6 +2654,9 @@ public partial class Main : Node3D
                 break;
             case "primary_click" when controller == _left && _left!.GetFloat("grip") > 0.6f:
                 ResetHeight();
+                break;
+            case "primary_click" when controller == _left:
+                NextScorePage();
                 break;
             // Leaving takes a 1 s hold (see _Process): a single press, easy to make when reaching for a
             // VPX-style menu, used to close the lobby at once and looked like a crash.
@@ -2867,6 +2823,12 @@ public partial class Main : Node3D
             // Plain letters jump through the alphabet, so random is Ctrl+R or "?".
             case Key.R when k.CtrlPressed:
                 SelectRandom();
+                break;
+            case Key.L when k.CtrlPressed:
+                NextScorePage();
+                break;
+            case Key.P when k.CtrlPressed:
+                TogglePassthrough();
                 break;
             case Key.Slash:
                 SelectRandom();
@@ -3352,7 +3314,7 @@ public partial class Main : Node3D
         }
 
         CabinetBehindTable(true);
-        _scoreLines.Remove(t.Id); // its high scores can change while it's played
+        _scorePages.Remove(t.Id); // its high scores can change while it's played
         GD.Print($"Lobby waiting behind {t.Title}");
     }
 

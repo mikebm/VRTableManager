@@ -247,7 +247,7 @@ public static class HighScores
         return null;
     }
 
-    static IEnumerable<string> SharedNvramDirs()
+    internal static IEnumerable<string> SharedNvramDirs()
     {
         if (VpxDir.Value is { Length: > 0 } vpx)
         {

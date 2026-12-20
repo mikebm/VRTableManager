@@ -19,7 +19,7 @@
 
         <Border Classes="panel" IsVisible="{Binding !ControlsSupported}">
           <TextBlock Classes="body" TextWrapping="Wrap"
-                     Text="Setting keys here needs VPX 10.8.1 or later. Install it under Visual Pinball X, or set keys in VPX's own options." />
+                     Text="Setting keys here needs VPX 10.9 or later. Install it under Visual Pinball X, or set keys in VPX's options." />
         </Border>
 
         <Border Classes="panel" IsVisible="{Binding ControlsSupported}">
@@ -31,14 +31,15 @@
                         MinWidth="320" HorizontalAlignment="Left" />
             </Grid>
             <TextBlock Classes="muted" TextWrapping="Wrap"
-                       Text="Desktop and VR: saved in your own VPinballX.ini, so VPX started on its own uses them too. VR or desktop only: saved in the manager's settings for that mode, on top of your own, and VPinballX.ini isn't changed." />
+                       Text="All modes: saved in your own VPinballX.ini, so VPX started on its own uses them too. One mode only (VR, desktop or cabinet): saved in the manager's settings for that mode, on top of your own, and VPinballX.ini isn't changed. The lobby on a cabinet uses the cabinet's keys." />
             <TextBlock Classes="body" Foreground="{StaticResource Lamp}" TextWrapping="Wrap" Text="{Binding KeyMapStatus}"
                        IsVisible="{Binding KeyMapStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
 
-            <Grid ColumnDefinitions="220,*,*,Auto" ColumnSpacing="12" Margin="0,6,0,0">
+            <Grid ColumnDefinitions="220,*,*,*,Auto" ColumnSpacing="12" Margin="0,6,0,0">
               <TextBlock Classes="muted" Text="ACTION" />
               <TextBlock Grid.Column="1" Classes="muted" Text="DESKTOP" />
               <TextBlock Grid.Column="2" Classes="muted" Text="VR" />
+              <TextBlock Grid.Column="3" Classes="muted" Text="CABINET" />
             </Grid>
             <ItemsControl ItemsSource="{Binding ControlRows}">
               <ItemsControl.ItemTemplate>
@@ -46,11 +47,12 @@
                   <StackPanel>
                     <TextBlock Classes="eyebrow" Text="{Binding GroupHeader}" Margin="0,12,0,4"
                                IsVisible="{Binding GroupHeader, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                    <Grid ColumnDefinitions="220,*,*,Auto" ColumnSpacing="12" Margin="0,2">
+                    <Grid ColumnDefinitions="220,*,*,*,Auto" ColumnSpacing="12" Margin="0,2">
                       <TextBlock Text="{Binding Label}" VerticalAlignment="Center" FontWeight="SemiBold" />
                       <TextBlock Grid.Column="1" Text="{Binding DesktopKeys}" VerticalAlignment="Center" TextWrapping="Wrap" />
                       <TextBlock Grid.Column="2" Text="{Binding VrKeys}" VerticalAlignment="Center" TextWrapping="Wrap" />
-                      <Panel Grid.Column="3">
+                      <TextBlock Grid.Column="3" Text="{Binding CabinetKeys}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                      <Panel Grid.Column="4">
                         <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding !IsCapturing}">
                           <Button Classes="small" Content="SET"
                                   ToolTip.Tip="Press a key or a controller button. A key replaces the action's keys; a button replaces its buttons on that controller. Quest controller buttons stay."
@@ -78,7 +80,7 @@
           <StackPanel Spacing="8">
             <TextBlock Classes="h2" Text="Desktop controls in VR" />
             <TextBlock Classes="body" TextWrapping="Wrap"
-                       Text="VR play uses the controls in your own VPinballX.ini until it has its own: a remap made during VR play (in-game menu → Input) or a key saved here for VR only. To bring a gamepad or cabinet board mapped in desktop VPX into VR after that, copy the desktop controls across." />
+                       Text="VR play uses the controls in your own VPinballX.ini until VR is set up separately: a remap made during VR play (in-game menu → Input) or a key saved here for VR only. To bring a gamepad or cabinet board mapped in desktop VPX into VR after that, copy the desktop controls across." />
             <WrapPanel>
               <Button Classes="small" Content="USE MY DESKTOP VPX CONTROLS" Margin="0,0,8,0" Command="{Binding ImportDesktopControlsCommand}"
                       ToolTip.Tip="Copies the [Input] section of your VPinballX.ini into the VR settings file, keeping the VR controller buttons." />

@@ -450,10 +450,10 @@ public static partial class VrBackglass
 
     /// <summary>
     /// A VR table's cabinet screen made for VPX 10.8's backglass (a part showing the "backglassimage" picture, which
-    /// VPX 10.8 swapped for the backglass) that VPX 10.9 leaves dark: it converts such a part to a backglass display
+    /// VPX 10.8 swapped for the backglass) that no longer works in VPX 10.9: it converts such a part to a backglass display
     /// itself only when it isn't a 3D mesh, and cabinet screens are (Rocky Legends, Stranger Things). Null when the
     /// table has none, has more than one, already has a display showing VPX's Backglass window, or has nothing to
-    /// show there (no PuP pack drawing a backglass), or when the script uses the screen in a way a flasher doesn't
+    /// show there (no .directb2s beside the table and no PuP pack drawing a backglass), or when the script uses the screen in a way a flasher doesn't
     /// support (<see cref="ScriptKeepsWorking"/>). Never throws.
     /// <para>
     /// The fix (<see cref="ScreenFlasher"/>, applied with <see cref="VrDmdFix"/>) is what VPX 10.9 does for parts that
@@ -461,12 +461,12 @@ public static partial class VrBackglass
     /// backglass (<see cref="Find"/>), it fits the screen.
     /// </para>
     /// </summary>
-    public static Screen? FindScreen(string vpx)
+    public static Screen? FindScreen(string vpx, bool backglassFile = true)
     {
         try
         {
-            // Only a PuP pack's backglass: the fix is offered only for tables with one (PlayViewModel.OfferDmdFixAsync).
-            if (!ShowsBackglass(vpx))
+            // VPX's B2S plugin draws the .directb2s into the same Backglass window as a PuP pack's backglass.
+            if (!(backglassFile && File.Exists(Backglasses.PathFor(vpx))) && !ShowsBackglass(vpx))
             {
                 return null;
             }
@@ -508,6 +508,28 @@ public static partial class VrBackglass
         {
             return false;
         }
+    }
+
+    /// <summary>
+    /// Whether the GameItem <paramref name="now"/> is what <see cref="ScreenFlasher"/> makes of the screen
+    /// <paramref name="was"/>: a display of VPX's Backglass window under the screen's name.
+    /// </summary>
+    internal static bool IsScreenFix(byte[] was, byte[] now)
+    {
+        if (was.Length < 4 || now.Length < 4)
+        {
+            return false;
+        }
+        var screen = TopFields(was);
+        var display = TopFields(now);
+        return BitConverter.ToInt32(was, 0) == PrimitiveType
+            && BitConverter.ToInt32(now, 0) == FlasherType
+            && Text(screen, "IMAG").Equals(CaptureImage, StringComparison.OrdinalIgnoreCase)
+            && Name(screen).Equals(Name(display), StringComparison.Ordinal)
+            && display.TryGetValue("RDMD", out var rdmd)
+            && Int(rdmd) == ExtRender
+            && display.TryGetValue("RSTL", out var rstl)
+            && Int(rstl) == BackglassWindow;
     }
 
     /// <summary>
@@ -700,8 +722,25 @@ public static partial class VrBackglass
         foreach (
             var tag in new[]
             {
-                "FHEI", "FLAX", "FLAY", "FROX", "FROY", "FROZ", "COLR", "FALP", "TMON", "ADDB", "IMAG", "IMAB",
-                "FVIS", "FLDB", "NAME", "LOCK", "LAYR", "LANR", "LVIS",
+                "FHEI",
+                "FLAX",
+                "FLAY",
+                "FROX",
+                "FROY",
+                "FROZ",
+                "COLR",
+                "FALP",
+                "TMON",
+                "ADDB",
+                "IMAG",
+                "IMAB",
+                "FVIS",
+                "FLDB",
+                "NAME",
+                "LOCK",
+                "LAYR",
+                "LANR",
+                "LVIS",
             }.Where(k => !written.Contains(k))
         )
         {

@@ -97,6 +97,9 @@ public sealed class TableManifest
     /// </summary>
     public bool? VrBackglass { get; set; }
 
+    /// <summary>Your choice of PINemHi for this table: on, off, or null to follow the setting for all tables.</summary>
+    public bool? Pinemhi { get; set; }
+
     /// <summary>
     /// The table a VPU Remix replaced: its file is kept in this folder, so it can be put back and the remix's updates
     /// are patched from it. Null when this table isn't a remix put in another's place.

@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
+using System.Net.Http;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using VrTableManager.Models;
@@ -164,12 +165,14 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
             })
             .ToList();
         LoadCollections();
+        _ = EnsurePinemhiListAsync();
         foreach (var item in _allInstalled)
         {
             item.ApplyStats(_stats);
             item.IsBusy = _busyTables.Contains(item.Table.TablePath); // keep a running fetch's button greyed after a rescan
             item.RefreshUserArtwork();
             item.Compact = IsCompactCards;
+            item.RefreshPinemhi(Settings);
             App.Addons.RefreshAddonState(item);
             if (item.Table.IsVpx)
             {
@@ -240,10 +243,6 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
             return;
         }
 
-        foreach (var item in _allInstalled.Where(i => linked.Contains(i.Table)))
-        {
-            item.RefreshUserArtwork(); // re-reads ImgUrl
-        }
         ShowInstalled(); // add-ons, rules and the type / theme filters now know the game
     }
 
@@ -282,6 +281,10 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
     /// <summary>Fills the My Tables grid from the scan, and refreshes what each table has waiting (updates, add-ons, rules).</summary>
     internal void ShowInstalled()
     {
+        foreach (var item in _allInstalled)
+        {
+            item.PictureChanged(); // the catalog may have loaded or changed since the card was made
+        }
         FilterInstalled();
         ApplyTableUpdates();
     }
@@ -618,7 +621,7 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
             return;
         }
 
-        var what = item.Table.IsVpx
+        var what = TableInstaller.RemovesFolder(item.Table)
             ? $"the folder\n{item.Table.Folder}"
             : $"\n{item.Table.TablePath}";
         if (!await Ui.ConfirmAsync("Remove table", $"Delete {item.Title}?\n\nThis removes {what}"))
@@ -733,6 +736,49 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
         PlayStatus =
             $"Cleared {item.Title}'s texture cache ({DiskUsage.Format(freed)}). Its next start rebuilds it.";
         _ = RefreshSizesAsync();
+    }
+
+    /// <summary>A PINemHi setting changed: the badges and menus say so.</summary>
+    internal void RefreshPinemhi()
+    {
+        RefreshPinemhiBadges();
+        _ = EnsurePinemhiListAsync();
+    }
+
+    void RefreshPinemhiBadges()
+    {
+        foreach (var item in _allInstalled)
+        {
+            item.RefreshPinemhi(Settings);
+        }
+    }
+
+    /// <summary>
+    /// The site's list of games that have code for a table without a ROM: one request, when it's a week old. The
+    /// badges that depend on it are refreshed once it's in.
+    /// </summary>
+    async Task EnsurePinemhiListAsync()
+    {
+        if (!Settings.PinemhiEnabled)
+        {
+            return;
+        }
+
+        bool fetched;
+        try
+        {
+            fetched = await PinemhiRomless.EnsureListAsync();
+        }
+        catch (Exception e) when (e is HttpRequestException or OperationCanceledException or IOException)
+        {
+            return; // the badges wait for the next time
+        }
+
+        // Only a new list changes any badge; refreshing for a fresh one would ask again and loop.
+        if (fetched)
+        {
+            RefreshPinemhiBadges();
+        }
     }
 
     // ---- Disk use on the cards ---------------------------------------------------------------

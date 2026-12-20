@@ -266,6 +266,21 @@ public sealed class AppSettings
     public bool AutoVrRoom { get; set; } = true;
 
     /// <summary>
+    /// PINemHi (pinemhi.com) takes part in launches (<see cref="Pinemhi"/>): for every table with
+    /// <see cref="PinemhiAllTables"/>, else those switched on themselves. Off: no table uses it.
+    /// </summary>
+    public bool PinemhiEnabled { get; set; }
+
+    /// <summary>The folder the player installed PINemHi in.</summary>
+    public string PinemhiDir { get; set; } = "";
+
+    /// <summary>Use PINemHi for every table, except those switched off themselves.</summary>
+    public bool PinemhiAllTables { get; set; }
+
+    /// <summary>The in-table leaderboard panel in VR: "Left" or "Right" of the table, or "Off".</summary>
+    public string PinemhiPanel { get; set; } = "Off";
+
+    /// <summary>
     /// The VR lobby's fallback for attract music: a ROM table you stop on that has no music yet (not generated ahead
     /// of time, <see cref="RomAudioBatch"/>) gets it recorded in the background, one table at a time, and it plays
     /// once it's ready if you're still there. Off: the lobby only plays music that's already there (a sound file, or
@@ -292,11 +307,11 @@ public sealed class AppSettings
 
     /// <summary>
     /// The VR lobby's cabinets in view show their tables' own 3D toys (ramps, plastics, toys) on the playfield, the lobby
-    /// video lying flat under them, and no playfield gets parallax depth (Setup offers one or the other). Off by default
-    /// (parallax): a table's toys can be a million vertices and more, so tables over the
-    /// lobby's budget are left without, and older tables' toys, lit by VPX at play time, can look flat.
+    /// video lying flat under them, and no playfield gets parallax depth (Setup offers one or the other). On by
+    /// default. A table's toys can be a million vertices and more, so tables over the lobby's budget are left without,
+    /// and older tables' toys, lit by VPX at play time, can look flat.
     /// </summary>
-    public bool LobbyTableToys { get; set; }
+    public bool LobbyTableToys { get; set; } = true;
 
     /// <summary>
     /// Most the VR lobby's saved 3D toys may take on disk, in GB (<see cref="Lobby.ToyFiles"/>); 0, the default, is no
@@ -328,10 +343,22 @@ public sealed class AppSettings
     public bool LobbyStaysOpen { get; set; } = true;
 
     /// <summary>
-    /// A virtual pinball cabinet: LAUNCH VR LOBBY starts the lobby flat on the playfield screen, with the picked
-    /// table's backglass on the backbox screen, and tables play as normal cabinet tables. VR stays a button away.
+    /// From versions that had a "this is a pinball cabinet" box. Not shown any more: it only starts someone who
+    /// ticked it in cabinet play, and copies their desktop settings into the cabinet file once
+    /// (<see cref="VpxSetup.SeedCabinetIni"/>).
     /// </summary>
     public bool LobbyCabinetMode { get; set; }
+
+    /// <summary>The play mode last picked on My Tables. Null until one is picked.</summary>
+    public PlayMode? LastPlayMode { get; set; }
+
+    /// <summary>
+    /// The mode tables are played in: the last one picked, else VR (cabinet play for someone who had ticked the old
+    /// cabinet box).
+    /// </summary>
+    [JsonIgnore]
+    public PlayMode CurrentPlayMode =>
+        LastPlayMode ?? (LobbyCabinetMode ? PlayMode.Cabinet : PlayMode.Vr);
 
     /// <summary>
     /// How far the cabinet lobby turns its picture clockwise (0, 90 or 270), for a playfield screen that Windows
@@ -387,6 +414,12 @@ public sealed class AppSettings
     /// </summary>
     public bool LobbyGenericCabinets { get; set; }
 
+    /// <summary>
+    /// The background colour of the VR lobby in passthrough, as "#RRGGBB". The headset software swaps it for the
+    /// camera view (Virtual Desktop's colour-keyed passthrough), so it has to match the colour set there.
+    /// </summary>
+    public string LobbyPassthroughColour { get; set; } = Lobby.PassthroughColours.Default;
+
     /// <summary>Show table details and high scores below the selected table's title in the VR lobby.</summary>
     public bool LobbyShowTableDetails { get; set; } = true;
 
@@ -436,6 +469,19 @@ public sealed class AppSettings
 
     /// <summary>Tables (by path) the user said to stop warning about a missing ROM for (e.g. they use a different ROM set).</summary>
     public List<string> MissingRomIgnored { get; set; } = [];
+
+    /// <summary>A table was copied to a new path: the choices made for it go along.</summary>
+    public void MoveTablePaths(string from, string to)
+    {
+        foreach (var list in new[] { LobbyGenericCabinetTables, DmdFixDeclined, MissingRomIgnored })
+        {
+            var i = list.FindIndex(p => string.Equals(p, from, StringComparison.OrdinalIgnoreCase));
+            if (i >= 0)
+            {
+                list[i] = to;
+            }
+        }
+    }
 
     /// <summary>After a VPX table closes, show its log's errors when it crashed or ended within seconds.</summary>
     public bool ExplainFailedLaunches { get; set; } = true;

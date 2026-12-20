@@ -37,7 +37,7 @@ public sealed record PupLayout(
                 (
                     VrOptions.Count > 1
                         ? $" The pack has several VR layouts ({List(VrOptions)}), so it's left on its default one."
-                        : $" The pack comes with layouts its own .bat files switch between ({List(Options)}). This app doesn't run them, so it's on the pack's default, which may not suit VR."
+                        : $" The pack comes with .bat files that switch between its layouts ({List(Options)}). This app doesn't run them, so it's on the pack's default, which may not suit VR."
                 )
                 + $" If the backglass or DMD look wrong, open {shownFolder}, see which files the chosen layout's .bat copies (open it in Notepad), and copy them yourself, skipping any .exe or .bat.";
         }

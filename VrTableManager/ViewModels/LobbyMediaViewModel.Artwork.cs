@@ -85,10 +85,10 @@ public sealed partial class LobbyMediaViewModel
         item.LobbyGenericCabinet = generic;
         App.Library.PlayStatus =
             generic
-                ? $"{item.Title} stands on the generic cabinet, with its own playfield and backglass, the next time the VR lobby opens."
+                ? $"{item.Title} stands on the generic cabinet, with its playfield and backglass pictures, the next time the VR lobby opens."
             : Settings.LobbyGenericCabinets
                 ? $"{item.Title} is back to the setting for every table (Setup → VR lobby: generic cabinets)."
-            : $"{item.Title} stands in its own VR cabinet, when its file has one, the next time the VR lobby opens.";
+            : $"{item.Title} stands in its VR cabinet, when its file has one, the next time the VR lobby opens.";
     }
 
     /// <summary>Deletes what the VR lobby saved of this table's 3D toys; it reads them again when the table is next picked.</summary>

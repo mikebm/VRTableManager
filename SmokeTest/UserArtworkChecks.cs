@@ -43,6 +43,26 @@ static class UserArtworkChecks
             )
         );
 
+        // A folder you made yourself (no vrtm.json): pictures are kept in the app's data folder, but one put beside
+        // the table by hand is used too.
+        var handFolder = Path.Combine(root, "hand made table");
+        var beside = Path.Combine(handFolder, "artwork", "backglass.png");
+        Directory.CreateDirectory(Path.GetDirectoryName(beside)!);
+        File.WriteAllBytes(beside, [0x89, 0x50, 0x4E, 0x47]);
+        var hand = new InstalledTable(
+            new TableManifest { GameName = "Hand", VpxFile = "h.vpx" },
+            Path.Combine(handFolder, "h.vpx"),
+            handFolder
+        );
+        var found = UserArtwork.Find(hand, UserArtwork.Kind.Backglass);
+        UserArtwork.Remove(hand, UserArtwork.Kind.Backglass);
+        results.Add(
+            (
+                found == beside && !File.Exists(beside),
+                "my artwork: a picture put in a hand-made table folder's artwork folder is used, and removing it works"
+            )
+        );
+
         var lobby = LobbyLibrary.From(t);
         var index = new Dictionary<string, string> { ["g1"] = "https://example.com/bg.jpg" };
         var before = (LobbyArt.PlayfieldSource(lobby), LobbyArt.BackglassFor(lobby, index));

@@ -1,0 +1,152 @@
+﻿<!-- Setup → 07 Pinball cabinet: a PC built into a pinball cabinet. Tables and the lobby play on its screens. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:VrTableManager.ViewModels"
+             x:Class="VrTableManager.Views.Setup.CabinetSection"
+             x:DataType="vm:LobbyViewModel">
+  <ScrollViewer>
+    <Grid>
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" MaxWidth="980" />
+      </Grid.ColumnDefinitions>
+      <StackPanel Classes="setupPage">
+        <StackPanel Classes="setupHead">
+          <TextBlock Classes="eyebrow" Text="07 · GENERAL" />
+          <TextBlock Classes="display" FontSize="42" Text="Pinball cabinet" />
+          <TextBlock Classes="body" TextWrapping="Wrap" Text="For a PC built into a virtual pinball cabinet. Tables and the lobby play on its screens, with no headset." />
+        </StackPanel>
+
+        <Border Classes="panel" BorderBrush="{StaticResource LineHi}">
+          <StackPanel Spacing="10">
+            <TextBlock Classes="h2" Text="Playing on the cabinet" />
+            <TextBlock Classes="body" TextWrapping="Wrap"
+                       Text="Pick Cabinet at the top of My Tables, or press Ctrl+3. Every table then plays on the cabinet's screens, and LAUNCH CABINET LOBBY starts the lobby there. Pick VR (Ctrl+1) for the headset." />
+            <TextBlock Classes="muted" TextWrapping="Wrap"
+                       Text="Cabinet play should work with a cabinet that's already set up in VPX, and the settings below can set it up for you. None of it has been tried on a cabinet yet." />
+          </StackPanel>
+        </Border>
+
+        <!-- Where VPX puts each window, and how it views the table, for cabinet play (the cabinet settings file). -->
+        <Border Classes="panel" x:DataType="vm:CabinetSetupViewModel" DataContext="{Binding App.Cabinet}">
+          <StackPanel Spacing="12">
+            <TextBlock Classes="h2" Text="Screens for VPX tables" />
+            <TextBlock Classes="muted" TextWrapping="Wrap"
+                       Text="Pick a screen for each part of a table. Leave one on Let VPX choose if you've already set it up in VPX. Position and size of a window that isn't the whole screen: change them in VPX's menu while a table plays, and they're kept here." />
+            <ItemsControl ItemsSource="{Binding Windows}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:CabinetWindowViewModel">
+                  <Border BorderThickness="0,1,0,0" BorderBrush="{StaticResource Line}" Padding="0,10">
+                    <StackPanel Spacing="6">
+                      <StackPanel Orientation="Horizontal" Spacing="12">
+                        <TextBlock Text="{Binding Name}" Width="110" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        <ComboBox Width="220" ItemsSource="{Binding OutputChoices}" SelectedIndex="{Binding OutputIndex}" IsVisible="{Binding HasOutput}" />
+                        <ComboBox Width="360" ItemsSource="{Binding DisplayChoices}" SelectedIndex="{Binding DisplayIndex}" IsVisible="{Binding OnOwnScreen}" />
+                      </StackPanel>
+                      <StackPanel Orientation="Horizontal" Spacing="12" Margin="122,0,0,0">
+                        <TextBlock Classes="muted" Text="{Binding Description}" VerticalAlignment="Center" />
+                      </StackPanel>
+                      <StackPanel Orientation="Horizontal" Spacing="16" Margin="122,0,0,0" IsVisible="{Binding OnOwnScreen}">
+                        <CheckBox Content="Fill the whole screen" IsChecked="{Binding Fill}"
+                                  ToolTip.Tip="A window with no border that covers the screen. Off, VPX uses the position and size it has saved." />
+                        <ComboBox Width="260" ItemsSource="{Binding RotationChoices}" SelectedIndex="{Binding RotationIndex}" IsVisible="{Binding HasOutput}"
+                                  ToolTip.Tip="For a screen that is mounted on its side while Windows shows it upright." />
+                      </StackPanel>
+                    </StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <WrapPanel>
+              <Button Classes="small" Content="SHOW SCREEN NUMBERS" Margin="0,0,8,0" Command="{Binding IdentifyScreensCommand}"
+                      ToolTip.Tip="Puts each screen's number on it for a few seconds, to match the list above." />
+              <Button Classes="small" Content="RESCAN SCREENS" Margin="0,0,8,0" Command="{Binding ReloadCommand}"
+                      ToolTip.Tip="Reads the screens and the cabinet settings again, after a screen is plugged in." />
+            </WrapPanel>
+            <TextBlock Classes="mono" TextWrapping="Wrap" Text="{Binding Status}" />
+          </StackPanel>
+        </Border>
+
+        <Border Classes="panel" x:DataType="vm:CabinetSetupViewModel" DataContext="{Binding App.Cabinet}">
+          <StackPanel Spacing="10">
+            <TextBlock Classes="h2" Text="VPX's cabinet view" />
+            <TextBlock Classes="muted" TextWrapping="Wrap"
+                       Text="Tells VPX how big your playfield screen is and where you stand, so tables look right on it. Measure the picture itself, not the frame. Sizes are in centimetres. You can also change them in VPX's menu while a table plays." />
+            <CheckBox Content="Use each table's cabinet view" IsChecked="{Binding UseCabinetView}"
+                      ToolTip.Tip="VPX's view for a playfield screen lying in a cabinet. Off, tables use the desktop view." />
+            <Grid ColumnDefinitions="210,Auto,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="8">
+              <TextBlock Text="When a table starts" VerticalAlignment="Center" FontWeight="SemiBold" />
+              <ComboBox Grid.Column="1" Width="320" ItemsSource="{Binding AutofitChoices}" SelectedIndex="{Binding AutofitIndex}"
+                        ToolTip.Tip="Lets VPX fit the table to your screen by itself, using the size below." />
+              <TextBlock Grid.Row="1" Text="Screen width" VerticalAlignment="Center" FontWeight="SemiBold" />
+              <NumericUpDown Grid.Row="1" Grid.Column="1" HorizontalAlignment="Left" Value="{Binding ScreenWidth}" Minimum="5" Maximum="200" Increment="0.5" FormatString="0.0#" Width="140" />
+              <TextBlock Grid.Row="1" Grid.Column="2" Classes="muted" Text="cm, the long side" VerticalAlignment="Center" />
+              <TextBlock Grid.Row="2" Text="Screen height" VerticalAlignment="Center" FontWeight="SemiBold" />
+              <NumericUpDown Grid.Row="2" Grid.Column="1" HorizontalAlignment="Left" Value="{Binding ScreenHeight}" Minimum="5" Maximum="200" Increment="0.5" FormatString="0.0#" Width="140" />
+              <TextBlock Grid.Row="2" Grid.Column="2" Classes="muted" Text="cm, the short side" VerticalAlignment="Center" />
+              <TextBlock Grid.Row="3" Text="Tilt of the screen" VerticalAlignment="Center" FontWeight="SemiBold" />
+              <NumericUpDown Grid.Row="3" Grid.Column="1" HorizontalAlignment="Left" Value="{Binding ScreenInclination}" Minimum="-30" Maximum="30" Increment="0.5" FormatString="0.0#" Width="140" />
+              <TextBlock Grid.Row="3" Grid.Column="2" Classes="muted" Text="degrees, 0 is flat" VerticalAlignment="Center" />
+              <TextBlock Grid.Row="4" Text="You, left or right" VerticalAlignment="Center" FontWeight="SemiBold" />
+              <NumericUpDown Grid.Row="4" Grid.Column="1" HorizontalAlignment="Left" Value="{Binding PlayerX}" Minimum="-30" Maximum="30" Increment="1" FormatString="0.0#" Width="140" />
+              <TextBlock Grid.Row="4" Grid.Column="2" Classes="muted" Text="cm from the middle of the screen's bottom edge" VerticalAlignment="Center" />
+              <TextBlock Grid.Row="5" Text="You, back from the screen" VerticalAlignment="Center" FontWeight="SemiBold" />
+              <NumericUpDown Grid.Row="5" Grid.Column="1" HorizontalAlignment="Left" Value="{Binding PlayerY}" Minimum="-70" Maximum="30" Increment="1" FormatString="0.0#" Width="140" />
+              <TextBlock Grid.Row="5" Grid.Column="2" Classes="muted" Text="cm, a negative number is towards you" VerticalAlignment="Center" />
+              <TextBlock Grid.Row="6" Text="Your eye height" VerticalAlignment="Center" FontWeight="SemiBold" />
+              <NumericUpDown Grid.Row="6" Grid.Column="1" HorizontalAlignment="Left" Value="{Binding PlayerZ}" Minimum="30" Maximum="100" Increment="1" FormatString="0.0#" Width="140" />
+              <TextBlock Grid.Row="6" Grid.Column="2" Classes="muted" Text="cm above the screen" VerticalAlignment="Center" />
+            </Grid>
+          </StackPanel>
+        </Border>
+
+        <!-- The lobby on the cabinet (CabinetLobby): the flat lobby on the playfield, art on the backbox. -->
+        <Border Classes="panel">
+          <StackPanel Spacing="10">
+            <TextBlock Classes="h2" Text="Lobby screens" />
+            <Grid ColumnDefinitions="210,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="10">
+              <TextBlock Text="Playfield screen" VerticalAlignment="Center" FontWeight="SemiBold" />
+              <ComboBox Grid.Column="1" Width="320" ItemsSource="{Binding PlayfieldScreenChoices}" SelectedIndex="{Binding PlayfieldScreenIndex}" />
+              <TextBlock Grid.Row="1" Text="Turn the picture" VerticalAlignment="Center" FontWeight="SemiBold" />
+              <ComboBox Grid.Row="1" Grid.Column="1" Width="320" ItemsSource="{Binding RotationChoices}" SelectedIndex="{Binding RotationIndex}"
+                        ToolTip.Tip="If the lobby lies on its side on the playfield, turn it. Leave it at none when Windows already shows that screen as portrait." />
+              <TextBlock Grid.Row="2" Text="Backbox screen" VerticalAlignment="Center" FontWeight="SemiBold" />
+              <ComboBox Grid.Row="2" Grid.Column="1" Width="320" ItemsSource="{Binding BackboxScreenChoices}" SelectedIndex="{Binding BackboxScreenIndex}" />
+            </Grid>
+            <TextBlock Classes="muted" TextWrapping="Wrap"
+                       Text="These are for the lobby only. Tables use the screens set up in VPX." />
+            <WrapPanel>
+              <Button Classes="small" Content="CREATE DESKTOP SHORTCUTS" Margin="0,0,8,0" Command="{Binding CreateLobbyShortcutsCommand}"
+                      ToolTip.Tip="Two shortcuts that start the lobby straight away, one for the cabinet's screens and one for VR. Put the cabinet one in your Startup folder to boot into the lobby." />
+            </WrapPanel>
+            <TextBlock Classes="mono" TextWrapping="Wrap" Text="{Binding ShortcutStatus}" />
+          </StackPanel>
+        </Border>
+
+        <Border Classes="panel">
+          <StackPanel Spacing="10">
+            <TextBlock Classes="h2" Text="Buttons" />
+            <TextBlock Classes="muted" TextWrapping="Wrap"
+                       Text="Your flipper, Start and coin buttons work in the lobby and in tables with the keys and buttons set up in VPX. On VPX controls, the Cabinet column shows what cabinet play uses, and Save keys for → Cabinet play only sets them for the cabinet alone." />
+            <WrapPanel>
+              <Button Classes="small" Content="OPEN VPX CONTROLS" Margin="0,0,8,0" Command="{Binding App.ShowSetupSectionCommand}" CommandParameter="controls" />
+            </WrapPanel>
+          </StackPanel>
+        </Border>
+
+        <Border Classes="panel">
+          <StackPanel Spacing="10">
+            <TextBlock Classes="h2" Text="VPX settings for the cabinet" />
+            <TextBlock Classes="muted" TextWrapping="Wrap"
+                       Text="Cabinet play uses your own VPinballX.ini with the cabinet file on top. The screens and the view above are saved there, and so is a setting you change in VPX's menu while playing on the cabinet. Edit the file while no table is running." />
+            <WrapPanel>
+              <Button Classes="small" Content="EDIT CABINET SETTINGS" Margin="0,0,8,0" Command="{Binding App.Vpx.OpenCabinetIniCommand}"
+                      ToolTip.Tip="VrTableManager-Cabinet.ini beside VPX: settings for cabinet play only, on top of yours." />
+            </WrapPanel>
+          </StackPanel>
+        </Border>
+
+        <Button Classes="small setupNext" Content="NEXT: DOWNLOADS  ›" Command="{Binding App.ShowSetupSectionCommand}" CommandParameter="downloads" />
+      </StackPanel>
+    </Grid>
+  </ScrollViewer>
+</UserControl>

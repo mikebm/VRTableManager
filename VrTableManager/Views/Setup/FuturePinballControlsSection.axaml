@@ -11,7 +11,7 @@
       </Grid.ColumnDefinitions>
       <StackPanel Classes="setupPage">
         <StackPanel Classes="setupHead">
-          <TextBlock Classes="eyebrow" Text="11 · FUTURE PINBALL" />
+          <TextBlock Classes="eyebrow" Text="12 · FUTURE PINBALL" />
           <TextBlock Classes="display" FontSize="42" Text="Future Pinball controls" />
           <TextBlock Classes="body" TextWrapping="Wrap"
                      Text="Configure Future Pinball's device-specific controller profiles. Virtual Desktop can expose Quest controllers to Future Pinball as an Xbox gamepad when its gamepad support is enabled." />

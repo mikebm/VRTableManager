@@ -71,7 +71,7 @@ public sealed partial class LobbyViewModel
             var pick = await Ui.ChoiceAsync(
                 "Record attract music too?",
                 AttractMusicSummary(noMusic)
-                    + "\n\nIt runs after the tables are prepared, as a job of its own under Downloads, and you can "
+                    + "\n\nIt runs after the tables are prepared, as a separate job under Downloads, and you can "
                     + "cancel it there. Setup → VR lobby → Music → GENERATE ATTRACT MUSIC does it on its own any time.",
                 ["PREPARE AND RECORD MUSIC", "PREPARE ONLY"]
             );

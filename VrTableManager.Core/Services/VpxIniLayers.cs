@@ -10,13 +10,14 @@ namespace VrTableManager.Services;
 /// <list type="number">
 /// <item>the player's own <c>VPinballX.ini</c> (the one VPX itself would load; read fresh every launch, and written
 /// only with the VR graphics switched off, when it holds the graphics VR play uses),</item>
-/// <item>the overrides for the mode: <c>VrTableManager-VR.ini</c> or <c>VrTableManager-Desktop.ini</c> beside VPX.
+/// <item>the overrides for the mode: <c>VrTableManager-VR.ini</c>, <c>VrTableManager-Desktop.ini</c> or
+/// <c>VrTableManager-Cabinet.ini</c> beside VPX.
 /// Only keys with a value count; VPX writes an empty value for anything left at its default, so the VR file from
 /// before this change works as an override file as it is. A setting the file had a value for that's put back to VPX's
 /// default during play in that mode is noted in the file's own section, so the default wins there
 /// (<see cref="DefaultsSection"/>).</item>
 /// </list>
-/// The result goes to <c>…-VR.play.ini</c> / <c>…-Desktop.play.ini</c>, which VPX runs with (<c>-Ini</c>). Whatever
+/// The result goes to the mode's <c>….play.ini</c>, which VPX runs with (<c>-Ini</c>). Whatever
 /// VPX changed in it during play (the in-game menu, lining the table up in VR) is saved into that mode's overrides
 /// once the table closes, since the play file is rebuilt next time. The exception is VR play with the VR graphics
 /// switched off: its graphics changes go into the player's own <c>VPinballX.ini</c>, as they would outside the manager.
@@ -27,11 +28,21 @@ public static class VpxIniLayers
     /// <summary>VPX bookkeeping, not settings: never kept as overrides.</summary>
     static readonly string[] NotSettings = ["Version", "RecentDir"];
 
-    public static string OverridePath(AppSettings s, bool vr) =>
-        vr ? VpxSetup.VrIniPath(s) : VpxSetup.DesktopIniPath(s);
+    public static string OverridePath(AppSettings s, PlayMode mode) =>
+        mode switch
+        {
+            PlayMode.Vr => VpxSetup.VrIniPath(s),
+            PlayMode.Cabinet => VpxSetup.CabinetIniPath(s),
+            _ => VpxSetup.DesktopIniPath(s),
+        };
 
-    public static string PlayPath(AppSettings s, bool vr) =>
-        Path.ChangeExtension(OverridePath(s, vr), ".play.ini");
+    public static string OverridePath(AppSettings s, bool vr) => OverridePath(s, ModeFor(vr));
+
+    public static string PlayPath(AppSettings s, PlayMode mode) =>
+        Path.ChangeExtension(OverridePath(s, mode), ".play.ini");
+
+    /// <summary>For the places that only tell VR from desktop play.</summary>
+    static PlayMode ModeFor(bool vr) => vr ? PlayMode.Vr : PlayMode.Desktop;
 
     /// <summary>
     /// The settings file VPX loads when it's started without <c>-Ini</c>: <c>VPinballX.ini</c> in its preferences
@@ -79,7 +90,15 @@ public static class VpxIniLayers
     }
 
     /// <summary>The value VPX will use for each key in this mode: the player's own, then the mode's overrides.</summary>
-    public static Dictionary<(string Section, string Key), string> Effective(AppSettings s, bool vr)
+    public static Dictionary<(string Section, string Key), string> Effective(
+        AppSettings s,
+        bool vr
+    ) => Effective(s, ModeFor(vr));
+
+    public static Dictionary<(string Section, string Key), string> Effective(
+        AppSettings s,
+        PlayMode mode
+    )
     {
         var result = BasePath(s) is { } b ? IniFile.Read(b) : IniFile.Read("");
         if (!s.ApplyVpxSettings)
@@ -87,7 +106,7 @@ public static class VpxIniLayers
             return result;
         }
 
-        foreach (var (k, v) in Overrides(s, vr))
+        foreach (var (k, v) in Overrides(s, mode))
         {
             result[k] = v;
         }
@@ -101,10 +120,11 @@ public static class VpxIniLayers
     /// </summary>
     static IEnumerable<KeyValuePair<(string Section, string Key), string>> Overrides(
         AppSettings s,
-        bool vr
+        PlayMode mode
     )
     {
-        var file = IniFile.Read(OverridePath(s, vr));
+        var vr = mode == PlayMode.Vr;
+        var file = IniFile.Read(OverridePath(s, mode));
         bool Counts((string Section, string Key) k) =>
             !NotSettings.Contains(k.Section, StringComparer.OrdinalIgnoreCase)
             && !k.Section.Equals(DefaultsSection, StringComparison.OrdinalIgnoreCase)
@@ -230,9 +250,19 @@ public static class VpxIniLayers
         IEnumerable<(string Section, string Key, string Value)>? extra = null,
         IEnumerable<(string Section, string Key)>? notKept = null,
         AfterPlay? afterPlay = null
+    ) => Build(s, ModeFor(vr), path, extra, notKept, afterPlay);
+
+    public static Play Build(
+        AppSettings s,
+        PlayMode mode,
+        string? path = null,
+        IEnumerable<(string Section, string Key, string Value)>? extra = null,
+        IEnumerable<(string Section, string Key)>? notKept = null,
+        AfterPlay? afterPlay = null
     )
     {
-        path ??= PlayPath(s, vr);
+        var vr = mode == PlayMode.Vr;
+        path ??= PlayPath(s, mode);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         // Starting from the player's file keeps its layout and comments; overrides go in section by section.
         if (BasePath(s) is { } b)
@@ -244,7 +274,7 @@ public static class VpxIniLayers
             File.WriteAllText(path, "");
         }
 
-        var overrides = Overrides(s, vr).ToList();
+        var overrides = Overrides(s, mode).ToList();
         foreach (
             var section in overrides.GroupBy(kv => kv.Key.Section, StringComparer.OrdinalIgnoreCase)
         )
@@ -252,7 +282,7 @@ public static class VpxIniLayers
             IniFile.SetMany(path, section.Key, section.Select(kv => (kv.Key.Key, kv.Value)));
         }
 
-        var launch = Forced(s, vr).Concat(extra ?? []).ToList();
+        var launch = Forced(s, mode).Concat(extra ?? []).ToList();
         foreach (var section in launch.GroupBy(e => e.Section, StringComparer.OrdinalIgnoreCase))
         {
             IniFile.SetMany(path, section.Key, section.Select(e => (e.Key, e.Value)));
@@ -270,11 +300,11 @@ public static class VpxIniLayers
 
         // A missing key is VPX's default just like an empty one, including those reset over the player's own value.
         IniFile.RemoveEmpty(path, sections: true);
-        IniFile.RemoveEmpty(OverridePath(s, vr), sections: true);
+        IniFile.RemoveEmpty(OverridePath(s, mode), sections: true);
 
         return new Play(
             path,
-            OverridePath(s, vr),
+            OverridePath(s, mode),
             IniFile.Read(path),
             [.. PerTableKeys, .. notKept ?? []],
             afterPlay,
@@ -292,9 +322,12 @@ public static class VpxIniLayers
     /// Settings the manager's own options put on top for every launch in this mode. They're kept out of the override
     /// file, so turning an option off leaves the setting to VPX again. VR play's bloom is in the VR graphics panel.
     /// </summary>
-    static IEnumerable<(string Section, string Key, string Value)> Forced(AppSettings s, bool vr)
+    static IEnumerable<(string Section, string Key, string Value)> Forced(
+        AppSettings s,
+        PlayMode mode
+    )
     {
-        if (!vr && s.DesktopBloomOff)
+        if (mode == PlayMode.Desktop && s.DesktopBloomOff)
         {
             yield return ("Player", "ForceBloomOff", "1");
         }

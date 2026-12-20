@@ -78,5 +78,16 @@ public sealed partial class LibraryViewModel
     public bool ShowCardDetails => CardSize != "Small";
 
     /// <summary>Small cards are too narrow for the full label beside the ⋯ button.</summary>
-    public string PlayLabel => CardSize == "Small" ? "▶  PLAY" : "▶  PLAY IN VR";
+    public string PlayLabel =>
+        CardSize == "Small"
+            ? "▶  PLAY"
+            : App.Play?.Mode switch
+            {
+                // Narrower cards don't fit the longer two beside the ⋯ button.
+                PlayMode.Desktop => CardSize == "Medium" ? "▶  DESKTOP" : "▶  PLAY ON DESKTOP",
+                PlayMode.Cabinet => CardSize == "Medium" ? "▶  CABINET" : "▶  PLAY ON CABINET",
+                _ => "▶  PLAY IN VR",
+            };
+
+    internal void PlayModeChanged() => OnPropertyChanged(nameof(PlayLabel));
 }

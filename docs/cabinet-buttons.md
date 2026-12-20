@@ -1,10 +1,12 @@
 # Cabinet buttons and game controllers in the VR lobby
 
-You don't need the Quest controllers to pick a table in the VR lobby. A pinball cabinet controller (PinOne, PinOne mini, Pinscape, Zeb's, DragonFly and the like) or an ordinary game controller (Xbox, PlayStation, Switch Pro) works too.
+You don't need the VR controllers to pick a table in the VR lobby. A pinball cabinet controller (PinOne, PinOne mini, Pinscape, Zeb's, DragonFly and the like) or an ordinary game controller (Xbox, PlayStation, Switch Pro) works too.
 
 ## Cabinet controllers
 
 There's nothing to set up. The lobby uses the buttons you set up in VPX, so if a button works in a table, it works in the lobby.
+
+On a cabinet, the lobby and cabinet play use the cabinet's keys. **Setup → VPX controls** has a **Cabinet** column for them, and **Save keys for → Cabinet play only** sets a key for the cabinet alone.
 
 | Cabinet button | VPX's default key | In the lobby |
 |---|---|---|
@@ -16,13 +18,13 @@ There's nothing to set up. The lobby uses the buttons you set up in VPX, so if a
 | Coin | 5 | Next filter (All, VPX, Favourites…) |
 | Extra ball / Buy-in | B | Random table |
 | Align VR view (recenter) | Keypad 5 | Recenter: you stand where the lobby expects you, facing the selected cabinet. Turn to face the way you want first. |
-| Exit Game | Esc (Q before VPX 10.8.1) | **Hold 1 second** to leave the lobby. A short press opens or closes the [table list](vr-lobby.md#the-table-list), so leaving a table with Exit can't close the lobby too. |
+| Exit Game | Esc | **Hold 1 second** to leave the lobby. A short press opens or closes the [table list](vr-lobby.md#the-table-list), so leaving a table with Exit can't close the lobby too. |
 
-Favourites still need the Quest's right grip (or a game controller's X / Square).
+Favourites still need the VR controller's right grip (or a game controller's X / Square).
 
 Playing VR at your cabinet? Set up **Fit VR to me** so every table's lockbar lands on your real one: see [Playing at a cabinet or controller stand](vpx-settings.md#playing-at-a-cabinet-or-controller-stand).
 
-The lobby reads the buttons from the settings VR play uses. In VPX 10.8.1 that's the control mappings in its in-game input settings, where a joystick shows up as **SDLJoy** followed by a long code (Pinscape boards, PinOne in joystick mode and other USB controllers all look like this). In older VPX it's the Keys dialog. Joystick buttons and d-pad directions count; analog axes like a plunger or nudge don't. A button you never changed uses VPX's default key from the table above.
+The lobby reads the buttons from the settings VR play uses, or the cabinet's when it's on the cabinet. Those are the control mappings in VPX's in-game input settings, where a joystick shows up as **SDLJoy** followed by a long code (Pinscape boards, PinOne in joystick mode and other USB controllers all look like this). Joystick buttons and d-pad directions count; analog axes like a plunger or nudge don't. A button you never changed uses VPX's default key from the table above.
 
 ### Keyboard mode and joystick mode
 
@@ -63,15 +65,15 @@ In a table, the controller does what you set up in VPX.
    - **A button does the wrong thing:** compare the logged button number with the one VPX shows for it, and [open an issue](https://github.com/mikebm/VRTableManager/issues) with both numbers and the board's name from the log.
    - **Your cabinet board shows as a game controller:** it gets the game controller layout above instead of your VPX buttons. [Open an issue](https://github.com/mikebm/VRTableManager/issues) with the board's name and GUID from the log.
 
-Joystick buttons only count on the board VPX has them mapped for, so a game pad or a second board left plugged in doesn't move the lobby. If none of the connected joysticks is one VPX names (older VPX doesn't name them), the mapped button numbers work from any joystick that isn't a game controller.
+Joystick buttons only count on the board VPX has them mapped for, so a game pad or a second board left plugged in doesn't move the lobby. If none of the connected joysticks is one VPX names, the mapped button numbers work from any joystick that isn't a game controller.
 
 ## Cabinet feedback (DOF)
 
 With **Setup → VR lobby → Cabinet feedback (DOF)** on, the lobby fires your cabinet's DOF effects as you browse: flipper pulses, lights, shaker and so on. It's off by default.
 
-You don't have to install DOF separately. VPX 10.8.1 and later come with their own DOF plugin (libdof, in VPX's `plugins\dof` folder), and the lobby can use it. It picks the DOF your tables use:
+You don't have to install DOF separately. VPX comes with a DOF plugin (libdof, in VPX's `plugins\dof` folder), and the lobby can use it. It picks the DOF your tables use:
 
-- **VPX's DOF plugin** when it's switched on in VPX's settings. Its config goes in a `directoutputconfig` folder inside the **DOF Path** set for the plugin, or VPX's preferences folder (`%APPDATA%\VPinballX\10.8`) when that's empty.
+- **VPX's DOF plugin** when it's switched on in VPX's settings. Its config goes in a `directoutputconfig` folder inside the **DOF Path** set for the plugin, or VPX's preferences folder (`%APPDATA%\VPinballX\10.9`) when that's empty.
 - Otherwise, **DirectOutput** if you've installed it (the classic .NET DOF, usually in `C:\DirectOutput`, config in its `Config` folder).
 - Otherwise, VPX's DOF plugin anyway.
 
@@ -93,6 +95,6 @@ The lobby uses your usual DOF config (`GlobalConfig_B2SServer.xml`, the one your
 
 Each event is pulsed for 150 ms; durations and blinks set in the Config Tool take it from there.
 
-When a table starts, the lobby lets go of DOF so the table's own DOF can use the output boards. Letting go turns every output off, so the Start effect (E806) only gets under a second, and a longer one set for it in the Config Tool gets cut short. DOF comes back on when you return to the lobby.
+When a table starts, the lobby lets go of DOF so the table's DOF can use the output boards. Letting go turns every output off, so the Start effect (E806) only gets under a second, and a longer one set for it in the Config Tool gets cut short. DOF comes back on when you return to the lobby.
 
 If nothing fires, look in the lobby's log (see above) for lines starting `DOF:`. `effects from table …` says which effects it fires and why. `ready …, global config …` means it's running with that config. With VPX's plugin, `global config none` is fine as long as the same line counts one or more table config files; with none of either it has nothing to fire. `error …` says why it isn't running, and `not found` means the lobby found neither VPX's DOF plugin nor `DirectOutput.dll`.

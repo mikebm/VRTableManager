@@ -525,6 +525,7 @@ public static class Backup
 
         Add(VpxSetup.VrIniPath(s), Vpx + Path.GetFileName(VpxSetup.VrIniPath(s)));
         Add(VpxSetup.DesktopIniPath(s), Vpx + Path.GetFileName(VpxSetup.DesktopIniPath(s)));
+        Add(VpxSetup.CabinetIniPath(s), Vpx + Path.GetFileName(VpxSetup.CabinetIniPath(s)));
         if (Directory.Exists(AppFolders.VpxPrefs))
         {
             foreach (
@@ -544,6 +545,11 @@ public static class Backup
         {
             foreach (var folder in Directory.EnumerateDirectories(tablesDir))
             {
+                if (TableImport.IsPartial(folder))
+                {
+                    continue;
+                }
+
                 var name = Path.GetFileName(folder);
                 foreach (var f in Directory.EnumerateFiles(folder))
                 {

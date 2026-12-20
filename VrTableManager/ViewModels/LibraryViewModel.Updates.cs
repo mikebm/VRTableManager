@@ -222,6 +222,8 @@ public sealed partial class LibraryViewModel
 
             var left = _allInstalled.Where(IsUnlinked).ToList();
             var fixable = left.Count(i => i.CanRename);
+            // Known as a game (picture, add-ons, ROMs come from the catalog), only not as a version.
+            var gameOnly = left.Count(i => i.Table.Manifest.GameId != "");
             var message =
                 (
                     linked == 0 ? "No more tables could be linked surely."
@@ -232,7 +234,24 @@ public sealed partial class LibraryViewModel
                 + (
                     left.Count == 0
                         ? " Every table is linked."
-                        : $"\n\n{left.Count} {(left.Count == 1 ? "table still isn't" : "tables still aren't")} linked. "
+                        : $"\n\n{left.Count} {(left.Count == 1 ? "table still isn't" : "tables still aren't")} linked to a catalog version. "
+                            + (
+                                gameOnly == 0 ? ""
+                                : gameOnly == left.Count
+                                    ? (
+                                        left.Count == 1
+                                            ? "It's linked to its game"
+                                            : "They're all linked to their game"
+                                    )
+                                        + ", so pictures, add-ons and ROMs work: only update checks need the version. "
+                                : (
+                                    gameOnly == 1
+                                        ? "1 of them is linked to its game"
+                                        : $"{gameOnly} of them are linked to their game"
+                                )
+                                    + ", so pictures, add-ons and ROMs work: only update "
+                                    + "checks need the version. "
+                            )
                             + "AUTO-LINK only links VPX tables, and only when the author and version in the file point "
                             + "to one catalog table clearly."
                             + (

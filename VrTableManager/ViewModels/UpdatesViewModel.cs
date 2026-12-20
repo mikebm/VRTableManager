@@ -73,6 +73,11 @@ public sealed partial class UpdatesViewModel(MainViewModel app) : ChildViewModel
                         VpxSetup.InstalledVersion(Settings),
                         Settings.VpxKeptBuild
                     );
+            // No update is offered into an older install the app didn't make.
+            if (VpxSetup.WhyNotInstallInto(Settings.VpxDir) is { } why)
+            {
+                (vpxText, vpxUpdate) = (why, false);
+            }
             HasVpxUpdate = vpxUpdate;
             VpxUpdateText = vpxErr != null ? "Couldn't check GitHub: " + vpxErr : vpxText;
 

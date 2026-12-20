@@ -30,12 +30,7 @@ static class FpSetupChecks
         {
             desktopBamRejected = e.Message.Contains("desktop BAM's FPLoader.exe is missing");
         }
-        results.Add(
-            (
-                desktopBamRejected,
-                "rejects a Future Pinball install without desktop BAM"
-            )
-        );
+        results.Add((desktopBamRejected, "rejects a Future Pinball install without desktop BAM"));
         try
         {
             FuturePinballSetup.EnsureDesktopBam(settings);
@@ -46,10 +41,7 @@ static class FpSetupChecks
             results.Add((false, "accepts an installed desktop BAM loader"));
         }
         results.Add(
-            (
-                !new AppSettings().FpRunAsAdmin,
-                "Future Pinball does not default to UAC elevation"
-            )
+            (!new AppSettings().FpRunAsAdmin, "Future Pinball does not default to UAC elevation")
         );
         var gainConversionWorks =
             FuturePinballGamepad.GainToSliderValue(1000) == 1
@@ -99,11 +91,8 @@ static class FpSetupChecks
                 out var mouseWheelAxis
             )
             && mouseWheelAxis == 3
-            && FuturePinballGamepad.FormatAxis(
-                "Mouse",
-                "JoypadPlungerAxis",
-                mouseWheelAxis
-            ) == "Wheel";
+            && FuturePinballGamepad.FormatAxis("Mouse", "JoypadPlungerAxis", mouseWheelAxis)
+                == "Wheel";
         results.Add(
             (
                 axisChoicesMatchFuturePinball,
@@ -173,7 +162,7 @@ static class FpSetupChecks
                         joypads,
                         new Dictionary<string, Dictionary<string, int>>
                         {
-                            ["Joypad"] = new() {                             ["JoypadLeftFlipper"] = 15 },
+                            ["Joypad"] = new() { ["JoypadLeftFlipper"] = 15 },
                         }
                     );
                 }
@@ -284,20 +273,17 @@ static class FpSetupChecks
         File.WriteAllText(Path.Combine(playerFiles, "PinUpPlayerRegister.bat"), "register");
         var installedPlayer = Path.Combine(root, "pinup-player-installed");
         Directory.CreateDirectory(Path.Combine(installedPlayer, "PUPVideos"));
-        File.WriteAllText(
-            Path.Combine(installedPlayer, "PUPVideos", "my-pack.txt"),
-            "keep"
-        );
+        File.WriteAllText(Path.Combine(installedPlayer, "PUPVideos", "my-pack.txt"), "keep");
         PinupPlayerSetup.InstallSystemFiles(playerFiles, installedPlayer);
         results.Add(
             (
                 PinupPlayerSetup.IsInstalled(installedPlayer)
-                    && File.ReadAllText(
-                        Path.Combine(installedPlayer, "PUPVideos", "my-pack.txt")
-                    ) == "keep"
-                    && PinupPlayerSetup.FindInstalledSystemDir(
-                        [Path.Combine(root, "missing-player"), installedPlayer]
-                    ) == installedPlayer
+                    && File.ReadAllText(Path.Combine(installedPlayer, "PUPVideos", "my-pack.txt"))
+                        == "keep"
+                    && PinupPlayerSetup.FindInstalledSystemDir([
+                        Path.Combine(root, "missing-player"),
+                        installedPlayer,
+                    ]) == installedPlayer
                     && PinupPlayerSetup.FindSystemDir(
                         new AppSettings
                         {
@@ -357,7 +343,9 @@ static class FpSetupChecks
             );
             Directory.CreateDirectory(Path.Combine(profileFpDir, "BAM", "plugins"));
             Directory.CreateDirectory(Path.Combine(profileFpDir, "BAM-OpenVR", "plugins"));
-            Directory.CreateDirectory(Path.Combine(profileFpDir, "BAM-OpenVR", "cfg", "keep-folder"));
+            Directory.CreateDirectory(
+                Path.Combine(profileFpDir, "BAM-OpenVR", "cfg", "keep-folder")
+            );
             File.WriteAllText(Path.Combine(profileFpDir, "Future Pinball.exe"), "");
             File.WriteAllText(Path.Combine(profileFpDir, "BAM", "FPLoader.exe"), "");
             File.WriteAllText(Path.Combine(profileFpDir, "BAM-OpenVR", "FPLoader.exe"), "");
@@ -445,17 +433,15 @@ static class FpSetupChecks
                             && File.ReadAllText(Path.Combine(profileFpDir, "BAM", "bam.cfg"))
                                 == "original desktop"
                             && File.ReadAllText(
-                                    Path.Combine(profileFpDir, "BAM-OpenVR", "plugins", "OpenVR.cfg")
-                                ) == "original VR"
+                                Path.Combine(profileFpDir, "BAM-OpenVR", "plugins", "OpenVR.cfg")
+                            ) == "original VR"
                             && File.ReadAllText(
-                                    Path.Combine(profileFpDir, "BAM-OpenVR", "cfg", "generated.cfg")
-                                ) == "generated"
+                                Path.Combine(profileFpDir, "BAM-OpenVR", "cfg", "generated.cfg")
+                            ) == "generated"
                             && File.ReadAllText(
-                                    Path.Combine(profileFpDir, "Scripts", "PinEvent_V2_Settings.txt")
-                                ) == "original PinEvent settings"
-                            && !File.Exists(
-                                Path.Combine(profileFpDir, "BAM", "default.cfg")
-                            ),
+                                Path.Combine(profileFpDir, "Scripts", "PinEvent_V2_Settings.txt")
+                            ) == "original PinEvent settings"
+                            && !File.Exists(Path.Combine(profileFpDir, "BAM", "default.cfg")),
                         "installs desktop/VR BAM profiles and PinEvent defaults, then restores overwritten, removed, and new files"
                     )
                 );
@@ -504,8 +490,11 @@ static class FpSetupChecks
             try
             {
                 using (
-                    var gamePlayer = Registry.CurrentUser.CreateSubKey(gamePlayerKey)
-                        ?? throw new InvalidOperationException("Couldn't create the test registry key.")
+                    var gamePlayer =
+                        Registry.CurrentUser.CreateSubKey(gamePlayerKey)
+                        ?? throw new InvalidOperationException(
+                            "Couldn't create the test registry key."
+                        )
                 )
                 {
                     gamePlayer.SetValue("VerticalSync", 7, RegistryValueKind.DWord);
@@ -513,15 +502,18 @@ static class FpSetupChecks
                     gamePlayer.SetValue("RotateDegrees", 3, RegistryValueKind.DWord);
                 }
                 using (
-                    var editor = Registry.CurrentUser.CreateSubKey(editorKey)
-                        ?? throw new InvalidOperationException("Couldn't create the test registry key.")
+                    var editor =
+                        Registry.CurrentUser.CreateSubKey(editorKey)
+                        ?? throw new InvalidOperationException(
+                            "Couldn't create the test registry key."
+                        )
                 )
                 {
                     editor.SetValue("LoadImagesIntoEditor", 1, RegistryValueKind.DWord);
                 }
 
                 var backedUp = FuturePinballProfile.ApplyTo(
-                    true,
+                    PlayMode.Vr,
                     backupPath,
                     gamePlayerKey,
                     editorKey
@@ -536,7 +528,7 @@ static class FpSetupChecks
                     && (int)vrSettings.GetValue("Width")! == 1600
                     && (int)vrEditor!.GetValue("LoadImagesIntoEditor")! == 0;
                 var secondBackup = FuturePinballProfile.ApplyTo(
-                    false,
+                    PlayMode.Desktop,
                     backupPath,
                     gamePlayerKey,
                     editorKey
@@ -548,6 +540,40 @@ static class FpSetupChecks
                     && (int)desktopSettings.GetValue("RotateDegrees")! == 0
                     && (int)desktopSettings.GetValue("PlayfieldReflections")! == 1
                     && (int)desktopSettings.GetValue("Width")! == 1600;
+                // Cabinet play puts back the screen settings VR and desktop play changed, and leaves them alone.
+                int Rotation()
+                {
+                    using var key = Registry.CurrentUser.OpenSubKey(gamePlayerKey);
+                    return (int)key!.GetValue("RotateDegrees")!;
+                }
+                void Cabinet() =>
+                    FuturePinballProfile.ApplyTo(
+                        PlayMode.Cabinet,
+                        backupPath,
+                        gamePlayerKey,
+                        editorKey
+                    );
+                Cabinet();
+                var putBack = Rotation() == 3;
+                using (var key = Registry.CurrentUser.CreateSubKey(gamePlayerKey)!)
+                {
+                    key.SetValue("RotateDegrees", 2, RegistryValueKind.DWord); // changed in FP since
+                }
+                Cabinet();
+                var leftAlone = Rotation() == 2;
+                FuturePinballProfile.ApplyTo(PlayMode.Vr, backupPath, gamePlayerKey, editorKey);
+                Cabinet();
+                var keptLatest = Rotation() == 2;
+                // A backup from before screen settings were recorded: the originals are what's put back.
+                FuturePinballProfile.ApplyTo(PlayMode.Vr, backupPath, gamePlayerKey, editorKey);
+                File.Delete(backupPath + ".screens.json");
+                Cabinet();
+                results.Add(
+                    (
+                        putBack && leftAlone && keptLatest && Rotation() == 3,
+                        "cabinet play keeps Future Pinball's screen settings through VR and desktop play"
+                    )
+                );
                 var restored = FuturePinballProfile.RestoreOriginal(
                     backupPath,
                     gamePlayerKey,
@@ -576,6 +602,8 @@ static class FpSetupChecks
                 {
                     File.Delete(backupPath);
                 }
+
+                File.Delete(backupPath + ".screens.json");
             }
         }
 
