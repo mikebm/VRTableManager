@@ -274,6 +274,7 @@ static class ZenScriptChecks
             return { name = data.AssetName, get_class = function() return {} end }
         end }
         local function cdo(object) return { get_class_default_object = function() return object end } end
+        
         uevr.api = {
             get_engine = function() return { GameViewport = { World = {} } } end,
             find_uobject = function(_, name)
@@ -513,22 +514,39 @@ static class ZenScriptChecks
                     "CAN_LOAD = true\n" + CabinetGame + """
 
                     MANAGER = { class = { name = "manager" } }
-                    function MANAGER:SetCabinetByTableID(id)
-                        ASKED = id
-                        self.CustomCabinet = { CabinetMesh = {
+                    function MANAGER:SetCabinetByTableID(id, skip_save)
+                        ASKED, SKIPPED = id, skip_save
+                        local actor = { get_full_name = function() return "BP_Cabinet_T_C /Game/Map.Map.Level.Custom_1" end }
+                        self.CustomCabinet = actor
+                        -- A cabinet whose outer mesh isn't in the CabinetMesh property.
+                        parts[#parts + 1] = {
+                            get_full_name = function() return "StaticMeshComponent /Game/Map.Map.Level.Custom_1.Cabinet" end,
+                            get_fname = function() return { to_string = function() return "Cabinet" end } end,
+                            get_outer = function() return actor end,
                             StaticMesh = { name = "dressed" },
                             GetNumMaterials = function() return 1 end,
-                            GetMaterial = function() return "x-men art" end,
-                        } }
+                            GetMaterial = function()
+                                return { name = "x-men art",
+                                    get_full_name = function() return "MaterialInstanceDynamic /Engine/Art_0" end }
+                            end,
+                        }
                     end
                     tick(0) tick(5) tick(0.1)
-                    check(ASKED == 59 and #SPAWNED == 0, "didn't ask and wait")
-                    tick(2)
+                    check(ASKED == 59 and SKIPPED == true, "asked wrongly")
+                    tick(2) tick(2)
                     check(#SPAWNED == 1 and SPAWNED[1].mesh.name == "dressed", "not the dressed cabinet")
-                    check(SPAWNED[1].material == "x-men art", "not its art")
+                    check(SPAWNED[1].material.name == "x-men art", "not its art")
+
+                    local seen = {}
+                    for _, part in ipairs(parts) do
+                        part.SetVisibility = function(self, shown) seen[self] = shown end
+                    end
+                    press(0x1000) press(0x1000)
+                    check(seen[parts[5]] == false and seen[parts[2]] == true and seen[parts[3]] == true,
+                        "the third choice should hide only the outer walls")
                     """
                 );
-                return Log(lua).Contains("VRTM cabinet: placed the dressed");
+return Log(lua).Contains("VRTM cabinet: placed the dressed");
             }
         );
 

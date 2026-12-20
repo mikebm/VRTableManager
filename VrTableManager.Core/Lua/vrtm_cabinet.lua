@@ -205,6 +205,38 @@ local function template(folder)
     return nil
 end
 
+-- A cabinet actor's outer mesh: its parts are logged, as their names differ between cabinets.
+local function shell_of(actor)
+    local owner, found, listed = full_name(actor), nil, {}
+    for _, component in ipairs(objects_of("Class /Script/Engine.StaticMeshComponent")) do
+        if try(function() return full_name(component:get_outer()) end) == owner then
+            local name = try(function() return component:get_fname():to_string() end) or "?"
+            local mesh = try(function() return component.StaticMesh end)
+            listed[#listed + 1] = name .. " = " .. full_name(mesh)
+            if mesh and not name:find("Inside") and not name:find("Lamps") and not name:find("Playfield") then
+                found = found or component
+                if name:find("Cabinet") then
+                    found = component
+                end
+            end
+        end
+    end
+    return try(function() return actor.CabinetMesh.StaticMesh and actor.CabinetMesh end) or found, listed
+end
+
+local function materials_of(component)
+    local materials, named, artwork = {}, {}, false
+    local count = try(function() return component:GetNumMaterials() end) or 0
+    for index = 1, count do
+        materials[index] = try(function() return component:GetMaterial(index - 1) end)
+        local parent = try(function() return materials[index].Parent end)
+        named[index] = full_name(materials[index]) .. " " .. (parent and full_name(parent) or "")
+        -- A material made while the game runs: where a table's artwork goes.
+        artwork = artwork or named[index]:find("MaterialInstanceDynamic", 1, true) ~= nil
+    end
+    return materials, named, artwork
+end
+
 -- The intro room's cabinet round the table: the table's own if its blueprint loads, else the plain one.
 local function intro_cabinet(game_folder, playfield, walls, live)
     local mesh, materials, from
@@ -228,16 +260,13 @@ local function intro_cabinet(game_folder, playfield, walls, live)
     for index, material in pairs(materials or {}) do
         glass[index] = full_name(material):find("Glass", 1, true) ~= nil
     end
-    local dressed_mesh = live and try(function() return live.CabinetMesh.StaticMesh end)
+    local dressed_mesh = live and try(function() return live.StaticMesh end)
     if dressed_mesh then
-        mesh, from, materials = dressed_mesh, "the dressed " .. full_name(live), {}
-        local count = try(function() return live.CabinetMesh:GetNumMaterials() end) or 0
-        for index = 1, count do
-            materials[index] = try(function() return live.CabinetMesh:GetMaterial(index - 1) end)
-            local parent = try(function() return materials[index].Parent end)
-            local named = full_name(materials[index]) .. " " .. (parent and full_name(parent) or "")
-            glass[index] = glass[index] or named:find("Glass", 1, true) ~= nil
-            say("dressed material " .. index .. " " .. named)
+        mesh, from = dressed_mesh, "the dressed " .. full_name(live)
+        local named
+        materials, named = materials_of(live)
+        for index, line in ipairs(named) do
+            glass[index] = glass[index] or line:find("Glass", 1, true) ~= nil
         end
     end
     if not mesh then
@@ -354,30 +383,84 @@ local function ask_manager(table_id)
         return table.concat(all, ", ")
     end)
     say("the manager's SetCabinetByTableID takes " .. tostring(takes))
-    manager:SetCabinetByTableID(table_id)
+    manager:SetCabinetByTableID(table_id, true) -- true: don't save it as the player's choice
     return manager
 end
 
--- The dressed cabinet, once the manager has had time to load it; nil while still waiting.
+-- The dressed cabinet's mesh, once the manager has had time to load it: nil while still waiting, false if
+-- there is none.
 local function dressed()
     local custom = try(function() return asking.manager.CustomCabinet end)
     local plain = try(function() return asking.manager.DefaultCabinet end)
     for _, actor in pairs({ custom, plain }) do
         out_of_sight(actor)
     end
-    local now = os.clock()
+    local now, late = os.clock(), false
+    late = now > asking.deadline
     if custom then
         asking.seen = asking.seen or now
     end
-    -- A moment more for the artwork once the cabinet is there.
-    if asking.seen and now - asking.seen > 0.3 then
-        return custom
+    if not custom and not late then
+        return nil
     end
-    if now > asking.deadline then
-        return custom or plain or false
+    local actor = custom or plain
+    if not actor then
+        return false
     end
-    return nil
+    local component, listed = shell_of(actor)
+    local artwork = component and select(3, materials_of(component))
+    -- A few seconds more for the artwork once the cabinet is there.
+    if not artwork and not late and now - (asking.seen or now) < 3.0 then
+        return nil
+    end
+    say("the manager made " .. full_name(actor) .. (artwork and ", with artwork" or ", no artwork seen"))
+    for _, line in ipairs(listed) do
+        say("  part " .. line)
+    end
+    if component then
+        for index, line in ipairs(select(2, materials_of(component))) do
+            say("  dressed material " .. index .. " " .. line)
+        end
+    end
+    return component or false
 end
+
+-- Which of the table's own walls show. The table draws its sides twice (textured panels inside the walls of
+-- its "cabinet" part); hold Back and press A, or Menu and A on a Quest controller, to try the choices.
+local SIDES = {
+    { "all of the table's walls", {} },
+    { "no side panels", { "cabinet_sidewall_left", "cabinet_sidewall_right" } },
+    { "no outer walls", { "cabinet" } },
+    { "neither", { "cabinet", "cabinet_sidewall_left", "cabinet_sidewall_right" } },
+}
+local sides, shown_parts, pressed = 1, nil, false
+
+local function show_sides()
+    if not shown_parts then
+        return
+    end
+    local hidden = {}
+    for _, name in ipairs(SIDES[sides][2]) do
+        hidden[name] = true
+    end
+    for _, name in ipairs({ "cabinet", "cabinet_sidewall_left", "cabinet_sidewall_right" }) do
+        try(function() shown_parts[name]:SetVisibility(not hidden[name], false) end)
+    end
+end
+
+uevr.sdk.callbacks.on_xinput_get_state(function(retval, user_index, state)
+    if user_index ~= 0 then
+        return
+    end
+    local both = 0x0020 | 0x1000 -- Back and A
+    local now = (state.Gamepad.wButtons & both) == both
+    if now and not pressed and shown_parts then
+        sides = sides % #SIDES + 1
+        show_sides()
+        say("walls " .. sides .. ": " .. SIDES[sides][1])
+    end
+    pressed = now
+end)
 
 local function build(map)
     local parts = parts_of(map, { "cabinet", "cabinet_sidewall_left", "cabinet_sidewall_right", "cabinet_frames",
@@ -413,6 +496,8 @@ local function build(map)
             for _, name in ipairs({ "backbox", "cabinet_frames" }) do
                 try(function() parts[name]:SetVisibility(false, false) end)
             end
+            shown_parts = parts
+            show_sides()
             return
         end
         frame(parts, playfield, head)
@@ -452,6 +537,7 @@ uevr.sdk.callbacks.on_pre_engine_tick(function()
     if map ~= level then
         level, since, done, asking = map, os.clock(), false, nil
         next_look = since + WAIT
+        shown_parts = nil
         return
     end
     if asking then
