@@ -36,7 +36,7 @@
 -- This runs before UEVR adds your head movement, so looking around always works.
 --
 -- With table detection turned on in Setup (vrtm_table.lua), each table keeps its own position: what
--- you change while a table is loaded is that table's, what you change in the menus is everywhere else.
+-- you change while a table is loaded is that table's. The main menu's view is fixed: only recentering works there.
 
 local MODES = { "cuts", "locked", "off" }
 
@@ -203,10 +203,24 @@ local function cut_to(game, now)
     end
 end
 
+-- The menus of a map with a spot are seen from there, and nothing you press moves it.
+local function menu_spot()
+    local level = rawget(_G, "VRTM_in_menu") == true and rawget(_G, "VRTM_level")
+    return level and MENU_SPOTS[level]
+end
+
 uevr.sdk.callbacks.on_early_calculate_stereo_view_offset(
     function(device, view_index, world_to_meters, position, rotation, is_double)
         follow_table()
         if MODES[mode] == "off" then
+            return
+        end
+
+        local spot = menu_spot()
+        if spot then
+            shown, scene = nil, nil -- start afresh on whatever comes next
+            position.x, position.y, position.z = spot[1], spot[2], spot[3]
+            rotation.x, rotation.y, rotation.z = 0.0, spot[4], 0.0
             return
         end
 
@@ -250,6 +264,12 @@ uevr.sdk.callbacks.on_early_calculate_stereo_view_offset(
 
 local function press(button)
     follow_table()
+    if menu_spot() then
+        if button == X then
+            uevr.params.vr.recenter_view() -- your head, not the menu's place
+        end
+        return
+    end
     if button == Y then
         mode = mode == 1 and 2 or 1 -- "off" is for Setup only: easy to choose by accident here
         shown = nil

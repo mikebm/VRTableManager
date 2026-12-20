@@ -148,8 +148,16 @@ public static class ZenCameraStore
     public static IReadOnlyDictionary<int, string> TableNames(AppSettings s, ZenGame g) =>
         s.ZenTableNames.GetValueOrDefault(g.EngineId) ?? [];
 
-    public static IReadOnlyDictionary<string, ZenSpot> Spots(AppSettings s, ZenGame g) =>
-        s.ZenMenuSpots.GetValueOrDefault(g.EngineId) ?? [];
+    /// <summary>Where Pinball FX's main menu is always seen from.</summary>
+    static readonly ZenSpot PfxMainMenu = new(104, 328, 193, -105);
+
+    public static IReadOnlyDictionary<string, ZenSpot> Spots(AppSettings s, ZenGame g)
+    {
+        var saved = s.ZenMenuSpots.GetValueOrDefault(g.EngineId) ?? [];
+        return g.EngineId == "PFX"
+            ? new Dictionary<string, ZenSpot>(saved) { ["PlayRoom"] = PfxMainMenu }
+            : saved;
+    }
 
     /// <summary>Keeps the placement for no table in particular.</summary>
     public static void Set(AppSettings s, ZenGame g, ZenCamera camera)
