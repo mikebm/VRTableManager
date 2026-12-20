@@ -137,6 +137,22 @@ local function load(kind, path, object)
     return found
 end
 
+-- The intro cabinet has a glass top, which would lie across the real table: a material that draws nothing
+-- takes its place.
+local function clear(component, index, glass)
+    local see_through = load("Material", "/Engine/EngineMaterials/Widget3DPassThrough_Translucent")
+    local ok, problem = pcall(function()
+        local made = component:CreateDynamicMaterialInstance(index, see_through or glass, "None")
+        if see_through then
+            local nothing = StructObject.new(find("ScriptStruct /Script/CoreUObject.LinearColor"))
+            made:SetVectorParameterValue("TintColorAndOpacity", nothing)
+        else
+            made:SetScalarParameterValue("Opacity", 0.0)
+        end
+    end)
+    say(ok and "cleared the glass" or "the glass stayed: " .. tostring(problem))
+end
+
 local function spawn(mesh, materials, at, scale, yaw, roll)
     local world = uevr.api:get_engine().GameViewport.World
     local statics = find("Class /Script/Engine.GameplayStatics"):get_class_default_object()
@@ -161,7 +177,11 @@ local function spawn(mesh, materials, at, scale, yaw, roll)
     component:SetMobility(2) -- movable, or the mesh can't be set
     component:SetStaticMesh(mesh)
     for index, material in pairs(materials or {}) do
-        component:SetMaterial(index - 1, material)
+        if full_name(material):find("Glass", 1, true) then
+            clear(component, index - 1, material)
+        else
+            component:SetMaterial(index - 1, material)
+        end
     end
     -- Nothing new may get in the ball's way.
     try(function()
@@ -285,16 +305,66 @@ local function build(map)
     say(string.format("playfield middle %.0f, %.0f, %.0f", playfield.x, playfield.y, playfield.z))
 
     local game_folder = full_name(parts.playfield_obj or parts.cabinet):match("/Game/Tables/([^/]+)/")
+    if game_folder then
+        local done_art, wrong = pcall(art, game_folder)
+        if not done_art then
+            log("VRTM art: failed: " .. tostring(wrong))
+        end
+    end
     local ok, placed = pcall(intro_cabinet, game_folder, playfield)
     if not ok then
         say("intro cabinet failed: " .. tostring(placed))
     end
     if ok and placed then
-        -- The intro cabinet has its own speaker panel where the table's floats.
-        try(function() parts.backbox:SetVisibility(false, false) end)
+        -- The intro cabinet has its own speaker panel and sides where the table's are.
+        for _, name in ipairs({ "backbox", "cabinet_frames", "cabinet_sidewall_left", "cabinet_sidewall_right" }) do
+            try(function() parts[name]:SetVisibility(false, false) end)
+        end
         return
     end
     frame(parts, playfield, head)
+end
+
+-- How the intro room puts a table's artwork on its cabinet isn't known yet: record what the table's cabinet
+-- data holds, and what the cabinet classes can be told to do ("VRTM art:").
+local function members(class, label, object)
+    local seen = 0
+    while class and seen < 80 do
+        local name = try(function() return class:get_fname():to_string() end) or "?"
+        if name == "Actor" or name == "Object" or name == "DataAsset" or name == "PrimaryDataAsset" then
+            return
+        end
+        local property = try(function() return class:get_child_properties() end)
+        while property and seen < 80 do
+            seen = seen + 1
+            local field = property:get_fname():to_string()
+            local kind = try(function() return property:get_class():get_fname():to_string() end) or "?"
+            local value = object and try(function() return object[field] end)
+            local shown = value ~= nil and (full_name(value) ~= "" and full_name(value) or tostring(value)) or ""
+            log("VRTM art: " .. label .. " " .. name .. "." .. field .. " : " .. kind .. " " .. shown)
+            property = try(function() return property:get_next() end)
+        end
+        local child = try(function() return class:get_children() end)
+        while child and seen < 80 do
+            seen = seen + 1
+            log("VRTM art: " .. label .. " function " .. name .. "." .. tostring(try(function()
+                return child:get_fname():to_string()
+            end)))
+            child = try(function() return child:get_next() end)
+        end
+        class = try(function() return class:get_super_struct() end)
+    end
+end
+
+local function art(game_folder)
+    local data = load("PFXPlayRoomCabinetActorData",
+        "/Game/Tables/" .. game_folder .. "/Cabinet/CabinetData_" .. game_folder)
+    if data then
+        members(data:get_class(), "data", data)
+    end
+    for _, name in ipairs({ "PFXPlayRoomCabinetActor", "PFXPlayRoomCabinetManager" }) do
+        members(find("Class /Script/PinballFX." .. name), "class")
+    end
 end
 
 -- The widgets and render targets the game could be drawing its displays with.
