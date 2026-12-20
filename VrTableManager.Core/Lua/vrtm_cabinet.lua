@@ -426,14 +426,14 @@ local function dressed()
 end
 
 -- Which of the table's own walls show. The table draws its sides twice (textured panels inside the walls of
--- its "cabinet" part); hold Back and press A, or Menu and A on a Quest controller, to try the choices.
+-- its "cabinet" part); press Y (Triangle) on a table to try the choices.
 local SIDES = {
     { "all of the table's walls", {} },
     { "no side panels", { "cabinet_sidewall_left", "cabinet_sidewall_right" } },
     { "no outer walls", { "cabinet" } },
     { "neither", { "cabinet", "cabinet_sidewall_left", "cabinet_sidewall_right" } },
 }
-local sides, shown_parts, pressed = 1, nil, false
+local sides, shown_parts, pressed = 3, nil, false -- starts with the textured side panels only
 
 local function show_sides()
     if not shown_parts then
@@ -452,9 +452,13 @@ uevr.sdk.callbacks.on_xinput_get_state(function(retval, user_index, state)
     if user_index ~= 0 then
         return
     end
-    local both = 0x0020 | 0x1000 -- Back and A
-    local now = (state.Gamepad.wButtons & both) == both
-    if now and not pressed and shown_parts then
+    local Y = 0x8000
+    local now = shown_parts ~= nil and (state.Gamepad.wButtons & Y) ~= 0
+    if now then
+        -- The game uses Y to change its camera view, which the steady camera overrules anyway.
+        state.Gamepad.wButtons = state.Gamepad.wButtons & ~Y
+    end
+    if now and not pressed then
         sides = sides % #SIDES + 1
         show_sides()
         say("walls " .. sides .. ": " .. SIDES[sides][1])

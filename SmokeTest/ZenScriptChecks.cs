@@ -541,9 +541,18 @@ static class ZenScriptChecks
                     for _, part in ipairs(parts) do
                         part.SetVisibility = function(self, shown) seen[self] = shown end
                     end
-                    press(0x1000) press(0x1000)
+                    local function y()
+                        local state = { Gamepad = { wButtons = 0x8000 } }
+                        for _, callback in ipairs(CALLBACKS.pad) do callback(0, 0, state) end
+                        check(state.Gamepad.wButtons == 0, "the game saw Y")
+                        for _, callback in ipairs(CALLBACKS.pad) do callback(0, 0, { Gamepad = { wButtons = 0 } }) end
+                    end
+                    check(seen[parts[5]] == nil, "set up before the test could see")
+                    y()
+                    check(seen[parts[5]] == false and seen[parts[2]] == false, "the next choice after the start is neither")
+                    y() y() y()
                     check(seen[parts[5]] == false and seen[parts[2]] == true and seen[parts[3]] == true,
-                        "the third choice should hide only the outer walls")
+                        "the starting choice should hide only the outer walls")
                     """
                 );
 return Log(lua).Contains("VRTM cabinet: placed the dressed");

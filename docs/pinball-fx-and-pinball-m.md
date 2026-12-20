@@ -106,7 +106,7 @@ The script looks inside the game's objects, which can bring on the startup crash
 
 ## Missing legs, cabinet and backbox
 
-Tables in these games are built to be seen by their own camera, and in a headset parts are missing. The app can't add them yet. **Diagnostics: list what the game has loaded** installs `vrtm_inventory.lua`, to find out what there is to work with. For now it also installs `vrtm_cabinet.lua`, which is being tried out: a few seconds into a table it puts the intro room's cabinet for that table round it, or builds a frame the same size if that does not load. With table detection on, it lists each new screen by itself after 10 seconds there, up to 4 a session. It can also be asked: hold **Back** on a gamepad and press:
+Tables in these games are built to be seen by their own camera, and in a headset parts are missing. The app can't add them yet. **Diagnostics: list what the game has loaded** installs `vrtm_inventory.lua`, to find out what there is to work with. For now it also installs `vrtm_cabinet.lua`, which is being tried out: a few seconds into a table it puts the intro room's cabinet for that table round it, or builds a frame the same size if that does not load. On a table, Y (Triangle) switches which of the table's own side walls show. With table detection on, it lists each new screen by itself after 10 seconds there, up to 4 a session. It can also be asked: hold **Back** on a gamepad and press:
 
 | Button | What it does |
 |---|---|
