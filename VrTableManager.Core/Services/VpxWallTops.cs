@@ -1,5 +1,5 @@
 using System.Numerics;
-using System.Text;
+using static VrTableManager.Services.VpxFile;
 
 namespace VrTableManager.Services;
 
@@ -28,18 +28,8 @@ public static partial class VpxCabinet
         var visible = true;
         var pts = new List<(Vector2 P, bool Smooth)>();
         var inPoint = false;
-        var pos = 4;
-        while (pos + 8 <= buf.Length)
+        foreach (var (tag, d) in Fields(buf, 4))
         {
-            var len = BitConverter.ToInt32(buf, pos);
-            if (len < 4 || len > buf.Length - pos - 4)
-            {
-                break;
-            }
-
-            var tag = Encoding.ASCII.GetString(buf, pos + 4, 4);
-            var d = buf.AsSpan(pos + 8, len - 4).ToArray();
-            pos += 4 + len;
             if (tag == "DPNT")
             {
                 pts.Add((Vector2.Zero, false));

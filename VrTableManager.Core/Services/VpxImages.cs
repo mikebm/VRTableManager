@@ -30,11 +30,13 @@ public static class VpxImages
 
         using (data)
         {
-            foreach (var (tag, payload) in Records(ReadAll(data, 4 * 1024 * 1024)))
+            foreach (
+                var (tag, payload) in VpxFile.Fields(VpxFile.ReadAll(data, 4 * 1024 * 1024), 0)
+            )
             {
                 if (tag == "IMAG")
                 {
-                    return ReadString(payload);
+                    return VpxFile.Str(payload);
                 }
             }
         }
@@ -59,11 +61,11 @@ public static class VpxImages
                 string? name = null;
                 int w = 0,
                     h = 0;
-                foreach (var (tag, payload) in Records(ReadAll(s, HeaderBytes)))
+                foreach (var (tag, payload) in VpxFile.Fields(VpxFile.ReadAll(s, HeaderBytes), 0))
                 {
                     if (tag == "NAME" && name == null)
                     {
-                        name = ReadString(payload);
+                        name = VpxFile.Str(payload);
                     }
                     else if (tag == "WDTH" && payload.Length >= 4)
                     {
@@ -178,7 +180,7 @@ public static class VpxImages
         using (s)
         {
             var inJpeg = false;
-            foreach (var (tag, payload) in Records(ReadAll(s, int.MaxValue)))
+            foreach (var (tag, payload) in VpxFile.Fields(VpxFile.ReadAll(s), 0))
             {
                 if (tag == "JPEG")
                 {
@@ -571,62 +573,5 @@ public static class VpxImages
         {
             return null; // locked, corrupt or not a compound file: the lobby does without
         }
-    }
-
-    // ---- BIFF ----------------------------------------------------------------------
-
-    /// <summary>Walks [int32 length][tag][data] records; stops at the end or at anything that doesn't parse.</summary>
-    static IEnumerable<(string Tag, byte[] Data)> Records(byte[] buf)
-    {
-        var pos = 0;
-        while (pos + 8 <= buf.Length)
-        {
-            var len = BitConverter.ToInt32(buf, pos);
-            if (len < 4 || pos + 4 + len > buf.Length)
-            {
-                yield break;
-            }
-
-            var tag = Encoding.ASCII.GetString(buf, pos + 4, 4);
-            var data = new byte[len - 4];
-            Buffer.BlockCopy(buf, pos + 8, data, 0, data.Length);
-            yield return (tag, data);
-            pos += 4 + len;
-        }
-    }
-
-    /// <summary>VPX strings: [int32 length][bytes].</summary>
-    static string? ReadString(byte[] data)
-    {
-        if (data.Length < 4)
-        {
-            return null;
-        }
-
-        var n = BitConverter.ToInt32(data, 0);
-        if (n < 0 || 4 + n > data.Length)
-        {
-            return null;
-        }
-
-        return Encoding.Latin1.GetString(data, 4, n).TrimEnd('\0');
-    }
-
-    static byte[] ReadAll(Stream s, int max)
-    {
-        var length = (int)Math.Min(s.Length, max);
-        var buf = new byte[length];
-        var read = 0;
-        while (read < length)
-        {
-            var n = s.Read(buf, read, length - read);
-            if (n <= 0)
-            {
-                break;
-            }
-
-            read += n;
-        }
-        return read == length ? buf : buf[..read];
     }
 }

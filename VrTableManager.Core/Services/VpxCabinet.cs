@@ -1,121 +1,10 @@
-using System.IO.Compression;
 using System.Numerics;
 using System.Text;
 using System.Text.RegularExpressions;
 using OpenMcdf;
+using static VrTableManager.Services.VpxFile;
 
 namespace VrTableManager.Services;
-
-/// <summary>A material from the table (VPX "basic" or "metal").</summary>
-public sealed record VpxMaterial(
-    string Name,
-    uint BaseColour,
-    bool IsMetal,
-    float Roughness,
-    float Opacity,
-    bool OpacityActive
-)
-{
-    /// <summary>VPX COLORREF is 0x00BBGGRR.</summary>
-    public (float R, float G, float B) Rgb =>
-        (
-            (BaseColour & 0xFF) / 255f,
-            ((BaseColour >> 8) & 0xFF) / 255f,
-            ((BaseColour >> 16) & 0xFF) / 255f
-        );
-}
-
-/// <summary>
-/// One cabinet part as a ready-to-draw triangle mesh in lobby space: metres, x right, y up, +z towards
-/// the player, triangles wound so their front faces (Godot's) are the side the normals point to.
-/// </summary>
-public sealed class VpxCabinetPart
-{
-    public string Name { get; init; } = "";
-    public float[] Positions { get; init; } = []; // x,y,z per vertex
-    public float[] Normals { get; init; } = [];
-    public float[] Uvs { get; init; } = []; // u,v per vertex
-    public int[] Indices { get; init; } = [];
-    public string? Image { get; init; }
-    public VpxMaterial? Material { get; init; }
-
-    /// <summary>VPX "disable lighting" (0..1): how much the part lights itself (backglasses, lit art) regardless of the room.</summary>
-    public float SelfLit { get; set; }
-    public int VertexCount => Positions.Length / 3;
-}
-
-/// <summary>A table's own 3D cabinet, in lobby space (floor at y = 0, centred on x = 0, front at z = <see cref="FrontZ"/>).</summary>
-public sealed class VpxCabinetModel
-{
-    public List<VpxCabinetPart> Parts { get; init; } = [];
-
-    /// <summary>Playfield corners in lobby space: back-left, back-right, front-right, front-left.</summary>
-    public Vector3[] PlayfieldCorners { get; init; } = [];
-
-    /// <summary>How far the cabinet was tipped forward to stand level on its legs (radians; see VpxCabinet.LevelingTilt).</summary>
-    public float Tilt { get; init; }
-
-    /// <summary>The playfield's slope, back end up (radians): the table's own slope, as VPX shows it (the legs' <see cref="Tilt"/> when the table names none).</summary>
-    public float PlayfieldSlope =>
-        PlayfieldCorners.Length == 4
-            ? MathF.Atan2(
-                PlayfieldCorners[0].Y - PlayfieldCorners[3].Y,
-                PlayfieldCorners[3].Z - PlayfieldCorners[0].Z
-            )
-            : 0;
-    public float FrontZ { get; init; }
-    public Vector3 Min { get; init; }
-    public Vector3 Max { get; init; }
-
-    /// <summary>Height of the playfield surface at its front edge (for the lockbar-height sanity check).</summary>
-    public float PlayfieldFrontHeight => PlayfieldCorners.Length == 4 ? PlayfieldCorners[3].Y : 0;
-
-    /// <summary>
-    /// The table's own parts standing along its playfield's sides and back (visible, textured, not cabinet parts): the
-    /// inner walls and back board a desktop table draws there (Elvira's "left_rail", "Right_rail", "background"). Same
-    /// space as <see cref="Parts"/>; not part of the cabinet (its bounds and levelling ignore them). The lobby looks
-    /// at them for a table's wall art (RealCabinet.OwnWallsOn).
-    /// </summary>
-    public List<VpxCabinetPart> EdgeParts { get; init; } = [];
-
-    public IEnumerable<string> ImageNames =>
-        Parts
-            .Concat(EdgeParts)
-            .Select(p => p.Image)
-            .OfType<string>()
-            .Distinct(StringComparer.OrdinalIgnoreCase);
-}
-
-/// <summary>
-/// A playfield's heights seen from above (see <see cref="VpxCabinet.HeightMap"/>): <see cref="Heights"/> row by row from the
-/// back, 0 = playfield surface, 1 = <see cref="TopMetres"/> above it.
-/// </summary>
-public sealed record PlayfieldHeightMap(
-    int Width,
-    int Height,
-    float[] Heights,
-    float[] Undersides,
-    int Primitives,
-    Vector2 SizeMetres,
-    float TopMetres
-)
-{
-    /// <summary>Share of the playfield with something standing on it (0..1); near 0 for tables built from walls and ramps.</summary>
-    public float Coverage => Heights.Count(h => h > 0.02f) / (float)Heights.Length;
-}
-
-/// <summary>A primitive as read from the table, before any filtering (also used for diagnostics).</summary>
-public sealed record VpxPrimitiveInfo(
-    string Name,
-    bool Visible,
-    bool Use3DMesh,
-    int Vertices,
-    string? Image,
-    string? Material,
-    string? Group,
-    Vector3 Min,
-    Vector3 Max
-);
 
 /// <summary>
 /// Reads the VR cabinet a table's author built into its .vpx: the 3D "primitives" (cabinet body, side
@@ -213,270 +102,6 @@ public static partial class VpxCabinet
         && !OffVariant.IsMatch(name)
         && !NotGeometry.IsMatch(name)
         && !IsPlayfieldGlass(name);
-
-    // ---- Playfield height map -------------------------------------------------------------
-
-    /// <summary>Tallest thing a height map records above the playfield (VPX units, ≈ 22 cm, about glass height): ramps, toys, back decorations.</summary>
-    public const float HeightMapTop = 400f;
-
-    /// <summary>
-    /// How deep below its top the topmost thing at a spot is taken to reach, at most (VPX units, ≈ 1.6 cm). A ramp
-    /// floor or a plastic is a few millimetres thick, so the playfield shows under it rather than a solid block
-    /// running down to the playfield; a solid toy becomes a shell, dark underneath.
-    /// </summary>
-    public const float HeightMapLayer = 30f;
-
-    /// <summary>
-    /// The table's playfield seen from straight above: for each pixel, how high the topmost visible thing on the
-    /// playfield is there (<see cref="PlayfieldHeightMap.Heights"/>) and where its underside is
-    /// (<see cref="PlayfieldHeightMap.Undersides"/>), so ramps and plastics can be looked under. 0 = the playfield,
-    /// 1 = <see cref="HeightMapTop"/>; rows run from the back of the playfield (top of the picture) to the front,
-    /// like the lobby video. Built from the table's visible 3D primitives, which is how modern tables (VPW's baked
-    /// "BM_" meshes) draw their ramps, plastics and toys, plus VPX's own ramps (wire ramps, flat ramps with walls);
-    /// VPX walls are left out, so older tables built from walls come out mostly flat. Null when the table can't be read. <paramref name="include"/> picks primitives by name (diagnostics).
-    /// </summary>
-    public static PlayfieldHeightMap? HeightMap(
-        string vpxPath,
-        int width = 384,
-        int height = 768,
-        Func<string, bool>? include = null
-    )
-    {
-        try
-        {
-            var t = Read(vpxPath, meshes: true);
-            var pw = t.Right - t.Left;
-            var ph = t.Bottom - t.Top;
-            if (pw <= 0 || ph <= 0)
-            {
-                return null;
-            }
-
-            var meshes = new List<(Vector3[] Px, int[] Idx)>();
-            foreach (var p in t.Prims)
-            {
-                if (
-                    !p.Visible
-                    || !p.Use3DMesh
-                    || p.Verts == null
-                    || p.Indices == null
-                    || p.NumVerts == 0
-                )
-                {
-                    continue;
-                }
-
-                if (
-                    NotGeometry.IsMatch(p.Name)
-                    || IsPlayfieldGlass(p.Name)
-                    || HeightMapSkip.IsMatch(p.Name)
-                )
-                {
-                    continue;
-                }
-
-                if (SpaceOf(p.Group, t) != 0)
-                {
-                    continue; // cabinet / room space
-                }
-
-                if (include != null && !include(p.Name))
-                {
-                    continue;
-                }
-
-                var m = FullMatrix(p, t);
-                var px = new Vector3[p.NumVerts];
-                for (var i = 0; i < p.NumVerts; i++)
-                {
-                    var v = Vector3.Transform(
-                        new Vector3(p.Verts[i * 8], p.Verts[i * 8 + 1], p.Verts[i * 8 + 2]),
-                        m
-                    );
-                    px[i] = new Vector3(
-                        (v.X - t.Left) / pw * width,
-                        (v.Y - t.Top) / ph * height,
-                        v.Z
-                    );
-                }
-                meshes.Add((px, p.Indices));
-            }
-            // VPX's own ramps (JAWS's wire ramps): many tables draw some of theirs this way rather than as primitives.
-            foreach (var r in t.Ramps)
-            {
-                if (
-                    HeightMapSkip.IsMatch(r.Name)
-                    || SpaceOf(r.Group, t) != 0
-                    || (include != null && !include(r.Name))
-                )
-                {
-                    continue;
-                }
-
-                var tris = RampTriangles(
-                    r,
-                    v => new Vector2((v.X - t.Left) / pw * width, (v.Y - t.Top) / ph * height),
-                    width / pw
-                );
-                if (tris.Count > 0)
-                {
-                    meshes.Add((tris.ToArray(), Enumerable.Range(0, tris.Count).ToArray()));
-                }
-            }
-            // First the tops, then (knowing them) the undersides of whatever is on top.
-            var top = new float[width * height];
-            var used = 0;
-            foreach (var (px, idx) in meshes)
-            {
-                var drew = false;
-                for (var i = 0; i + 2 < idx.Length; i += 3)
-                {
-                    drew |= Raster(
-                        top,
-                        null,
-                        width,
-                        height,
-                        px[idx[i]],
-                        px[idx[i + 1]],
-                        px[idx[i + 2]]
-                    );
-                }
-
-                if (drew)
-                {
-                    used++;
-                }
-            }
-            var under = (float[])top.Clone();
-            foreach (var (px, idx) in meshes)
-            {
-                for (var i = 0; i + 2 < idx.Length; i += 3)
-                {
-                    Raster(top, under, width, height, px[idx[i]], px[idx[i + 1]], px[idx[i + 2]]);
-                }
-            }
-
-            for (var i = 0; i < top.Length; i++)
-            {
-                top[i] = Math.Clamp(top[i] / HeightMapTop, 0f, 1f);
-                under[i] = Math.Clamp(under[i] / HeightMapTop, 0f, top[i]);
-            }
-            return new PlayfieldHeightMap(
-                width,
-                height,
-                top,
-                under,
-                used,
-                new Vector2(pw * VpuToMetres, ph * VpuToMetres),
-                HeightMapTop * VpuToMetres
-            );
-        }
-        catch
-        {
-            return null;
-        }
-    }
-
-    // Cabinet body, glass and the room never stand on the playfield; the apron does, and stays.
-    static readonly Regex HeightMapSkip = new(
-        @"pincab|cabinet|^cab|blade|siderail|side_?rail|lockdown|lockbar|backbox|backglass|room|floor|ceiling|glass|reflect|shadow",
-        RegexOptions.IgnoreCase
-    );
-
-    /// <summary>
-    /// Draws one triangle into the height map. With <paramref name="under"/> null it keeps the highest point per pixel
-    /// in <paramref name="top"/>; otherwise it keeps in <paramref name="under"/> the lowest point that still belongs
-    /// to the top layer (within <see cref="HeightMapLayer"/> of the top). True when it changed any pixel.
-    /// </summary>
-    static bool Raster(float[] top, float[]? under, int w, int h, Vector3 a, Vector3 b, Vector3 c)
-    {
-        // Entirely above what's recorded (a backbox, a topper): not playfield.
-        if (a.Z > HeightMapTop * 1.5f && b.Z > HeightMapTop * 1.5f && c.Z > HeightMapTop * 1.5f)
-        {
-            return false;
-        }
-
-        var minX = Math.Max(0, (int)MathF.Floor(MathF.Min(a.X, MathF.Min(b.X, c.X))));
-        var maxX = Math.Min(w - 1, (int)MathF.Ceiling(MathF.Max(a.X, MathF.Max(b.X, c.X))));
-        var minY = Math.Max(0, (int)MathF.Floor(MathF.Min(a.Y, MathF.Min(b.Y, c.Y))));
-        var maxY = Math.Min(h - 1, (int)MathF.Ceiling(MathF.Max(a.Y, MathF.Max(b.Y, c.Y))));
-        if (minX > maxX || minY > maxY)
-        {
-            return false;
-        }
-
-        var area = (b.X - a.X) * (c.Y - a.Y) - (b.Y - a.Y) * (c.X - a.X);
-        var any = false;
-
-        bool Put(int i, float zHigh, float zLow)
-        {
-            if (under == null)
-            {
-                if (zHigh <= top[i])
-                {
-                    return false;
-                }
-
-                top[i] = zHigh;
-                return true;
-            }
-            var layer = top[i] - HeightMapLayer;
-            if (zHigh < layer)
-            {
-                return false;
-            }
-
-            var z = MathF.Max(zLow, layer);
-            if (z >= under[i])
-            {
-                return false;
-            }
-
-            under[i] = z;
-            return true;
-        }
-
-        if (MathF.Abs(area) < 1e-6f)
-        {
-            // Seen edge-on (a wall's side): it marks the pixels it passes over, from its top edge down.
-            if (maxX - minX > 2 && maxY - minY > 2)
-            {
-                return false;
-            }
-
-            var zHigh = MathF.Max(a.Z, MathF.Max(b.Z, c.Z));
-            var zLow = MathF.Min(a.Z, MathF.Min(b.Z, c.Z));
-            for (var y = minY; y <= maxY; y++)
-            {
-                for (var x = minX; x <= maxX; x++)
-                {
-                    any |= Put(y * w + x, zHigh, zLow);
-                }
-            }
-
-            return any;
-        }
-        for (var y = minY; y <= maxY; y++)
-        {
-            for (var x = minX; x <= maxX; x++)
-            {
-                float sx = x + 0.5f,
-                    sy = y + 0.5f;
-                var w0 = ((b.X - sx) * (c.Y - sy) - (b.Y - sy) * (c.X - sx)) / area;
-                var w1 = ((c.X - sx) * (a.Y - sy) - (c.Y - sy) * (a.X - sx)) / area;
-                var w2 = 1 - w0 - w1;
-                if (w0 < -1e-4f || w1 < -1e-4f || w2 < -1e-4f)
-                {
-                    continue;
-                }
-
-                var z = w0 * a.Z + w1 * b.Z + w2 * c.Z;
-                any |= Put(y * w + x, z, z);
-            }
-        }
-
-        return any;
-    }
 
     // ---- Reading ---------------------------------------------------------------------
 
@@ -584,31 +209,20 @@ public static partial class VpxCabinet
     public static List<VpxPrimitiveInfo> ListPrimitives(string vpxPath)
     {
         var t = Read(vpxPath, meshes: true);
-        return t
-            .Prims.Select(p =>
-            {
-                var (min, max) = Bounds(p, t);
-                return new VpxPrimitiveInfo(
-                    p.Name,
-                    p.Visible,
-                    p.Use3DMesh,
-                    p.NumVerts,
-                    p.Image,
-                    p.Material,
-                    p.Group,
-                    min,
-                    max
-                );
-            })
-            .ToList();
+        return Describe(t.Prims, t);
     }
 
     /// <summary>The table's VPX walls with visible sides (as <see cref="ReadWall"/> builds them), for diagnostics and tests.</summary>
     public static List<VpxPrimitiveInfo> ListWalls(string vpxPath)
     {
         var t = Read(vpxPath, meshes: true);
-        return t
-            .Walls.Select(p =>
+        return Describe(t.Walls, t);
+    }
+
+    static List<VpxPrimitiveInfo> Describe(List<Prim> prims, TableData t)
+    {
+        return prims
+            .Select(p =>
             {
                 var (min, max) = Bounds(p, t);
                 return new VpxPrimitiveInfo(
@@ -2280,18 +1894,8 @@ public static partial class VpxCabinet
         var sideVisible = true;
         var pts = new List<(Vector2 P, bool Smooth, bool Auto, float Tex)>();
         var inPoint = false;
-        var pos = 4;
-        while (pos + 8 <= buf.Length)
+        foreach (var (tag, d) in Fields(buf, 4))
         {
-            var len = BitConverter.ToInt32(buf, pos);
-            if (len < 4 || len > buf.Length - pos - 4) // written so a huge length can't overflow
-            {
-                break;
-            }
-
-            var tag = Encoding.ASCII.GetString(buf, pos + 4, 4);
-            var d = buf.AsSpan(pos + 8, len - 4).ToArray();
-            pos += 4 + len;
             if (tag == "DPNT")
             {
                 pts.Add((Vector2.Zero, false, true, 0));
@@ -2478,18 +2082,8 @@ public static partial class VpxCabinet
         var r = new Ramp();
         var visible = true;
         var inPoint = false;
-        var pos = 4;
-        while (pos + 8 <= buf.Length)
+        foreach (var (tag, d) in Fields(buf, 4))
         {
-            var len = BitConverter.ToInt32(buf, pos);
-            if (len < 4 || len > buf.Length - pos - 4)
-            {
-                break;
-            }
-
-            var tag = Encoding.ASCII.GetString(buf, pos + 4, 4);
-            var d = buf.AsSpan(pos + 8, len - 4).ToArray();
-            pos += 4 + len;
             if (tag == "DPNT")
             {
                 r.Points.Add((Vector3.Zero, false));
@@ -2885,113 +2479,5 @@ public static partial class VpxCabinet
             p.Indices = null;
         }
         return p;
-    }
-
-    static byte[] Inflate(byte[] data, int expected)
-    {
-        using var z = new ZLibStream(new MemoryStream(data), CompressionMode.Decompress);
-        var outBuf = new byte[expected];
-        var read = 0;
-        while (read < expected)
-        {
-            var n = z.Read(outBuf, read, expected - read);
-            if (n <= 0)
-            {
-                break;
-            }
-
-            read += n;
-        }
-        return read == expected ? outBuf : outBuf[..read];
-    }
-
-    // ---- BIFF helpers ---------------------------------------------------------------
-
-    /// <summary>[int32 length][4-char tag][length-4 bytes] records, starting at <paramref name="start"/>.</summary>
-    static IEnumerable<(string Tag, byte[] Data)> Records(byte[] buf, int start)
-    {
-        var pos = start;
-        while (pos + 8 <= buf.Length)
-        {
-            var len = BitConverter.ToInt32(buf, pos);
-            if (len < 4 || len > buf.Length - pos - 4) // written so a huge length can't overflow
-            {
-                yield break;
-            }
-
-            var tag = Encoding.ASCII.GetString(buf, pos + 4, 4);
-            var data = new byte[len - 4];
-            Buffer.BlockCopy(buf, pos + 8, data, 0, data.Length);
-            yield return (tag, data);
-            if (tag == "ENDB")
-            {
-                yield break;
-            }
-
-            pos += 4 + len;
-        }
-    }
-
-    static float F(byte[] d) => d.Length >= 4 ? BitConverter.ToSingle(d, 0) : 0;
-
-    static int I(byte[] d) => d.Length >= 4 ? BitConverter.ToInt32(d, 0) : 0;
-
-    static Vector3 V3(byte[] d) =>
-        d.Length >= 12
-            ? new Vector3(
-                BitConverter.ToSingle(d, 0),
-                BitConverter.ToSingle(d, 4),
-                BitConverter.ToSingle(d, 8)
-            )
-            : Vector3.Zero;
-
-    static string? Str(byte[] d)
-    {
-        if (d.Length < 4)
-        {
-            return null;
-        }
-
-        var n = BitConverter.ToInt32(d, 0);
-        return n < 0 || 4 + n > d.Length ? null : Encoding.Latin1.GetString(d, 4, n).TrimEnd('\0');
-    }
-
-    static string? WStr(byte[] d)
-    {
-        if (d.Length < 4)
-        {
-            return null;
-        }
-
-        var n = BitConverter.ToInt32(d, 0);
-        // Wide strings store their length in bytes in older files and in characters in newer ones; accept both.
-        if (n >= 0 && 4 + n * 2 <= d.Length)
-        {
-            return Encoding.Unicode.GetString(d, 4, n * 2).TrimEnd('\0');
-        }
-
-        if (n >= 0 && 4 + n <= d.Length)
-        {
-            return Encoding.Unicode.GetString(d, 4, n & ~1).TrimEnd('\0');
-        }
-
-        return null;
-    }
-
-    static byte[] ReadAll(Stream s)
-    {
-        var buf = new byte[s.Length];
-        var read = 0;
-        while (read < buf.Length)
-        {
-            var n = s.Read(buf, read, buf.Length - read);
-            if (n <= 0)
-            {
-                break;
-            }
-
-            read += n;
-        }
-        return buf;
     }
 }

@@ -153,13 +153,8 @@ public static class VrFit
         VpxIniLayers.SetOverrides(vrIni, "PlayerVR", vr);
     }
 
-    /// <summary>
-    /// For leaving VR placement to VPX (<see cref="AppSettings.VrFitByVpx"/>): clears the values a saved fit wrote into
-    /// the VR settings file (lockbar height and width, eye position, and the override switches newer VPX builds read),
-    /// so your own VPinballX.ini's or VPX's defaults apply. Where VPX saved the table during play is left alone.
-    /// </summary>
-    public static void Clear(string vrIni)
-    {
+    /// <summary>Blanks the lockbar and eye values in the "Player" section of the VR settings file.</summary>
+    static void ClearLockbarAndEyes(string vrIni) =>
         VpxIniLayers.SetOverrides(
             vrIni,
             "Player",
@@ -170,6 +165,15 @@ public static class VrFit
                 ("ScreenPlayerY", ""),
             ]
         );
+
+    /// <summary>
+    /// For leaving VR placement to VPX (<see cref="AppSettings.VrFitByVpx"/>): clears the values a saved fit wrote into
+    /// the VR settings file (lockbar height and width, eye position, and the override switches newer VPX builds read),
+    /// so your own VPinballX.ini's or VPX's defaults apply. Where VPX saved the table during play is left alone.
+    /// </summary>
+    public static void Clear(string vrIni)
+    {
+        ClearLockbarAndEyes(vrIni);
         VpxIniLayers.SetOverrides(
             vrIni,
             "PlayerVR",
@@ -184,16 +188,7 @@ public static class VrFit
     /// </summary>
     public static void Reset(string vrIni)
     {
-        VpxIniLayers.SetOverrides(
-            vrIni,
-            "Player",
-            [
-                ("LockbarHeight", ""),
-                ("LockbarWidth", ""),
-                ("ScreenPlayerX", ""),
-                ("ScreenPlayerY", ""),
-            ]
-        );
+        ClearLockbarAndEyes(vrIni);
         VpxIniLayers.SetOverrides(
             vrIni,
             "PlayerVR",
