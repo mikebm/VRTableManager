@@ -226,17 +226,17 @@ end
 
 -- A cabinet actor's outer mesh: its parts are logged, as their names differ between cabinets.
 local function shell_of(actor)
-    local owner, found, listed = full_name(actor), nil, {}
+    local owner, found, exact, listed = full_name(actor), nil, false, {}
     for _, component in ipairs(objects_of("Class /Script/Engine.StaticMeshComponent")) do
         if try(function() return full_name(component:get_outer()) end) == owner then
             local name = try(function() return component:get_fname():to_string() end) or "?"
             local mesh = try(function() return component.StaticMesh end)
             listed[#listed + 1] = name .. " = " .. full_name(mesh)
-            if mesh and not name:find("Inside") and not name:find("Lamps") and not name:find("Playfield") then
-                found = found or component
-                if name:find("Cabinet") then
-                    found = component
-                end
+            -- The liner inside is spelt "Inside" or "inside", depending on the table.
+            local lower = name:lower()
+            if mesh and not lower:find("inside") and not lower:find("lamps") and not lower:find("playfield")
+                and not exact and (not found or name:find("Cabinet")) then
+                found, exact = component, name == "Cabinet"
             end
         end
     end
@@ -281,7 +281,6 @@ local function intro_cabinet(game_folder, playfield, walls, live)
     for index, material in pairs(materials or {}) do
         glass[index] = full_name(material):find("Glass", 1, true) ~= nil
     end
-    local dressed_mesh = live and try(function() return live.StaticMesh end)
     if dressed_mesh then
         mesh, from = dressed_mesh, "the dressed " .. full_name(live)
         local named
@@ -309,7 +308,7 @@ local function intro_cabinet(game_folder, playfield, walls, live)
     local at = {
         middle.x,
         middle.y - (INSIDE_Y * long * math.cos(turn) - INSIDE_Z * math.sin(turn)),
-        playfield.z - INSIDE_Z * math.cos(turn) - 1.0,
+        playfield.z - INSIDE_Z * math.cos(turn) - 0.35, -- high enough to hide the table's own rails
     }
     if not spawn(mesh, materials, at, { wide, long, 1 }, 0, -SLOPE, glass) then
         return false
@@ -544,6 +543,22 @@ uevr.sdk.callbacks.on_pre_engine_tick(function()
     end
 end)
 
+-- The long parts of a table, with where they are: its own rails are among them, and tables name them
+-- differently ("VRTM long part:").
+local function list_long_parts(map)
+    local count = 0
+    for _, component in ipairs(objects_of("Class /Script/Engine.StaticMeshComponent")) do
+        local name = full_name(component)
+        local box = count < 80 and name:find(map, 1, true) and name:find(".PersistentLevel.", 1, true)
+            and try(function() return world_box(component) end)
+        if box and box.ey > 30 then
+            count = count + 1
+            log(string.format("VRTM long part: %s at %.0f, %.0f, %.0f half %.0f, %.0f, %.0f",
+                name:match("%.PersistentLevel%.(.*)$") or name, box.x, box.y, box.z, box.ex, box.ey, box.ez))
+        end
+    end
+end
+
 local function build(map)
     local parts = named_parts(map)
     local playfield = parts.playfield_obj and world_box(parts.playfield_obj)
@@ -555,6 +570,7 @@ local function build(map)
         playfield = { x = shell.x, y = shell.y, z = shell.z - shell.ez }
     end
     VRTM_stand = { playfield.x, playfield.y + 129.0, playfield.z + 58.0 }
+    try(function() list_long_parts(map) end)
     local head = parts.backbox and world_box(parts.backbox)
     say(string.format("playfield middle %.0f, %.0f, %.0f", playfield.x, playfield.y, playfield.z))
 
