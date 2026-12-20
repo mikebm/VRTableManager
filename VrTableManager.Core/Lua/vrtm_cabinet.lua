@@ -252,6 +252,7 @@ local function materials_of(component)
         named[index] = full_name(materials[index]) .. " " .. (parent and full_name(parent) or "")
         -- A material made while the game runs: where a table's artwork goes.
         artwork = artwork or named[index]:find("MaterialInstanceDynamic", 1, true) ~= nil
+            or named[index]:find("/Game/Tables/", 1, true) ~= nil
     end
     return materials, named, artwork
 end
@@ -296,25 +297,39 @@ local function intro_cabinet(game_folder, playfield, walls, live)
     if not mesh then
         return false
     end
+    -- A table with a cabinet shape of its own: where the inside of the intro cabinet is, scaled to this one's size.
+    local inside_y, inside_z, inside_wide, inside_long, window_along, window_up = INSIDE_Y, INSIDE_Z, INSIDE_WIDE,
+        INSIDE_LONG, 49.4, 130.0
+    local origin, extent = mesh_bounds(mesh)
+    if extent and origin then
+        say(string.format("the cabinet mesh is %.0f x %.0f x %.0f, middle at %.0f, %.0f, %.0f", extent.x * 2,
+            extent.y * 2, extent.z * 2, origin.x, origin.y, origin.z))
+        local across, lengthwise = extent.x / 38.0, extent.y / 75.0
+        if math.abs(across - 1) > 0.03 or math.abs(lengthwise - 1) > 0.03 then
+            inside_y, inside_z = INSIDE_Y + (origin.y - 4.0), INSIDE_Z + (origin.z - 96.0)
+            inside_wide, inside_long = INSIDE_WIDE * across, INSIDE_LONG * lengthwise
+            window_along, window_up = 49.4 * lengthwise, 130.0 + (origin.z - 96.0)
+        end
+    end
     -- Stretched to take the table's own walls, which are a little wider and longer than the intro cabinet's.
     local wide, long = 1.0, 1.0
     local middle = playfield
     if walls then
-        wide = walls.wide and math.max(0.95, (walls.wide + 4) / INSIDE_WIDE) or 1.0
-        long = math.max(1.0, (walls.ey * 2 + 3) / INSIDE_LONG)
+        wide = walls.wide and math.max(0.95, (walls.wide + 4) / inside_wide) or 1.0
+        long = math.max(1.0, (walls.ey * 2 + 3) / inside_long)
         middle = { x = walls.x or playfield.x, y = walls.y }
     end
     local turn = math.rad(SLOPE)
     local at = {
         middle.x,
-        middle.y - (INSIDE_Y * long * math.cos(turn) - INSIDE_Z * math.sin(turn)),
-        playfield.z - INSIDE_Z * math.cos(turn) - 0.35, -- high enough to hide the table's own rails
+        middle.y - (inside_y * long * math.cos(turn) - inside_z * math.sin(turn)),
+        playfield.z - inside_z * math.cos(turn) - 0.35, -- high enough to hide the table's own rails
     }
     if not spawn(mesh, materials, at, { wide, long, 1 }, 0, -SLOPE, glass) then
         return false
     end
     -- The window's middle on the cabinet: along it, and up it.
-    local along, up = -49.4 * long, 130.0
+    local along, up = -window_along * long, window_up
     window = {
         x = at[1] - 0.1,
         y = at[2] + along * math.cos(turn) - up * math.sin(turn),
