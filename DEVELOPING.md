@@ -27,15 +27,25 @@ Open the manager once before the lobby. It saves where its exe is, and the lobby
 
 ## Tests
 
+All tests of both apps (xUnit):
+
 ```powershell
-dotnet run --project SmokeTest
+dotnet test SmokeTest
 ```
+
+One test class, or tests by name:
+
+```powershell
+dotnet test SmokeTest --filter "FullyQualifiedName~PupPackTests"
+```
+
+The VR lobby's own self-test:
 
 ```powershell
 godot --headless --path VrLobby -- --selftest
 ```
 
-SmokeTest leaves GitHub alone by default: it uses the catalog the app saved (downloading it only when there's none), and the checks against GitHub's API run only with `VRTM_LIVE=1`, which is set by `scripts/release.ps1`. GitHub allows 60 unauthenticated API calls an hour per address, and the app itself needs some of those. Checks against real VPX tables are skipped by default; set `VRTM_TEST_TABLES_DIR` to a table folder to run them explicitly.
+The tests leave GitHub alone by default: they use the catalog the app saved (downloading it only when there's none), and the checks against GitHub's API are reported as skipped unless `VRTM_LIVE=1` is set, which is set by `scripts/release.ps1`. GitHub allows 60 unauthenticated API calls an hour per address, and the app itself needs some of those. Checks against real VPX tables are skipped by default; set `VRTM_TEST_TABLES_DIR` to a table folder to run them explicitly. The tests change global state, so they run one at a time.
 
 ## Projects
 
@@ -44,7 +54,7 @@ SmokeTest leaves GitHub alone by default: it uses the catalog the app saved (dow
 | [VrTableManager](VrTableManager/README.md) | The Avalonia desktop app: browsing, installing, setup and launching. |
 | [VrTableManager.Core](VrTableManager.Core/VrTableManager.Core.csproj) | Everything that isn't UI: models, installs, engines, play tracking and the lobby's logic. The lobby uses it too. |
 | [VrLobby](VrLobby/README.md) | The Godot C# VR lobby. |
-| [SmokeTest](SmokeTest/SmokeTest.csproj) | Console checks for both apps. |
+| [SmokeTest](SmokeTest/SmokeTest.csproj) | xUnit tests for both apps. |
 | [tools/IconGen](tools/IconGen/IconGen.csproj) | Makes the app icon. |
 
 [VrLobby/CABINETS.md](VrLobby/CABINETS.md) explains how the lobby reads a table's cabinet, picks its art, builds the playfield's depth and picks its 3D toys.
@@ -78,6 +88,6 @@ From source, the manager starts the lobby in the Godot editor it downloads to `%
 .\scripts\release.ps1 -Version 1.0.0              # also tag v1.0.0 and create the GitHub release
 ```
 
-It runs SmokeTest, publishes the manager for win-x64 with a .NET laid out beside it (`host`, `shared`), exports the VR lobby with the `Windows` preset into `VrLobby\bin` to run on that same .NET (so players don't need .NET or Godot), and attaches `VrTableManager-<version>-win-x64.zip` and its `.sha256` to the release with GitHub's generated change list. The export needs Godot's .NET export templates installed. The working tree has to be clean and pushed. Other options: `-Draft`, `-Prerelease`, `-Notes "…"` or `-NotesFile notes.md`, `-SkipTests`, `-Repo owner/name`.
+It runs the tests (`dotnet test SmokeTest`), publishes the manager for win-x64 with a .NET laid out beside it (`host`, `shared`), exports the VR lobby with the `Windows` preset into `VrLobby\bin` to run on that same .NET (so players don't need .NET or Godot), and attaches `VrTableManager-<version>-win-x64.zip` and its `.sha256` to the release with GitHub's generated change list. The export needs Godot's .NET export templates installed. The working tree has to be clean and pushed. Other options: `-Draft`, `-Prerelease`, `-Notes "…"` or `-NotesFile notes.md`, `-SkipTests`, `-Repo owner/name`.
 
 For GitHub it uses `GITHUB_TOKEN` or `GH_TOKEN` if set, then the GitHub CLI's sign-in, then the credential Git already has for github.com. The token needs `contents: write` on the repo.

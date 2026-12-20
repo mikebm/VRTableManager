@@ -4,7 +4,7 @@
 
 .DESCRIPTION
   1. Checks the working tree is clean, HEAD is pushed and the tag is new.
-  2. Runs the smoke test (skip with -SkipTests).
+  2. Runs the tests (skip with -SkipTests).
   3. Publishes the manager for win-x64 with .NET beside it, laid out like a .NET install (host, shared), so no .NET
      install is needed to run it.
   4. Exports the VR lobby with Godot next to the app (VrTableManager\VrLobby\bin\VrLobby.exe), running on that same
@@ -86,11 +86,11 @@ Write-Host "Releasing $tag of $Repo from $branch @ $($commit.Substring(0,7))"
 # ---- Tests ----------------------------------------------------------------------------------
 
 if (-not $SkipTests) {
-    Step "Running the smoke test"
+    Step "Running the tests"
     # Releases also run the live GitHub checks; everyday runs leave GitHub alone (it allows 60 calls an hour).
     $env:VRTM_LIVE = '1'
     try {
-        Run dotnet @('run', '--project', (Join-Path $root 'SmokeTest'), '-c', 'Release')
+        Run dotnet @('test', (Join-Path $root 'SmokeTest'), '-c', 'Release')
     }
     finally {
         Remove-Item Env:VRTM_LIVE -ErrorAction SilentlyContinue
