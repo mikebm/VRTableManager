@@ -53,7 +53,7 @@ In the menus you can also point a controller at the game's screen and use it as 
 
 The Meta button on the right controller belongs to the headset and does nothing in the game. Virtual Desktop or SteamVR may also use the Menu button for themselves; if holding it does nothing, use the left stick.
 
-To move the camera, hold the left **Menu** button, or hold the **left stick clicked in** for half a second, and:
+To move the camera, hold the **left stick clicked in** for half a second to start placing (do it again to stop), or hold the left **Menu** button, and:
 
 | Press | What it does |
 |---|---|
@@ -109,7 +109,7 @@ The script looks inside the game's objects, which can bring on the startup crash
 
 ## Missing legs, cabinet and backbox
 
-Tables in these games are built to be seen by their own camera, and in a headset parts are missing. The app can't add them yet. **Diagnostics: list what the game has loaded** installs `vrtm_inventory.lua`, to find out what there is to work with. For now it also installs `vrtm_cabinet.lua`, which is being tried out: a few seconds into a table it puts the intro room's cabinet for that table round it, or builds a frame the same size if that does not load. On a table, Y (Triangle) switches which of the table's own side walls show. With table detection on, it lists each new screen by itself after 10 seconds there, up to 4 a session. It can also be asked: hold **Back** on a gamepad and press:
+Tables in these games are built to be seen by their own camera, and in a headset parts are missing. The app can't add them yet. **Diagnostics: list what the game has loaded** installs `vrtm_inventory.lua`, to find out what there is to work with. For now it also installs `vrtm_cabinet.lua`, which is being tried out: a few seconds into a table it puts the intro room's cabinet for that table round it, or builds a frame the same size if that does not load. On a table, Y (Triangle) starts and stops adjusting the score display in the backbox: the right stick moves it, the left stick up and down sizes it. With table detection on, it lists each new screen by itself after 10 seconds there, up to 4 a session. It can also be asked: hold **Back** on a gamepad and press:
 
 | Button | What it does |
 |---|---|

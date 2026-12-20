@@ -12,7 +12,7 @@ local AGAIN, GIVE_UP = 0.5, 10.0 -- between looks while they aren't there yet, a
 
 -- The intro room cabinet, in cm from the floor under its middle: its playfield slopes down towards the player,
 -- and this point of it (near the middle) is what goes on the table's flat playfield.
-local SLOPE = 6.5 -- degrees
+local SLOPE = 4.0 -- degrees turned to level it; less than its 6.5 keeps the back rail and backbox higher
 local INSIDE_Y, INSIDE_Z = 3.0, 83.0
 local INSIDE_WIDE, INSIDE_LONG = 66.0, 126.0 -- the room between its walls
 local WIDE, LONG, TOP = 76.0, 150.0, 192.0
@@ -314,7 +314,13 @@ local function intro_cabinet(game_folder, playfield, walls, live)
     if not spawn(mesh, materials, at, { wide, long, 1 }, 0, -SLOPE, glass) then
         return false
     end
-    window = { x = at[1] - 0.1, y = at[2] - 62.0 * long, z = at[3] + 121.4 }
+    -- The window's middle on the cabinet: along it, and up it.
+    local along, up = -49.4 * long, 130.0
+    window = {
+        x = at[1] - 0.1,
+        y = at[2] + along * math.cos(turn) - up * math.sin(turn),
+        z = at[3] + up * math.cos(turn) + along * math.sin(turn),
+    }
     say(string.format("placed %s at %.0f, %.0f, %.0f, stretched %.2f x %.2f", from, at[1], at[2], at[3], wide, long))
     return true
 end
@@ -456,17 +462,28 @@ local SIDES = {
     { "neither", { "cabinet", "cabinet_sidewall_left", "cabinet_sidewall_right" } },
 }
 local WINDOW_WIDE, WINDOW_TALL = 33.0, 8.3 -- cm
-local STYLES = {
-    { "cut out where the image is empty", "Widget3DPassThrough_Masked", 2 },
-    { "see-through where the image is empty", "Widget3DPassThrough_Translucent", 2 },
-    { "solid, double size", "Widget3DPassThrough_Opaque", 2 },
-    { "solid, the whole image in the window", "Widget3DPassThrough_Opaque", 1 },
-}
-local style, surfaces = 1, {}
+local TIMES = 2 -- the display is the image's top left quarter
+local moved_right, moved_up, size, adjusting, centre = 0.0, 0.0, 1.0, false, nil
+local surface
 
-local function show_style()
-    for index, actor in pairs(surfaces) do
-        try(function() actor:SetActorHiddenInGame(index ~= style) end)
+-- Where the surface goes and how big: the window's top left corner stays put as it's sized.
+local function surface_place()
+    local wide, tall = WINDOW_WIDE * size, WINDOW_TALL * size
+    local right = moved_right - WINDOW_WIDE / 2 + wide * TIMES / 2
+    local down = -moved_up - WINDOW_TALL / 2 + tall * TIMES / 2
+    return Vector3f.new(centre.x + right, centre.y + down * math.sin(math.rad(SLOPE)), centre.z - down),
+        Vector3f.new(wide * TIMES / 100.0, tall * TIMES / 100.0, 1.0)
+end
+
+local function move_surface()
+    local location, scale = surface_place()
+    local ok, problem = pcall(function()
+        surface:K2_SetActorLocation(location, false, StructObject.new(find("ScriptStruct /Script/Engine.HitResult")),
+            true)
+        surface:SetActorScale3D(scale)
+    end)
+    if not ok then
+        log("VRTM dmd: couldn't move it: " .. tostring(problem))
     end
 end
 
@@ -485,22 +502,46 @@ local function show_sides()
     end
 end
 
+local pull = { x = 0, y = 0, grow = 0 } -- the sticks, while adjusting
+
 uevr.sdk.callbacks.on_xinput_get_state(function(retval, user_index, state)
     if user_index ~= 0 then
         return
     end
     local Y = 0x8000
-    local now = shown_parts ~= nil and (state.Gamepad.wButtons & Y) ~= 0
-    if now then
-        -- The game uses Y to change its camera view, which the steady camera overrules anyway.
-        state.Gamepad.wButtons = state.Gamepad.wButtons & ~Y
-    end
-    if now and not pressed then
-        style = style % #STYLES + 1
-        show_style()
-        log("VRTM dmd: style " .. style .. ", " .. STYLES[style][1])
+    local pad = state.Gamepad
+    local now = shown_parts ~= nil and (pad.wButtons & Y) ~= 0
+    if now and not pressed and surface then
+        adjusting = not adjusting
+        log(string.format("VRTM dmd: %s, right %.1f, up %.1f, size %.2f", adjusting and "adjusting" or "kept",
+            moved_right, moved_up, size))
     end
     pressed = now
+    if now then
+        -- The game uses Y to change its camera view, which the steady camera overrules anyway.
+        pad.wButtons = pad.wButtons & ~Y
+    end
+    if adjusting then
+        local function axis(value)
+            value = (value or 0) / 32767
+            return math.abs(value) > 0.3 and value or 0
+        end
+        pull.x, pull.y, pull.grow = axis(pad.sThumbRX), axis(pad.sThumbRY), axis(pad.sThumbLY)
+        pad.sThumbRX, pad.sThumbRY, pad.sThumbLX, pad.sThumbLY, pad.wButtons = 0, 0, 0, 0, 0
+    end
+end)
+
+local last_tick = 0
+uevr.sdk.callbacks.on_pre_engine_tick(function()
+    local now = os.clock()
+    local step = math.min(now - last_tick, 0.1)
+    last_tick = now
+    if adjusting and surface and (pull.x ~= 0 or pull.y ~= 0 or pull.grow ~= 0) then
+        moved_right = moved_right + pull.x * 8.0 * step -- cm a second
+        moved_up = moved_up + pull.y * 8.0 * step
+        size = math.max(0.5, math.min(2.0, size + pull.grow * 0.3 * step))
+        move_surface()
+    end
 end)
 
 local function build(map)
@@ -513,6 +554,7 @@ local function build(map)
         end
         playfield = { x = shell.x, y = shell.y, z = shell.z - shell.ez }
     end
+    VRTM_stand = { playfield.x, playfield.y + 129.0, playfield.z + 58.0 }
     local head = parts.backbox and world_box(parts.backbox)
     say(string.format("playfield middle %.0f, %.0f, %.0f", playfield.x, playfield.y, playfield.z))
 
@@ -639,41 +681,37 @@ local function score_display(at)
         log("VRTM dmd: nothing to show it with")
         return
     end
+    local plain = load("Material", "/Engine/EngineMaterials/Widget3DPassThrough_Translucent")
+    if not plain then
+        return
+    end
     local world = uevr.api:get_engine().GameViewport.World
     local statics = find("Class /Script/Engine.GameplayStatics"):get_class_default_object()
-    surfaces = {}
-    for index, choice in ipairs(STYLES) do
-        local plain = load("Material", "/Engine/EngineMaterials/" .. choice[2])
-        if plain then
-            -- The window's top left corner stays put; a double surface reaches right and down from it.
-            local times = choice[3]
-            local right, down = WINDOW_WIDE * (times - 1) / 2, WINDOW_TALL * (times - 1) / 2
-            local transform = StructObject.new(find("ScriptStruct /Script/CoreUObject.Transform"))
-            transform.Translation = Vector3f.new(at.x + right, at.y + down * math.sin(math.rad(SLOPE)), at.z - down)
-            -- Stood up to face the player, leaning back with the backbox.
-            local roll = math.rad(SLOPE - 90) / 2
-            transform.Rotation.X = math.sin(roll)
-            transform.Rotation.W = math.cos(roll)
-            transform.Scale3D = Vector3f.new(WINDOW_WIDE * times / 100.0, WINDOW_TALL * times / 100.0, 1.0)
+    centre = at
+    local location, scale = surface_place()
+    local transform = StructObject.new(find("ScriptStruct /Script/CoreUObject.Transform"))
+    transform.Translation = location
+    -- Stood up to face the player, leaning back with the backbox.
+    local roll = math.rad(SLOPE - 90) / 2
+    transform.Rotation.X = math.sin(roll)
+    transform.Rotation.W = math.cos(roll)
+    transform.Scale3D = scale
 
-            local actor = statics:BeginDeferredActorSpawnFromClass(world,
-                find("Class /Script/Engine.StaticMeshActor"), transform, 1, nil)
-            local component = actor.StaticMeshComponent
-            component:SetMobility(2)
-            component:SetStaticMesh(surface_mesh)
-            local material = component:CreateDynamicMaterialInstance(0, plain, "None")
-            material:SetTextureParameterValue("SlateUI", image)
-            local white = StructObject.new(find("ScriptStruct /Script/CoreUObject.LinearColor"))
-            white.R, white.G, white.B, white.A = 1.0, 1.0, 1.0, 1.0
-            material:SetVectorParameterValue("TintColorAndOpacity", white)
-            try(function() material:SetScalarParameterValue("OpacityFromTexture", 1.0) end)
-            try(function() component:SetCollisionEnabled(0) end)
-            statics:FinishSpawningActor(actor, transform)
-            surfaces[index] = actor
-        end
-    end
-    show_style()
-    log("VRTM dmd: placed, " .. STYLES[style][1])
+    local actor = statics:BeginDeferredActorSpawnFromClass(world, find("Class /Script/Engine.StaticMeshActor"),
+        transform, 1, nil)
+    local component = actor.StaticMeshComponent
+    component:SetMobility(2)
+    component:SetStaticMesh(surface_mesh)
+    local material = component:CreateDynamicMaterialInstance(0, plain, "None")
+    material:SetTextureParameterValue("SlateUI", image)
+    local white = StructObject.new(find("ScriptStruct /Script/CoreUObject.LinearColor"))
+    white.R, white.G, white.B, white.A = 1.0, 1.0, 1.0, 1.0
+    material:SetVectorParameterValue("TintColorAndOpacity", white)
+    try(function() material:SetScalarParameterValue("OpacityFromTexture", 1.0) end)
+    try(function() component:SetCollisionEnabled(0) end)
+    statics:FinishSpawningActor(actor, transform)
+    surface = actor
+    log("VRTM dmd: placed")
 end
 
 uevr.sdk.callbacks.on_pre_engine_tick(function()
@@ -682,7 +720,8 @@ uevr.sdk.callbacks.on_pre_engine_tick(function()
     if map ~= level then
         level, since, done, asking = map, os.clock(), false, nil
         next_look = since + WAIT
-        shown_parts, window, surfaces = nil, nil, {}
+        shown_parts, window = nil, nil
+        VRTM_stand, adjusting, surface = nil, false, nil
         return
     end
     if asking then

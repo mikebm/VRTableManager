@@ -167,6 +167,12 @@ local function cut_to(game, now)
 
     -- The game flies its camera between chairs and corners in the menus, and about a table as it starts: with a
     -- spot for this map, none of that matters.
+    -- On a table with a cabinet built, everyone stands in the same place (vrtm_cabinet.lua measures it).
+    local stand = on_table and rawget(_G, "VRTM_stand")
+    if stand then
+        shown, changed, kept = { stand[1], stand[2], stand[3], 0, -90 }, false, true
+        return
+    end
     local level = here and not passing(here) and rawget(_G, "VRTM_level")
     local spot = level and MENU_SPOTS[level]
     if spot then
@@ -286,6 +292,7 @@ local THUMB_HOLD = 0.5 -- seconds, so a stick clicked while nudging does nothing
 local STICK_ON, STICK_OFF = 20000, 12000 -- out of 32767
 local thumb_since
 
+local placing, switched = false, false
 local function quest_held(state)
     local vr = uevr.params.vr
     if not vr.is_using_controllers or not vr.is_using_controllers() then
@@ -298,11 +305,19 @@ local function quest_held(state)
     end
 
     local now = os.clock()
-    thumb_since = down("JoystickClick", left) and (thumb_since or now) or nil
+    if down("JoystickClick", left) then
+        thumb_since = thumb_since or now
+        if not switched and now - thumb_since >= THUMB_HOLD then
+            placing, switched = not placing, true
+            log(placing and "placing with the Quest controllers" or "done placing")
+        end
+    else
+        thumb_since, switched = nil, false
+    end
     -- UEVR itself reports Back once the Menu button has been held for half a second.
     local menu = (state.Gamepad.wButtons & BACK) ~= 0
         and (down("SystemButton", left) or down("SystemButton", right))
-    if not menu and not (thumb_since and now - thumb_since >= THUMB_HOLD) then
+    if not menu and not placing then
         return nil
     end
 
