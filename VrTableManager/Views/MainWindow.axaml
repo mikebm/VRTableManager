@@ -17,7 +17,8 @@
     <StyleInclude Source="/Views/Shared/CardStyles.axaml" />
   </Window.Styles>
 
-  <Grid RowDefinitions="*,Auto">
+  <Panel>
+  <Grid RowDefinitions="*,Auto" IsVisible="{Binding !Couch.IsOpen}">
     <!-- Header bar behind the nav tabs -->
     <!-- Black lacquer with a chrome trim line, like a cabinet's lockbar edge -->
     <Border Height="66" VerticalAlignment="Top">
@@ -30,7 +31,7 @@
     </Border>
     <Border Height="2" Margin="0,64,0,0" VerticalAlignment="Top" Background="{StaticResource Chrome}" Opacity="0.55" />
 
-    <TabControl Classes="nav" SelectedIndex="{Binding MainTab}">
+    <TabControl x:Name="NavTabs" Classes="nav" SelectedIndex="{Binding MainTab}">
       <TabControl.Styles>
         <Style Selector="TabControl.nav /template/ ItemsPresenter#PART_ItemsPresenter">
           <Setter Property="HorizontalAlignment" Value="Right" />
@@ -142,4 +143,6 @@
       </DockPanel>
     </Border>
   </Grid>
+  <v:CouchView x:Name="CouchScreen" DataContext="{Binding Couch}" IsVisible="{Binding IsOpen}" />
+  </Panel>
 </Window>

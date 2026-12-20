@@ -16,6 +16,24 @@ public sealed partial class PlayViewModel(MainViewModel app) : ChildViewModel(ap
     [ObservableProperty]
     public partial bool ReturnAfterPlay { get; set; }
 
+    /// <summary>A table the manager started is running: the buttons belong to it, not to the manager.</summary>
+    public bool TableRunning { get; internal set; }
+
+    /// <summary>The last controller button pressed and what it does in the manager.</summary>
+    [ObservableProperty]
+    public partial string ButtonNavigationLastPress { get; set; } = "Last press: none yet";
+
+    /// <summary>Which controllers are being read for moving around the manager.</summary>
+    [ObservableProperty]
+    public partial string ButtonNavigationStatus { get; set; } = "";
+
+    /// <summary>The buttons set up in VPX move around the manager and open its menus.</summary>
+    [ObservableProperty]
+    public partial bool ButtonNavigation { get; set; }
+
+    partial void OnButtonNavigationChanged(bool value) =>
+        SaveSetting(s => s.ButtonNavigation = value);
+
     /// <summary>Table launches use the manager's VPX settings layers and per-launch INI overrides.</summary>
     [ObservableProperty]
     public partial bool ApplyVpxSettings { get; set; }
@@ -70,6 +88,7 @@ public sealed partial class PlayViewModel(MainViewModel app) : ChildViewModel(ap
     {
         ReturnAfterPlay = s.ReturnAfterPlay;
         ApplyVpxSettings = s.ApplyVpxSettings;
+        ButtonNavigation = s.ButtonNavigation;
         UseBuiltInPinmame = s.UseBuiltInPinmame;
         UsePupPlugin = s.UsePupPlugin;
         UseDisplayPlugins = s.UseDisplayPlugins;
@@ -206,9 +225,11 @@ public sealed partial class PlayViewModel(MainViewModel app) : ChildViewModel(ap
 
             App.Library.PlayStatus = $"Playing {item.Title}…";
             var started = DateTime.Now;
+            TableRunning = true;
             var path = item.Table.TablePath;
             TrySaveStats(st => st.RecordPlay(path, started));
             item.ApplyStats(App.Library._stats);
+            App.Couch.Refresh();
             if (!ReturnAfterPlay)
             {
                 // Still add the time played, in the background. The process stays undisposed until then: disposing it
@@ -220,6 +241,7 @@ public sealed partial class PlayViewModel(MainViewModel app) : ChildViewModel(ap
                     .ContinueWith(
                         _ =>
                         {
+                            Avalonia.Threading.Dispatcher.UIThread.Post(() => TableRunning = false);
                             TrySaveStats(st => st.AddTime(path, DateTime.Now - started));
                             if (item.Table.IsVpx)
                             {
@@ -237,6 +259,7 @@ public sealed partial class PlayViewModel(MainViewModel app) : ChildViewModel(ap
             // Pick-and-return loop: get out of the way, come back when the table closes.
             Ui.HideForPlay();
             await proc.WaitForExitAsync();
+            TableRunning = false;
             TrySaveStats(st => st.AddTime(path, DateTime.Now - started));
             item.ApplyStats(App.Library._stats);
             App.Library.PlayStatus = $"Finished {item.Title}. Pick your next table.";
@@ -263,6 +286,7 @@ public sealed partial class PlayViewModel(MainViewModel app) : ChildViewModel(ap
             _starting = false;
             if (!waitsInBackground)
             {
+                TableRunning = false;
                 proc?.Dispose();
             }
 
@@ -561,7 +585,7 @@ public sealed partial class PlayViewModel(MainViewModel app) : ChildViewModel(ap
     /// <summary>After a VPX table closes: if it crashed or ended within seconds, show what its log says.</summary>
     async Task ExplainVpxExitAsync(InstalledItem item, DateTime started)
     {
-        if (!Settings.ExplainFailedLaunches || !item.Table.IsVpx)
+        if (!item.Table.IsVpx)
         {
             return;
         }
@@ -587,13 +611,18 @@ public sealed partial class PlayViewModel(MainViewModel app) : ChildViewModel(ap
             return;
         }
 
-        await App.Maintenance.ShowLogSummaryAsync(
+        var what =
             quick && session.ClosedCleanly
                 ? $"{item.Title} closed straight away"
-                : $"{item.Title} stopped unexpectedly",
-            log,
-            session
-        );
+                : $"{item.Title} stopped unexpectedly";
+        if (!Settings.ShowVpxExitSummary)
+        {
+            App.Library.PlayStatus =
+                $"{what}. Setup → Maintenance → VIEW LAST VPX RUN shows what VPX logged.";
+            return;
+        }
+
+        await App.Maintenance.ShowLogSummaryAsync(what, log, session);
     }
 }
 

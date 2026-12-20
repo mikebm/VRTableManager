@@ -12,7 +12,8 @@ public sealed record Display(
     int Y,
     int Width,
     int Height,
-    bool Primary
+    bool Primary,
+    bool Named = true
 )
 {
     public string Label => $"{Name}: {Width}x{Height}" + (Primary ? " (main)" : "");
@@ -72,7 +73,9 @@ public static partial class Displays
                 .ThenBy(f => f.Y)
                 .Select(f =>
                 {
-                    var name = friendly.GetValueOrDefault(f.Device) ?? "Generic PnP Monitor";
+                    // A monitor whose name Windows didn't give can't be named the way VPX does, so it isn't one to save.
+                    var known = friendly.TryGetValue(f.Device, out var found);
+                    var name = known ? found! : "Unnamed monitor";
                     return new Display(
                         $"{name} [{f.X}, {f.Y}]",
                         name,
@@ -80,7 +83,8 @@ public static partial class Displays
                         f.Y,
                         f.W,
                         f.H,
-                        f.Primary
+                        f.Primary,
+                        known
                     );
                 }),
         ];
@@ -90,16 +94,37 @@ public static partial class Displays
     static Dictionary<string, string> FriendlyNames()
     {
         var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        if (GetDisplayConfigBufferSizes(2, out var paths, out var modes) != 0)
+        int paths = 0,
+            modes = 0;
+        byte[] pathBuffer = [],
+            modeBuffer = [];
+        // A screen plugged in between asking for the size and the data makes the buffer too small (122): ask again.
+        for (var attempt = 0; ; attempt++)
         {
-            return result;
-        }
+            if (GetDisplayConfigBufferSizes(2, out paths, out modes) != 0)
+            {
+                return result;
+            }
 
-        var pathBuffer = new byte[paths * PathSize];
-        var modeBuffer = new byte[modes * ModeSize];
-        if (QueryDisplayConfig(2, ref paths, pathBuffer, ref modes, modeBuffer, IntPtr.Zero) != 0)
-        {
-            return result;
+            pathBuffer = new byte[paths * PathSize];
+            modeBuffer = new byte[modes * ModeSize];
+            var error = QueryDisplayConfig(
+                2,
+                ref paths,
+                pathBuffer,
+                ref modes,
+                modeBuffer,
+                IntPtr.Zero
+            );
+            if (error == 0)
+            {
+                break;
+            }
+
+            if (error != 122 || attempt >= 3)
+            {
+                return result;
+            }
         }
 
         for (var i = 0; i < paths; i++)

@@ -18,6 +18,10 @@ public enum CabinetAction
 
     /// <summary>VPX's "Align VR view" (keypad 5): face the selected cabinet from where you stand.</summary>
     Recenter,
+
+    /// <summary>Only in the manager (a game controller's bumpers): the tab to the left or right.</summary>
+    PrevTab,
+    NextTab,
 }
 
 /// <summary>
@@ -106,6 +110,8 @@ public sealed class CabinetButtons
     readonly Dictionary<int, CabinetAction> _keys = [];
     readonly Dictionary<int, CabinetAction> _joy = [];
     readonly Dictionary<(string Guid, int Button), CabinetAction> _joyByDevice = [];
+    readonly Dictionary<int, CabinetAction> _raw = [];
+    readonly Dictionary<(string Guid, int Id), CabinetAction> _rawByDevice = [];
 
     public static readonly CabinetButtons None = new();
 
@@ -119,6 +125,20 @@ public sealed class CabinetButtons
 
     /// <summary>The action for a key (SDL scancode), or <see cref="CabinetAction.None"/>.</summary>
     public CabinetAction ForKey(int sdlScancode) => _keys.GetValueOrDefault(sdlScancode);
+
+    /// <summary>
+    /// The action for a joystick's button or hat direction by VPX's number for it (a button from 0; a hat
+    /// direction 0x100 + hat × 4 + direction, left, right, up, down), on the joystick with this SDL GUID or, when
+    /// that one has no binding for it, on any joystick. For SDL, which numbers the way VPX does.
+    /// </summary>
+    public CabinetAction ForRaw(string guid, int id) =>
+        _rawByDevice.TryGetValue((guid.ToLowerInvariant(), id), out var a)
+            ? a
+            : _raw.GetValueOrDefault(id);
+
+    /// <summary>Whether VPX has a binding of this joystick (by SDL GUID) to a cabinet action.</summary>
+    public bool HasBindingsFor(string guid) =>
+        _rawByDevice.Keys.Any(k => k.Guid == guid.ToLowerInvariant());
 
     /// <summary>The action for a button (from 0) on any joystick, or <see cref="CabinetAction.None"/>.</summary>
     public CabinetAction ForJoyButton(int button) => _joy.GetValueOrDefault(button);
@@ -226,6 +246,17 @@ public sealed class CabinetButtons
         if (!parts[0].StartsWith("SDLJoy_", StringComparison.OrdinalIgnoreCase))
         {
             return;
+        }
+
+        if (id < 0x200)
+        {
+            _raw.TryAdd(id, action);
+            var named = parts[0]["SDLJoy_".Length..];
+            var underscore = named.LastIndexOf('_');
+            if (underscore > 0)
+            {
+                _rawByDevice.TryAdd((named[..underscore].ToLowerInvariant(), id), action);
+            }
         }
 
         int button;

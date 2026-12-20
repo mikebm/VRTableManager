@@ -11,13 +11,12 @@ public sealed partial class MaintenanceViewModel(MainViewModel app) : ChildViewM
 {
     /// <summary>After a VPX table crashes or closes within seconds, show what its log says.</summary>
     [ObservableProperty]
-    public partial bool ExplainFailedLaunches { get; set; }
+    public partial bool ShowVpxExitSummary { get; set; }
 
-    partial void OnExplainFailedLaunchesChanged(bool value) =>
-        SaveSetting(s => s.ExplainFailedLaunches = value);
+    partial void OnShowVpxExitSummaryChanged(bool value) =>
+        SaveSetting(s => s.ShowVpxExitSummary = value);
 
-    internal override void LoadSettings(AppSettings s) =>
-        ExplainFailedLaunches = s.ExplainFailedLaunches;
+    internal override void LoadSettings(AppSettings s) => ShowVpxExitSummary = s.ShowVpxExitSummary;
 
     [RelayCommand]
     void OpenDataFolder() => App.OpenFolder(AppSettings.DataDir);

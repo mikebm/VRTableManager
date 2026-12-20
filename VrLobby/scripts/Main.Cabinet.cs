@@ -70,11 +70,15 @@ public partial class Main
             })
             .ToList();
         var playfield = CabinetLobby.Playfield(screens, Settings.LobbyPlayfieldScreen);
-        var turned = Settings.LobbyCabinetRotation is 90 or 270;
+        var size = screenshot // a screenshot keeps the size it was started with (--resolution)
+            ? DisplayServer.WindowGetSize()
+            : DisplayServer.ScreenGetSize(playfield);
+        var turn = CabinetLobby.Turn(Settings, size.X, size.Y);
+        var turned = turn is 90 or 270;
         var camera = (Camera3D)_rig.GetChild(0);
         var roll =
-            Settings.LobbyCabinetRotation == 90 ? 90f
-            : Settings.LobbyCabinetRotation == 270 ? -90f
+            turn == 90 ? 90f
+            : turn == 270 ? -90f
             : 0f;
         // Pitch (look down) first, then roll about the line of sight: the whole room turns on the screen.
         camera.Basis =
@@ -92,12 +96,9 @@ public partial class Main
             _keyboard.Start(60); // longer than after a table: Windows may still be starting up
         }
 
-        var window = screenshot
-            ? DisplayServer.WindowGetSize()
-            : DisplayServer.ScreenGetSize(playfield);
-        _portrait = turned ? window.X > window.Y : window.Y > window.X;
+        _portrait = turned ? size.X > size.Y : size.Y > size.X;
         GD.Print(
-            $"Cabinet lobby on screen {playfield + 1} of {screens.Count} ({window.X}x{window.Y}, turned {Settings.LobbyCabinetRotation})"
+            $"Cabinet lobby on screen {playfield + 1} of {screens.Count} ({size.X}x{size.Y}, turned {turn})"
         );
 
         var backbox = CabinetLobby.Backbox(screens, Settings.LobbyBackboxScreen, playfield);

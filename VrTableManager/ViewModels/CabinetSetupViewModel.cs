@@ -136,6 +136,12 @@ public sealed partial class CabinetSetupViewModel(MainViewModel app) : ChildView
             PlayerY = CabinetSetup.ReadMeasure(Settings, "ScreenPlayerY");
             PlayerZ = CabinetSetup.ReadMeasure(Settings, "ScreenPlayerZ");
             var displays = Displays.All();
+            if (displays.Any(d => !d.Named))
+            {
+                Status =
+                    "Windows didn't give the name of a screen, so it can't be picked. Try RESCAN SCREENS.";
+            }
+
             foreach (var w in Windows)
             {
                 w.Load(displays);
@@ -211,6 +217,11 @@ public sealed partial class CabinetWindowViewModel(
             var names = new List<string> { "Let VPX choose" };
             for (var i = 0; i < displays.Count; i++)
             {
+                if (!displays[i].Named)
+                {
+                    continue;
+                }
+
                 ids.Add(displays[i].Id);
                 names.Add($"Screen {i + 1}: {displays[i].Label}");
             }

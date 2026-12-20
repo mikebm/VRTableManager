@@ -10,7 +10,92 @@ public sealed partial class LobbyViewModel
 {
     bool CabinetPlay => App.Play.Mode == PlayMode.Cabinet;
 
-    public string LaunchLobbyText => CabinetPlay ? "◉  LAUNCH CABINET LOBBY" : "◉  LAUNCH VR LOBBY";
+    public string LaunchLobbyText =>
+        !CabinetPlay ? "◉  LAUNCH VR LOBBY"
+        : Settings.CabinetUsesVpxFrontend ? "◉  LAUNCH VPX FRONTEND"
+        : "◉  LAUNCH CABINET LOBBY";
+
+    public IReadOnlyList<string> CabinetLobbyChoices { get; } =
+    ["VR Table Manager's lobby", "Visual Pinball's own frontend"];
+
+    [ObservableProperty]
+    public partial int CabinetLobbyIndex { get; set; }
+
+    /// <summary>Why the choice won't work, or "".</summary>
+    [ObservableProperty]
+    public partial string CabinetLobbyNote { get; set; } = "";
+
+    partial void OnCabinetLobbyIndexChanged(int value)
+    {
+        if (value < 0)
+        {
+            return;
+        }
+
+        if (Settings.CabinetUsesVpxFrontend != (value == 1))
+        {
+            SaveSetting(s => s.CabinetUsesVpxFrontend = value == 1);
+        }
+
+        ShowCabinetLobbyNote();
+        OnPropertyChanged(nameof(LaunchLobbyText));
+    }
+
+    void ShowCabinetLobbyNote() =>
+        CabinetLobbyNote =
+            Settings.CabinetUsesVpxFrontend && !Launcher.HasVpxFrontend(Settings)
+                ? "The installed Visual Pinball X doesn't have its own frontend. A newer version is needed."
+                : "";
+
+    /// <summary>VPX's frontend in place of the lobby: out of the way until it closes.</summary>
+    async Task RunVpxFrontendAsync()
+    {
+        if (IsLobbyRunning)
+        {
+            return;
+        }
+
+        if (App.Play.TableRunning)
+        {
+            App.Library.PlayStatus = "A table is running. Close it first.";
+            return;
+        }
+
+        IsLobbyRunning = true;
+        var hidden = false;
+        try
+        {
+            // Off the UI thread: it goes through every table's PuP pack first.
+            using var vpx = await Task.Run(() => Launcher.StartVpxFrontend(Settings));
+            App.Play.TableRunning = true; // the buttons are VPX's now
+            App.Library.PlayStatus =
+                "VPX's frontend is running. This window comes back when you quit it.";
+            Ui.HideForPlay();
+            hidden = true;
+            await vpx.WaitForExitAsync();
+            await Task.Run(() => VpxIniLayers.Finish(vpx));
+            // What was changed in its menus shows in Setup without a restart.
+            App.Controls.RefreshControls();
+            App.Graphics.LoadGraphics();
+            App.Cabinet.Reload();
+            App.Library.PlayStatus = "Back from VPX's frontend.";
+        }
+        catch (Exception e)
+        {
+            App.Library.PlayStatus = "Couldn't start VPX's frontend: " + e.Message;
+        }
+        finally
+        {
+            App.Play.TableRunning = false;
+            IsLobbyRunning = false;
+            if (hidden)
+            {
+                Ui.ShowAfterPlay();
+            }
+
+            App.Library.RefreshInstalled();
+        }
+    }
 
     internal void PlayModeChanged()
     {
@@ -21,10 +106,10 @@ public sealed partial class LobbyViewModel
         }
     }
 
-    static readonly int[] Rotations = [0, 90, 270];
+    static readonly int?[] Rotations = [null, 0, 90, 270];
 
     public IReadOnlyList<string> RotationChoices { get; } =
-    ["No turn", "A quarter turn clockwise", "A quarter turn counterclockwise"];
+    ["Automatic", "No turn", "A quarter turn clockwise", "A quarter turn counterclockwise"];
 
     [ObservableProperty]
     public partial int RotationIndex { get; set; }
@@ -53,7 +138,11 @@ public sealed partial class LobbyViewModel
     {
         if (value >= 0)
         {
-            SaveSetting(s => s.LobbyCabinetRotation = Rotations[value]);
+            SaveSetting(s =>
+            {
+                s.LobbyCabinetTurn = Rotations[value];
+                s.LobbyCabinetRotation = 0; // the older setting has had its say
+            });
         }
     }
 
@@ -76,7 +165,14 @@ public sealed partial class LobbyViewModel
 
     void LoadCabinetModeSettings(AppSettings s)
     {
-        RotationIndex = Math.Max(0, Array.IndexOf(Rotations, s.LobbyCabinetRotation));
+        // A quarter turn saved by an older version shows as picked.
+        var turn =
+            s.LobbyCabinetTurn
+            ?? (s.LobbyCabinetRotation is 90 or 270 ? s.LobbyCabinetRotation : null);
+        RotationIndex = Math.Max(0, Array.IndexOf(Rotations, turn));
+        CabinetLobbyIndex = s.CabinetUsesVpxFrontend ? 1 : 0;
+        ShowCabinetLobbyNote();
+        OnPropertyChanged(nameof(LaunchLobbyText));
         LoadScreens(s);
     }
 

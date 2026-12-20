@@ -252,6 +252,51 @@
       <Setter Property="Foreground" Value="{StaticResource Text}" />
       <Setter Property="Cursor" Value="Hand" />
     </Style>
+    <!-- Which control the cabinet's buttons are on, readable from where you stand. -->
+    <!-- A table card the cabinet's buttons are on. -->
+    <Style Selector=".card.picked Border.tile">
+      <Setter Property="BorderBrush" Value="{StaticResource Lamp}" />
+      <Setter Property="BorderThickness" Value="2" />
+      <Setter Property="Background" Value="#26FFB23E" />
+      <Setter Property="BoxShadow" Value="0 0 26 3 #99FFB23E" />
+    </Style>
+    <!-- Whatever the cabinet's buttons are on gets the lit outline, not Avalonia's white box. -->
+    <Style Selector="Button, ToggleButton, CheckBox, ListBoxItem, RadioButton">
+      <Setter Property="FocusAdorner" Value="{x:Null}" />
+    </Style>
+    <Style Selector="Button:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="BorderBrush" Value="{StaticResource Lamp}" />
+      <Setter Property="BorderThickness" Value="2" />
+      <Setter Property="BoxShadow" Value="0 0 14 1 #80FFB23E" />
+    </Style>
+    <Style Selector="ToggleButton:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="BorderBrush" Value="{StaticResource Lamp}" />
+      <Setter Property="BorderThickness" Value="2" />
+      <Setter Property="BoxShadow" Value="0 0 14 1 #80FFB23E" />
+    </Style>
+    <Style Selector="ListBoxItem:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="BorderBrush" Value="{StaticResource Lamp}" />
+      <Setter Property="BorderThickness" Value="2" />
+      <Setter Property="BoxShadow" Value="0 0 14 1 #80FFB23E" />
+    </Style>
+    <Style Selector="RadioButton:focus-visible /template/ Border#RootBorder">
+      <Setter Property="BorderBrush" Value="{StaticResource Lamp}" />
+      <Setter Property="BorderThickness" Value="2" />
+      <Setter Property="BoxShadow" Value="0 0 14 1 #80FFB23E" />
+    </Style>
+    <Style Selector="CheckBox:focus-visible /template/ Border#NormalRectangle">
+      <Setter Property="BorderBrush" Value="{StaticResource Lamp}" />
+      <Setter Property="BorderThickness" Value="2" />
+      <Setter Property="BoxShadow" Value="0 0 14 1 #80FFB23E" />
+    </Style>
+    <Style Selector="ComboBox:focus-visible">
+      <Setter Property="BorderBrush" Value="{StaticResource Lamp}" />
+      <Setter Property="BorderThickness" Value="3" />
+    </Style>
+    <Style Selector="TabItem:focus-visible">
+      <Setter Property="BorderBrush" Value="{StaticResource Lamp}" />
+      <Setter Property="BorderThickness" Value="3" />
+    </Style>
     <Style Selector="Button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="{StaticResource LampSoft}" />
       <Setter Property="BorderBrush" Value="{StaticResource Lamp}" />
@@ -400,6 +445,16 @@
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="BorderBrush" Value="Transparent" />
       <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <!-- The tab the cabinet's buttons are on: the same lit outline as a table card. -->
+    <Style Selector="TabControl.nav TabItem">
+      <Setter Property="FocusAdorner" Value="{x:Null}" />
+    </Style>
+    <Style Selector="TabControl.nav TabItem:focus-visible /template/ Border#PART_LayoutRoot">
+      <Setter Property="BorderBrush" Value="{StaticResource Lamp}" />
+      <Setter Property="BorderThickness" Value="2" />
+      <Setter Property="Background" Value="#26FFB23E" />
+      <Setter Property="BoxShadow" Value="0 0 18 2 #99FFB23E" />
     </Style>
     <Style Selector="TabControl.nav TabItem /template/ Border#PART_SelectedPipe">
       <Setter Property="IsVisible" Value="False" />

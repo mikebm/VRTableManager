@@ -22,6 +22,17 @@
                      Text="Setting keys here needs VPX 10.9 or later. Install it under Visual Pinball X, or set keys in VPX's options." />
         </Border>
 
+        <Border Classes="panel">
+          <StackPanel Spacing="10">
+            <TextBlock Classes="h2" Text="Moving around the manager" />
+            <CheckBox Content="Use these buttons to move around the manager" IsChecked="{Binding App.Play.ButtonNavigation}" />
+            <TextBlock Classes="mono" TextWrapping="Wrap" Text="{Binding App.Play.ButtonNavigationStatus}" />
+            <TextBlock Classes="mono" TextWrapping="Wrap" Text="{Binding App.Play.ButtonNavigationLastPress}" />
+            <TextBlock Classes="muted" TextWrapping="Wrap"
+                       Text="The left and right flipper buttons move left and right, the magna-save buttons move up and down, and Start (or Launch) presses the button you're on. Exit goes back. Credit switches between My Tables, Get Tables and Setup, and Extra ball changes the play mode. Inside a menu or a list, the flippers go up and down it. A game controller works too: the d-pad moves, A presses, B goes back, and the bumpers change tab. It uses the buttons set up for the current play mode, and it stops while a table is playing." />
+          </StackPanel>
+        </Border>
+
         <Border Classes="panel" IsVisible="{Binding ControlsSupported}">
           <StackPanel Spacing="10">
             <TextBlock Classes="h2" Text="Keys and buttons" />

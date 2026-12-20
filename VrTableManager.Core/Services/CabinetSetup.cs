@@ -74,10 +74,20 @@ public static class CabinetSetup
         }
         var ini = VpxSetup.CabinetIniPath(s);
         VpxIniLayers.SetOverrides(ini, section, values);
-        if (w == CabinetWindow.Dmd && setup.Output > 0)
+        if (setup.Display == "")
         {
-            // The ScoreView plugin is what draws into that window.
-            VpxIniLayers.SetOverrides(ini, "Plugin." + VpxSetup.ScoreViewPlugin, [("Enable", "1")]);
+            // "Let VPX choose" has to beat a screen in the player's own VPinballX.ini, which an empty value alone doesn't.
+            VpxIniLayers.NoteSetToDefault(ini, section, [prefix + "Display"]);
+        }
+
+        if (w == CabinetWindow.Dmd)
+        {
+            // The ScoreView plugin is what draws into that window. Off, the player's own setting decides again.
+            VpxIniLayers.SetOverrides(
+                ini,
+                "Plugin." + VpxSetup.ScoreViewPlugin,
+                [("Enable", setup.Output > 0 ? "1" : "")]
+            );
         }
     }
 
@@ -119,7 +129,9 @@ public static class CabinetSetup
     /// <summary>VPX's view of the table for cabinet play: 1 is the cabinet view.</summary>
     public static bool ReadCabinetView(AppSettings s) =>
         // A cabinet file that isn't there yet starts with the cabinet view on (VpxSetup.EnsureCabinetIni).
-        !File.Exists(VpxSetup.CabinetIniPath(s)) || Get(s, "Player", "BGSet") == "1";
+        File.Exists(VpxSetup.CabinetIniPath(s))
+            ? Get(s, "Player", "BGSet") == "1"
+            : !(s.LobbyCabinetMode && File.Exists(VpxSetup.DesktopIniPath(s)));
 
     public static void SaveCabinetView(AppSettings s, bool on)
     {

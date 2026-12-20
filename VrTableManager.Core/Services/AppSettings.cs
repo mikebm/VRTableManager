@@ -312,11 +312,30 @@ public sealed class AppSettings
     public PlayMode CurrentPlayMode =>
         LastPlayMode ?? (LobbyCabinetMode ? PlayMode.Cabinet : PlayMode.Vr);
 
+    /// <summary>In cabinet play, the lobby button opens VPX's own frontend instead of this app's lobby.</summary>
+    public bool CabinetUsesVpxFrontend { get; set; }
+
+    /// <summary>The manager opens straight into couch mode (full screen, for a controller).</summary>
+    public bool StartInCouchMode { get; set; }
+
     /// <summary>
     /// How far the cabinet lobby turns its picture clockwise (0, 90 or 270), for a playfield screen that Windows
-    /// treats as landscape but that stands upright in the cabinet.
+    /// treats as landscape but that stands upright in the cabinet. Null: by the screen's shape
+    /// (<see cref="Lobby.CabinetLobby.Turn"/>).
+    /// </summary>
+    public int? LobbyCabinetTurn { get; set; }
+
+    /// <summary>
+    /// The turn as older versions saved it. They saved 0 whether or not it was picked, so only a quarter turn here
+    /// is taken as the player's choice.
     /// </summary>
     public int LobbyCabinetRotation { get; set; }
+
+    /// <summary>
+    /// The buttons set up in VPX (flippers, magna-save, Start…) also move around the manager and open its menus, from
+    /// a keyboard or a game controller (<c>ButtonNavigator</c>).
+    /// </summary>
+    public bool ButtonNavigation { get; set; } = true;
 
     /// <summary>The cabinet lobby's playfield screen (<see cref="Lobby.CabinetLobby.Key"/>); empty is the primary one.</summary>
     public string LobbyPlayfieldScreen { get; set; } = "";
@@ -435,8 +454,12 @@ public sealed class AppSettings
         }
     }
 
-    /// <summary>After a VPX table closes, show its log's errors when it crashed or ended within seconds.</summary>
-    public bool ExplainFailedLaunches { get; set; } = true;
+    /// <summary>
+    /// For tracking a problem down: after a VPX table crashes or closes within seconds, a window shows what VPX
+    /// logged. Off, My Tables says in one line that it stopped. (A new name, so it starts off for everyone:
+    /// older versions saved theirs as on whether or not it was picked.)
+    /// </summary>
+    public bool ShowVpxExitSummary { get; set; }
 
     /// <summary>Restore this window after a table exits so you can pick the next one.</summary>
     public bool ReturnAfterPlay { get; set; } = true;

@@ -1,0 +1,159 @@
+<!-- Couch mode: the installed tables full screen, one list at a time (CouchViewModel). -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:VrTableManager.ViewModels"
+             xmlns:v="using:VrTableManager.Views"
+             x:Class="VrTableManager.Views.CouchView"
+             Focusable="True" FocusAdorner="{x:Null}"
+             x:DataType="vm:CouchViewModel">
+  <UserControl.Styles>
+    <Style Selector="Button.couchTab">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="Foreground" Value="{StaticResource Muted}" />
+      <Setter Property="FontSize" Value="20" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Padding" Value="16,8" />
+      <Setter Property="Focusable" Value="False" />
+    </Style>
+    <Style Selector="Button.couchTab.current">
+      <Setter Property="Foreground" Value="{StaticResource Lamp}" />
+      <Setter Property="BorderBrush" Value="{StaticResource Lamp}" />
+    </Style>
+    <Style Selector="Button.couchArrow">
+      <Setter Property="Width" Value="60" />
+      <Setter Property="Height" Value="120" />
+      <Setter Property="FontSize" Value="28" />
+      <Setter Property="Focusable" Value="False" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="ListBox.couch">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style Selector="ListBox.couch ListBoxItem">
+      <Setter Property="Padding" Value="10,16" />
+      <Setter Property="Focusable" Value="False" />
+    </Style>
+    <Style Selector="ListBox.couch ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="ListBox.couch ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="ListBox.couch ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Border.couchCard">
+      <Setter Property="Width" Value="300" />
+      <Setter Property="Height" Value="400" />
+      <Setter Property="CornerRadius" Value="12" />
+      <Setter Property="ClipToBounds" Value="True" />
+      <Setter Property="BorderThickness" Value="3" />
+      <Setter Property="BorderBrush" Value="#33FFFFFF" />
+      <Setter Property="Background" Value="#CC141416" />
+    </Style>
+    <Style Selector="ListBoxItem:selected Border.couchCard">
+      <Setter Property="BorderBrush" Value="{StaticResource Lamp}" />
+      <Setter Property="BoxShadow" Value="0 0 30 4 #99FFB23E" />
+    </Style>
+  </UserControl.Styles>
+
+  <Panel Background="#0A0A0B">
+    <Image v:ImageLoader.Url="{Binding Backdrop}" Stretch="UniformToFill" Opacity="0.35" />
+    <Border>
+      <Border.Background>
+        <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+          <GradientStop Offset="0" Color="#CC0A0A0B" />
+          <GradientStop Offset="0.45" Color="#330A0A0B" />
+          <GradientStop Offset="1" Color="#F20A0A0B" />
+        </LinearGradientBrush>
+      </Border.Background>
+    </Border>
+
+    <!-- Laid out for a 1920×1080 screen and scaled to the one it's on, so it reads the same from the couch. -->
+    <Viewbox Stretch="Uniform">
+    <Panel Width="1920" Height="1080">
+    <DockPanel Margin="40,28">
+      <DockPanel DockPanel.Dock="Top">
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="14" VerticalAlignment="Top">
+          <ListBox Classes="segmented" ItemsSource="{Binding App.Play.ModeChoices}" SelectedItem="{Binding App.Play.SelectedMode}">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:PlayModeChoice">
+                <TextBlock Text="{Binding Label}" />
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+          <CheckBox Content="Start in couch mode" IsChecked="{Binding StartHere}" Focusable="False"
+                    ToolTip.Tip="The app opens straight into this screen" />
+          <Button Content="✕  EXIT" Command="{Binding CloseCommand}" Focusable="False" />
+        </StackPanel>
+        <ItemsControl ItemsSource="{Binding Tabs}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:CouchTab">
+              <Button Classes="couchTab" Classes.current="{Binding IsCurrent}" Content="{Binding Name}" Margin="0,0,6,6"
+                      Command="{Binding $parent[UserControl].((vm:CouchViewModel)DataContext).ChooseCommand}"
+                      CommandParameter="{Binding}" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </DockPanel>
+
+      <TextBlock DockPanel.Dock="Bottom" Classes="muted" HorizontalAlignment="Center" Margin="0,18,0,0" TextWrapping="Wrap"
+                 Text="Flippers or ← → : table      Magna-save or ↑ ↓ : list      Start, A or Enter: play      Bumpers or Page Up/Down: letter      X or F: favourite      Y: play mode      B or Esc: back" />
+
+      <StackPanel DockPanel.Dock="Bottom" Spacing="6">
+        <TextBlock FontFamily="{StaticResource Display}" FontWeight="Black" FontSize="40"
+                   Text="{Binding Selected.Title}" TextTrimming="CharacterEllipsis" />
+        <TextBlock FontSize="18" Foreground="{StaticResource Muted}" Text="{Binding SelectedDetails}" TextTrimming="CharacterEllipsis" />
+        <!-- For a mouse or a pointer; a controller and the keys have their own buttons for these. -->
+        <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,10,0,0" IsVisible="{Binding Selected, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <Button Classes="primary" Content="▶  PLAY" Focusable="False" Command="{Binding PlaySelectedCommand}" />
+          <Button Content="☆  ADD TO FAVOURITES" Focusable="False" Command="{Binding ToggleFavouriteCommand}"
+                  IsVisible="{Binding !Selected.IsFavourite}" />
+          <Button Content="★  REMOVE FROM FAVOURITES" Focusable="False" Command="{Binding ToggleFavouriteCommand}"
+                  IsVisible="{Binding Selected.IsFavourite}" />
+        </StackPanel>
+        <TextBlock FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource Lamp}" Text="{Binding App.Library.PlayStatus}" TextWrapping="Wrap" />
+      </StackPanel>
+
+      <Panel>
+        <TextBlock Classes="body" Text="No tables installed yet." HorizontalAlignment="Center" VerticalAlignment="Center"
+                   IsVisible="{Binding !Items.Count}" />
+        <!-- For a mouse or a pointer: these, the wheel, or dragging along the cards. -->
+        <Button Classes="couchArrow" Content="◀" HorizontalAlignment="Left" Click="OnPrevious" IsVisible="{Binding !!Items.Count}" />
+        <Button Classes="couchArrow" Content="▶" HorizontalAlignment="Right" Click="OnNext" IsVisible="{Binding !!Items.Count}" />
+        <ListBox x:Name="Cards" Margin="70,0" Classes="couch" ItemsSource="{Binding Items}" SelectedIndex="{Binding SelectedIndex}"
+                 VerticalAlignment="Center" DoubleTapped="OnDoubleTapped"
+                 ScrollViewer.HorizontalScrollBarVisibility="Hidden" ScrollViewer.VerticalScrollBarVisibility="Disabled">
+          <ListBox.ItemsPanel>
+            <ItemsPanelTemplate><VirtualizingStackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+          </ListBox.ItemsPanel>
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:InstalledItem">
+              <Border Classes="couchCard">
+                <Panel>
+                  <TextBlock Text="{Binding Title}" TextWrapping="Wrap" TextAlignment="Center" FontSize="20" FontWeight="SemiBold"
+                             Margin="14" VerticalAlignment="Center" IsVisible="{Binding !HasImage}" />
+                  <!-- The whole picture, whatever its shape, over a dim copy of itself that fills the card. -->
+                  <Image v:ImageLoader.Url="{Binding ImgUrl}" Stretch="UniformToFill" Opacity="0.3" />
+                  <Image v:ImageLoader.Url="{Binding ImgUrl}" Stretch="Uniform" />
+                  <Border Classes="chip" Margin="8" HorizontalAlignment="Right" VerticalAlignment="Top" IsVisible="{Binding IsFavourite}">
+                    <TextBlock Text="★" />
+                  </Border>
+                </Panel>
+              </Border>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </Panel>
+    </DockPanel>
+    </Panel>
+    </Viewbox>
+  </Panel>
+</UserControl>

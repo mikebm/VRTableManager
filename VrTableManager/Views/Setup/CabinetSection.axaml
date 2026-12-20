@@ -20,9 +20,16 @@
           <StackPanel Spacing="10">
             <TextBlock Classes="h2" Text="Playing on the cabinet" />
             <TextBlock Classes="body" TextWrapping="Wrap"
-                       Text="Pick Cabinet at the top of My Tables, or press Ctrl+3. Every table then plays on the cabinet's screens, and LAUNCH CABINET LOBBY starts the lobby there. Pick VR (Ctrl+1) for the headset." />
+                       Text="Pick Cabinet at the top of My Tables, or press Ctrl+3. Every table then plays on the cabinet's screens, and the lobby button at the top of My Tables starts the lobby there. Pick VR (Ctrl+1) for the headset." />
+            <StackPanel Orientation="Horizontal" Spacing="12">
+              <TextBlock Text="The lobby button opens" Width="210" FontWeight="SemiBold" VerticalAlignment="Center" />
+              <ComboBox Width="320" ItemsSource="{Binding CabinetLobbyChoices}" SelectedIndex="{Binding CabinetLobbyIndex}" />
+            </StackPanel>
             <TextBlock Classes="muted" TextWrapping="Wrap"
-                       Text="Cabinet play should work with a cabinet that's already set up in VPX, and the settings below can set it up for you. None of it has been tried on a cabinet yet." />
+                       Text="Visual Pinball's frontend is VPX's own table list, in newer versions. It lists your table folders and uses the cabinet settings, unless VPX settings are turned off in Setup. Tables started there don't get what this app does at launch: play counts and scores aren't recorded. PuP packs are put on their desktop layout first. The Lobby screens settings below don't apply to it." />
+            <TextBlock Classes="mono" TextWrapping="Wrap" Text="{Binding CabinetLobbyNote}" />
+            <TextBlock Classes="muted" TextWrapping="Wrap"
+                       Text="A cabinet that's already set up in VPX works as it is. If yours isn't, the settings below set it up." />
           </StackPanel>
         </Border>
 
@@ -108,12 +115,12 @@
               <ComboBox Grid.Column="1" Width="320" ItemsSource="{Binding PlayfieldScreenChoices}" SelectedIndex="{Binding PlayfieldScreenIndex}" />
               <TextBlock Grid.Row="1" Text="Turn the picture" VerticalAlignment="Center" FontWeight="SemiBold" />
               <ComboBox Grid.Row="1" Grid.Column="1" Width="320" ItemsSource="{Binding RotationChoices}" SelectedIndex="{Binding RotationIndex}"
-                        ToolTip.Tip="If the lobby lies on its side on the playfield, turn it. Leave it at none when Windows already shows that screen as portrait." />
+                        ToolTip.Tip="Automatic turns the lobby counterclockwise on a screen Windows shows as landscape, and not at all on a portrait one. Pick another if it lies on its side or upside down." />
               <TextBlock Grid.Row="2" Text="Backbox screen" VerticalAlignment="Center" FontWeight="SemiBold" />
               <ComboBox Grid.Row="2" Grid.Column="1" Width="320" ItemsSource="{Binding BackboxScreenChoices}" SelectedIndex="{Binding BackboxScreenIndex}" />
             </Grid>
             <TextBlock Classes="muted" TextWrapping="Wrap"
-                       Text="These are for the lobby only. Tables use the screens set up in VPX." />
+                       Text="These are for the lobby only. Tables use the screens picked above, or the ones set up in VPX." />
             <WrapPanel>
               <Button Classes="small" Content="CREATE DESKTOP SHORTCUTS" Margin="0,0,8,0" Command="{Binding CreateLobbyShortcutsCommand}"
                       ToolTip.Tip="Two shortcuts that start the lobby straight away, one for the cabinet's screens and one for VR. Put the cabinet one in your Startup folder to boot into the lobby." />

@@ -24,6 +24,17 @@ static class CabinetLobbyChecks
             new(0, 0, 3840, 2160, true),
             new(3840, 0, 1920, 1080, false),
         ];
+        var turns = new VrTableManager.Services.AppSettings();
+        var automatic =
+            CabinetLobby.Turn(turns, 1920, 1080) == 270
+            && CabinetLobby.Turn(turns, 1080, 1920) == 0;
+        turns.LobbyCabinetRotation = 90;
+        var older = CabinetLobby.Turn(turns, 1920, 1080) == 90;
+        turns.LobbyCabinetTurn = 0;
+        yield return (
+            automatic && older && CabinetLobby.Turn(turns, 1920, 1080) == 0,
+            "cabinet lobby: the picture turns by the screen's shape unless a turn was picked"
+        );
         var playfield = CabinetLobby.Playfield(screens, "");
         yield return (
             playfield == 1 && CabinetLobby.Backbox(screens, "", playfield) == 2,

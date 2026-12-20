@@ -18,7 +18,8 @@ Pick **Cabinet** at the top of My Tables, or press Ctrl+3. Then:
 
 - **LAUNCH CABINET LOBBY** opens the lobby on the cabinet's screens, and each card says **PLAY ON CABINET**. Pick **VR** (Ctrl+1) for the lobby in your headset.
 - **Playfield screen** and **Backbox screen**, under **Lobby screens**, are picked for you (the main screen, and the largest other one). Change them if that's wrong.
-- **Turn the picture** if the lobby lies on its side. Leave it alone if Windows already shows the playfield screen as portrait.
+- **Turn the picture** is **Automatic**: a playfield screen that Windows shows as landscape gets a quarter turn counterclockwise, and a portrait one none. Pick a turn yourself if the lobby lies on its side or upside down.
+- **The lobby button opens** VR Table Manager's lobby, or Visual Pinball's own frontend. The frontend is VPX's table list, in newer versions of VPX. It lists your table folders and uses the [cabinet settings](vpx-settings.md). With the app's VPX settings turned off, it starts with VPX's own settings and your folders aren't added. Tables started there don't get what the app does at launch, so plays and scores aren't recorded; PuP packs are put on their desktop layout first. The lobby screen settings don't apply to it.
 - **CREATE DESKTOP SHORTCUTS** makes one shortcut for the cabinet and one for VR. Put the cabinet one in your Startup folder (Win+R, `shell:startup`) to boot into the lobby.
 
 A table you pick plays the way VPX is set up for your cabinet, using the backglass that comes with the table. The app doesn't set your screens. Changes you make in VPX's menu are kept in the [cabinet settings](vpx-settings.md). The lobby stays open behind it and is back when the table closes. If a table never comes to the front, the lobby minimizes itself after 30 seconds. Should it ever be left waiting with no table on screen, press Exit.
@@ -147,6 +148,12 @@ While you play, the lobby waits hidden behind the table, so when you quit, it co
 The lobby puts the floor where your headset's play area says it is. If the cabinets feel too tall or too short, hold the **left grip** and push the **left stick** up or down. It moves about 30 cm a second, up to 60 cm either way, and shows how far you've moved. Hold the left grip and click the left stick to reset it. The lobby remembers your height for next time.
 
 If you start facing the wrong way or inside a cabinet, face where you want and recenter: hold your headset's recenter button (the Oculus button on a Quest), or use VPX's **Align VR view** control (keypad 5, or whatever button you mapped it to). Recentering doesn't change your height.
+
+## If a flipper fires by itself in Virtual Desktop
+
+Some players using Virtual Desktop find that the right flipper sometimes fires on its own. Virtual Desktop's hand tracking can be the cause: when it's on, the headset may read a hand gesture, such as a pinch, as a controller button press.
+
+Turn hand tracking off in Virtual Desktop's settings in the headset, usually in its controller or hands options, before you play. Turn it back on afterwards if you use it in other apps. VR Table Manager can't switch this setting for you, because Virtual Desktop keeps it in the headset app and gives other programs no way to change it.
 
 ## Passthrough
 

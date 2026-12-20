@@ -9,6 +9,27 @@ static class CabinetButtonsChecks
 
     public static IEnumerable<(bool, string)> Run()
     {
+        // SDL reads a joystick with VPX's own numbers: a button, and a hat direction (0x100 + hat x 4 + direction).
+        var raw = CabinetButtons.From(
+            Ini(
+                ("Input", "Devices", "Key;SDLJoy_AA00_1"),
+                ("Input", "Mapping.LeftFlipper", "SDLJoy_AA00_1;7"),
+                ("Input", "Mapping.RightFlipper", "SDLJoy_AA00_1;257 | Key;229"),
+                ("Input", "Mapping.Start", "SDLJoy_BB00_1;7"),
+                ("Input", "Mapping.LeftMagna", "SDLJoy_AA00_1;261")
+            )
+        );
+        yield return (
+            raw.ForRaw("aa00", 7) == CabinetAction.PrevTable
+                && raw.ForRaw("BB00", 7) == CabinetAction.Play
+                && raw.ForRaw("cc00", 7) == CabinetAction.PrevTable
+                && raw.ForRaw("aa00", 0x101) == CabinetAction.NextTable
+                && raw.ForRaw("aa00", 0x105) == CabinetAction.PrevLetter
+                && raw.ForRaw("aa00", 3) == CabinetAction.None
+                && raw.HasBindingsFor("AA00")
+                && !raw.HasBindingsFor("cc00"),
+            "cabinet buttons: a joystick's buttons and hat directions by VPX's numbers, per board"
+        );
         // Nothing set: VPX's default keys (10.8.1 writes [Input] Devices even then; Exit Game is Escape there).
         var d = CabinetButtons.From(
             Ini(("Input", "Devices", "Key"), ("Input", "Mapping.LeftFlipper", ""))

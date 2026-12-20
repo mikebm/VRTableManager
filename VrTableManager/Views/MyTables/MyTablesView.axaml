@@ -24,6 +24,8 @@
               </DataTemplate>
             </ListBox.ItemTemplate>
           </ListBox>
+          <Button Content="⛶  COUCH MODE" Command="{Binding App.Couch.OpenCommand}" VerticalAlignment="Center"
+                  ToolTip.Tip="Full screen, to pick and play tables with a controller, a cabinet's buttons or the keyboard (F11)" />
         </StackPanel>
         <!-- Wraps onto a second line in a narrow window, rather than covering the switcher. -->
         <WrapPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="10,0,-10,-6">

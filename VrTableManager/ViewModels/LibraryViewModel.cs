@@ -195,6 +195,7 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
             }
         }
         ShowInstalled();
+        App.Couch?.Refresh(); // not built yet while this one loads
         _ = RefreshSizesAsync();
         _gameLinking = LinkImportedTablesAsync();
     }
@@ -769,7 +770,8 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
         {
             fetched = await PinemhiRomless.EnsureListAsync();
         }
-        catch (Exception e) when (e is HttpRequestException or OperationCanceledException or IOException)
+        catch (Exception e)
+            when (e is HttpRequestException or OperationCanceledException or IOException)
         {
             return; // the badges wait for the next time
         }

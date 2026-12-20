@@ -52,6 +52,46 @@ With the [table list](vr-lobby.md#the-table-list) up, the d-pad and left stick u
 
 In a table, the controller does what you set up in VPX.
 
+## Moving around the manager
+
+The same buttons move around the manager itself, in every play mode, from a keyboard (a cabinet board that types keys) or a joystick or game controller. It uses what you've set up in VPX, so there is nothing else to set. Turn it off under **Setup → VPX controls → Moving around the manager**.
+
+| Button | In the window | In a drop-down or menu |
+|---|---|---|
+| Left flipper | Move left | Up |
+| Right flipper | Move right | Down |
+| Left magna-save | Move up | Up |
+| Right magna-save | Move down | Down |
+| Start, Launch or Lockbar | Press the button you're on | Choose the item |
+| Exit game | Back to My Tables | Close it |
+| Credit 1 | Next tab (My Tables, Get Tables, Setup) | |
+| Extra ball | Next play mode (VR, desktop, cabinet) | |
+
+The first press picks a place to start. A control with an orange border is the one you're on. Holding a left, right, up or down button repeats it.
+
+- It uses the buttons for the play mode picked on My Tables, so pick Cabinet to use the cabinet's.
+- It only listens while the manager is the window in front, and it stops while a table you started from the manager plays. A controller also works in the app's own pop-ups: the first press lights a button, the directions move, A or Start presses it and B closes. A keyboard uses Tab, Enter and Esc there, and Windows' file pickers need a mouse or keyboard. Credit and Extra ball do nothing while a menu is open.
+- A Shift, Ctrl or Alt button acts when you let go, and only if you pressed nothing else meanwhile, so Shift+Tab and Ctrl+1 still work. Typing on the keyboard in a box doesn't move anything. A controller can move out of a box, and left and right change a number box or slider.
+- A game controller is read two ways: the buttons VPX has set first, then its standard layout for the rest. In the manager the standard layout is the d-pad to move, A or Start to press, B or Back to go back, the left and right bumpers (L1 and R1) to change tab, and Y to change the play mode.
+
+## Couch mode
+
+Couch mode shows your installed tables full screen, to pick and play from the couch. Press **COUCH MODE** on My Tables or F11. **Start in couch mode** opens the app straight into it. The picked table also has **Play** and favourite buttons on screen, for a mouse or a pointer. To move along the list with those, use the arrows at the sides, the mouse wheel, or drag the cards.
+
+It has one list at a time: Recently played, Favourites, Most played, All tables, then your own collections and saved smart ones. A table plays in the mode picked at the top (VR, Desktop or Cabinet).
+
+| Button | Keyboard | In couch mode |
+| --- | --- | --- |
+| Flippers, D-pad left and right | ← → | Move along the list |
+| Magna-save, D-pad up and down | ↑ ↓ | Change list |
+| Start or Launch, A | Enter, Space | Play the table |
+| Bumpers | Page Up, Page Down | Jump to the next or previous letter (five tables on, in a list that isn't A–Z) |
+| X (Square on PlayStation) | F | Favourite on or off |
+| Y (Triangle on PlayStation) | | Change the play mode |
+| B (Circle on PlayStation) or Back, Exit | Esc | Leave couch mode |
+
+The screen is laid out for a landscape screen. It isn't turned for a cabinet's upright playfield.
+
 ## If a button does nothing
 
 1. **Close the lobby and open it again.** A controller plugged in while the lobby is open is picked up too, but this rules out anything left over.

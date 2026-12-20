@@ -22,7 +22,7 @@
           <StackPanel Spacing="10">
             <TextBlock Classes="h2" Text="Troubleshooting" />
             <TextBlock Classes="body" Text="When a table crashes, closes straight away or opens on the monitor instead of the headset, VPX's log usually says why." />
-            <CheckBox Content="When a VPX table crashes or closes within seconds, show what its log says" IsChecked="{Binding ExplainFailedLaunches}" />
+            <CheckBox Content="Diagnostics: when a VPX table crashes or closes within seconds, open a window with what its log says" IsChecked="{Binding ShowVpxExitSummary}" />
             <WrapPanel>
               <Button Classes="small primary" Content="VIEW LAST VPX RUN" Margin="0,0,8,8" Command="{Binding ViewLastVpxLogCommand}" />
               <Button Classes="small" Content="OPEN VR SETTINGS FILE" Margin="0,0,8,8" Command="{Binding App.Vpx.OpenVrIniCommand}" />

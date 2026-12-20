@@ -42,6 +42,19 @@ public static class CabinetLobby
     }
 
     /// <summary>
+    /// How far the lobby turns its picture clockwise: the player's choice, else by the playfield screen's shape.
+    /// A landscape screen on a cabinet is mounted on its side and needs the counterclockwise quarter turn (270), as
+    /// VPX's cabinet view does by default; a screen Windows already shows as portrait needs none.
+    /// </summary>
+    public static int Turn(Services.AppSettings s, int width, int height) =>
+        s.LobbyCabinetTurn
+        ?? (
+            s.LobbyCabinetRotation is 90 or 270 ? s.LobbyCabinetRotation
+            : width > height ? 270
+            : 0
+        );
+
+    /// <summary>
     /// How a screen is saved: where it stands from the main screen's top-left corner. (Windows, Avalonia and Godot
     /// needn't number screens the same way, or measure from the same corner. A screen switched off or on beside
     /// the others doesn't move the main one.)

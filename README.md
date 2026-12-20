@@ -6,7 +6,7 @@
 
 ![The VR lobby: your tables as 3D cabinets, picked from inside the headset](VrLobby/screenshots/screenshot.jpg)
 
-It works with any PC VR headset that has an OpenXR runtime (a Meta Quest through Link, Air Link or Virtual Desktop; a Valve Index, HTC Vive or Pico through SteamVR; Windows Mixed Reality) and the official Visual Pinball X 10.9 VR build (currently in beta). It has had the most testing with a Meta Quest, so other headsets should work but have been tried less. Future Pinball, Pinball FX and Pinball M work too. VPX has to be version 10.9 or later.
+It works with any PC VR headset that has an OpenXR runtime (a Meta Quest through Link, Air Link or Virtual Desktop; a Valve Index, HTC Vive or Pico through SteamVR; Windows Mixed Reality) and the official Visual Pinball X 10.9 VR build (currently in beta). Future Pinball, Pinball FX and Pinball M work too. VPX has to be version 10.9 or later.
 
 ## 10.8 tables on VPX 10.9
 
@@ -44,8 +44,17 @@ Add-ons are matched to the table's ROM and installed where VPX's plugins look. T
 - Updating a table keeps its ROMs, high scores, settings, favourite star and play history.
 
 ### VR, desktop or cabinet
-- Pick **VR**, **Desktop** or **Cabinet** at the top of **My Tables** (or press Ctrl+1, 2 or 3). Every card's **Play** button launches that way, and your pick is remembered. **Setup → Pinball cabinet** has the screen for each part of a table, VPX's cabinet view, the lobby's screens and the cabinet's settings. A table's **⋯** menu plays it one of the other ways, just once.
-- Cabinet play should work with a cabinet that's already set up in VPX. It hasn't been tried on one.
+Pick **VR**, **Desktop** or **Cabinet** at the top of **My Tables**, or press Ctrl+1, 2 or 3. **Play** then starts a table that way, and the app remembers your pick. To play one table a different way just once, use its **⋯** menu.
+
+- **VR:** you play in your headset.
+- **Desktop:** you play in a window on your monitor.
+- **Cabinet:** for a PC built into a pinball cabinet. **Setup → Pinball cabinet** is where you pick a screen for the playfield, backglass, DMD and topper, and tell VPX your screen size and where you stand. A cabinet already set up in VPX needs none of this. The lobby button opens the app's lobby on the cabinet's screens, or Visual Pinball's own table list if you prefer.
+
+### Couch mode
+Press **COUCH MODE** on My Tables, or F11, to see your tables full screen with big pictures. Move through Recently played, Favourites, Most played, All tables and your collections, then press Start or Enter to play. It works with a game controller, cabinet buttons, the keyboard or a mouse. Tick **Start in couch mode** to have the app open this way. See [Couch mode](docs/cabinet-buttons.md#couch-mode).
+
+### Controllers and cabinet buttons
+You can use the whole app without a mouse. The flipper, magna-save and Start buttons you set up in VPX move around the screens and menus, and so does a game controller such as an Xbox or PlayStation pad. See [Moving around the manager](docs/cabinet-buttons.md#moving-around-the-manager).
 
 ### Playing in VR
 - **Play in VR** launches the table in your headset. The app hides while you play and comes back when you quit.
@@ -65,7 +74,7 @@ Add-ons are matched to the table's ROM and installed where VPX's plugins look. T
 - Set VPX keys and buttons on **VPX → VPX controls**; Future Pinball's device-specific buttons and analog controls are on **Future Pinball → Controls**. Xbox and DualSense profile defaults come from the supplied setup guides; Virtual Desktop gamepad support is configured separately.
 - Your `VPinballX.ini` isn't changed. Separate VR, desktop and cabinet settings are applied on top of it. See [VPX settings for VR and desktop play](docs/vpx-settings.md).
 - Copies the tables of another VPX install (with their ROMs, NVRAM, AltSound, AltColor, PuP packs and shared music) into the per-table layout, leaving the other install alone.
-- Tells you what went wrong when a table crashes or exits early, from VPX's own log.
+- When a table crashes or closes early, **Setup → Maintenance** shows what VPX's log says about it. It can also show this in a window each time, if you turn that on.
 - Shows what's using your disk space, sets render scale per table, clears caches, and backs up your settings and play history.
 
 ## Screenshots
@@ -99,7 +108,7 @@ You need Windows 10 or 11 (64-bit) and a web browser. There's nothing else to in
 - [Custom artwork, videos and sounds](docs/custom-artwork.md): changing the pictures, videos and music for any table
 - [Future Pinball](docs/future-pinball.md): installing it with BAM, controls, PuP packs
 - [VPX settings for VR and desktop play](docs/vpx-settings.md): VPinballX.ini, VR and desktop settings, FIT VR TO ME and controls
-- [Cabinet buttons and game controllers](docs/cabinet-buttons.md): PinOne, Pinscape, Xbox and PlayStation controllers in the lobby, and DOF
+- [Cabinet buttons and game controllers](docs/cabinet-buttons.md): PinOne, Pinscape, Xbox and PlayStation controllers in the lobby and the app, couch mode, and DOF
 - [Pinball FX and Pinball M](docs/pinball-fx-and-pinball-m.md): playing them in VR through UEVR
 - [Launching a table from the command line](docs/command-line.md): `VrTableManager.exe --play`, for shortcuts and other front ends
 

@@ -299,6 +299,7 @@ static class VpxIniLayersChecks
             File.Delete(VpxSetup.CabinetIniPath(s));
             // The cabinet page: the view and the screens, saved in the cabinet file; the cabinet view starts on.
             var cabinetFile = VpxSetup.CabinetIniPath(s);
+            s.LobbyCabinetMode = false; // a file that isn't a copy of the desktop one
             var viewOnFirst = CabinetSetup.ReadCabinetView(s);
             CabinetSetup.SaveMeasure(s, "ScreenWidth", 120.5m);
             CabinetSetup.SaveMeasure(s, "ScreenPlayerZ", 500m);
@@ -342,6 +343,44 @@ static class VpxIniLayersChecks
                 (
                     viewOff && !CabinetSetup.ReadCabinetView(s),
                     "cabinet page: the cabinet view stays off once it's been turned off"
+                )
+            );
+            File.Delete(cabinetFile);
+            s.LobbyCabinetMode = true;
+            // "Let VPX choose" wins over a screen in the player's own VPinballX.ini; a copy of the desktop file keeps its view.
+            var ownBeforeScreens = File.ReadAllText(own);
+            IniFile.Set(own, "Backglass", "BackglassDisplay", "Player TV [0, 0]");
+            CabinetSetup.SaveWindow(
+                s,
+                CabinetWindow.Backglass,
+                new WindowSetup(1, "Other TV [1920, 0]", false, 0)
+            );
+            var chosen = CabinetSetup.ReadWindow(s, CabinetWindow.Backglass).Display;
+            CabinetSetup.SaveWindow(s, CabinetWindow.Backglass, new WindowSetup(1, "", false, 0));
+            var chooses = CabinetSetup.ReadWindow(s, CabinetWindow.Backglass).Display;
+            CabinetSetup.SaveWindow(s, CabinetWindow.Dmd, new WindowSetup(1, "", false, 0));
+            var scoreOn = IniFile
+                .Read(cabinetFile)
+                .GetValueOrDefault(("Plugin.ScoreView", "Enable"));
+            CabinetSetup.SaveWindow(s, CabinetWindow.Dmd, new WindowSetup(0, "", false, 0));
+            var scoreOff = IniFile
+                .Read(cabinetFile)
+                .GetValueOrDefault(("Plugin.ScoreView", "Enable"), "");
+            File.WriteAllText(own, ownBeforeScreens);
+            File.Delete(cabinetFile);
+            File.WriteAllText(VpxSetup.DesktopIniPath(s), "[Player]\nSoundVolume = 5\n");
+            s.LobbyCabinetMode = true;
+            VpxSetup.EnsureCabinetIni(s);
+            var seededView = IniFile.Read(cabinetFile).GetValueOrDefault(("Player", "BGSet"));
+            results.Add(
+                (
+                    chosen == "Other TV [1920, 0]"
+                        && chooses == ""
+                        && scoreOn == "1"
+                        && scoreOff == ""
+                        && seededView != "1"
+                        && !CabinetSetup.ReadCabinetView(s),
+                    "cabinet page: Let VPX choose beats the player's own screen, the DMD plugin goes back off, and a copy of the desktop file keeps its view"
                 )
             );
             File.Delete(cabinetFile);

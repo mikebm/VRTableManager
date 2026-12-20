@@ -5,6 +5,7 @@
              xmlns:v="using:VrTableManager.Views"
              xmlns:services="using:VrTableManager.Services"
              x:Class="VrTableManager.Views.MyTables.TableCard"
+             Classes="card" Focusable="True" FocusAdorner="{x:Null}"
              x:DataType="vm:InstalledItem">
   <UserControl.Resources>
     <!-- A table card's add-on menu (PUP / COLOUR DMD / ALTSOUND / BACKGLASS): the catalog's files, open folder, remove. -->
@@ -163,7 +164,7 @@
             <Button Grid.Column="0" Classes="primary" Content="{Binding Owner.Library.PlayLabel}" IsVisible="{Binding CanPlay}"
                     HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                     Command="{Binding Owner.Play.PlayCommand}" CommandParameter="{Binding}" />
-          <Button Grid.Column="1" Classes="small" Content="⋯" FontSize="20" Padding="12,0" Margin="8,0,0,0" VerticalAlignment="Stretch" VerticalContentAlignment="Center" ToolTip.Tip="More: add-ons, collections, VR lobby media, artwork, table settings, folders">
+          <Button x:Name="MoreButton" Grid.Column="1" Classes="small" Content="⋯" FontSize="20" Padding="12,0" Margin="8,0,0,0" VerticalAlignment="Stretch" VerticalContentAlignment="Center" ToolTip.Tip="More: add-ons, collections, VR lobby media, artwork, table settings, folders">
             <Button.Flyout>
               <MenuFlyout Placement="BottomEdgeAlignedLeft">
                 <!-- Grouped: playing in the other modes, what the card's buttons do (compact cards only), add-ons, VR lobby media, artwork,

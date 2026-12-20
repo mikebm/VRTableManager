@@ -278,6 +278,12 @@ public sealed partial class LobbyViewModel(MainViewModel app) : ChildViewModel(a
             return;
         }
 
+        if (cabinet && Settings.CabinetUsesVpxFrontend)
+        {
+            await RunVpxFrontendAsync();
+            return;
+        }
+
         if (IsPreparingLobbyTables)
         {
             App.Library.PlayStatus =

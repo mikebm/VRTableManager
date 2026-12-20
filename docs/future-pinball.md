@@ -14,7 +14,7 @@ Desktop play uses `BAM\FPLoader.exe`. VR play uses `BAM-OpenVR\FPLoader.exe` and
 
 The desktop resolution and table view are set in Future Pinball. VR Table Manager doesn't change them.
 
-Cabinet play uses `BAM\FPLoader.exe` too. With the recommended settings on, it leaves your screen settings as they were: the second screen, rotation, arcade mode, full screen, aspect ratio and camera. If VR or desktop play changed them, they're put back before a cabinet launch. This hasn't been tried on a cabinet.
+Cabinet play uses `BAM\FPLoader.exe` too. With the recommended settings on, it leaves your screen settings as they were: the second screen, rotation, arcade mode, full screen, aspect ratio and camera. If VR or desktop play changed them, they're put back before a cabinet launch.
 
 ## TerryRed's settings
 

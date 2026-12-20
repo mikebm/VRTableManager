@@ -809,11 +809,12 @@ public static class VpxSetup
     public static void EnsureCabinetIni(AppSettings s)
     {
         var ini = CabinetIniPath(s);
-        var fresh = !File.Exists(ini);
+        var existed = File.Exists(ini);
         SeedCabinetIni(s);
-        if (fresh)
+        if (!existed && !File.Exists(ini))
         {
-            // Only the first time: after that, the view is whatever the player chose.
+            // Only the first time, and not for a copy of the desktop file (SeedCabinetIni): that one keeps the view
+            // the player had. After that, the view is whatever the player chose.
             SetOverride(ini, "Player", "BGSet", "1");
         }
         SetOverride(ini, "PlayerVR", "AskToTurnOn", "2");
@@ -1212,6 +1213,98 @@ public static class Launcher
             pinemhi?.Code
         );
         var proc = StartVpxProcess(psi, launch, s.UsePupPlugin, pinemhi);
+        VpxIniLayers.SaveBackOnExit(proc, play, PlaySession.Log);
+        return proc;
+    }
+
+    /// <summary>
+    /// The installed VPX has its own frontend (a table list it shows when started with no command). Newer builds
+    /// come with docs\Frontend.md, which is what's looked for.
+    /// </summary>
+    public static bool HasVpxFrontend(AppSettings s) =>
+        VpxSetup.FindExe(s) is { } exe
+        && File.Exists(Path.Combine(Path.GetDirectoryName(exe)!, "docs", "Frontend.md"));
+
+    /// <summary>A VPX is open: a second one would share, and overwrite, the file the first runs with.</summary>
+    public static bool IsVpxRunning(AppSettings s) =>
+        VpxSetup.FindExe(s) is { } exe
+        && Process.GetProcessesByName(Path.GetFileNameWithoutExtension(exe)).Length > 0;
+
+    /// <summary>
+    /// Tables started from the frontend get none of a launch's preparation, so PuP packs left on their VR layout
+    /// are put on their desktop one first.
+    /// </summary>
+    static void DesktopPupLayouts(AppSettings s)
+    {
+        foreach (var table in TableInstaller.Scan(s))
+        {
+            var dir = Path.Combine(Path.GetDirectoryName(table.TablePath)!, PupPacks.FolderName);
+            try
+            {
+                foreach (var pack in PupPackOptions.SwitchFor(dir, vr: false))
+                {
+                    PlaySession.Log($"PuP pack switched to its desktop layout ({pack})");
+                }
+            }
+            catch (Exception e)
+            {
+                PlaySession.Log($"{dir}: couldn't switch the PuP pack's layout: {e.Message}");
+            }
+        }
+    }
+
+    /// <summary>
+    /// Starts VPX's own frontend with the cabinet settings, listing the manager's table folders. What's changed in
+    /// it is saved as cabinet settings when it closes.
+    /// </summary>
+    public static Process StartVpxFrontend(AppSettings s)
+    {
+        if (!HasVpxFrontend(s))
+        {
+            throw new InvalidOperationException(
+                "The installed Visual Pinball X doesn't have its own frontend. A newer version is needed."
+            );
+        }
+
+        if (IsVpxRunning(s))
+        {
+            throw new InvalidOperationException(
+                "Visual Pinball is already running. Close it first."
+            );
+        }
+
+        if (s.UsePupPlugin)
+        {
+            DesktopPupLayouts(s);
+        }
+
+        var exe = VpxSetup.FindExe(s)!;
+        var psi = new ProcessStartInfo(exe)
+        {
+            WorkingDirectory = Path.GetDirectoryName(exe)!,
+            UseShellExecute = false,
+        };
+        if (!s.ApplyVpxSettings)
+        {
+            return Process.Start(psi) ?? throw new InvalidOperationException("VPX didn't start.");
+        }
+
+        VpxSetup.EnsureCabinetIni(s);
+        // The folders already set up in VPX stay, with the manager's added.
+        var folders = VpxIniLayers
+            .Effective(s, PlayMode.Cabinet)
+            .GetValueOrDefault(("Frontend", "TableFolders"), "")
+            .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Concat(s.AllTablesDirs)
+            .Distinct(StringComparer.OrdinalIgnoreCase);
+        var play = VpxIniLayers.Build(
+            s,
+            PlayMode.Cabinet,
+            extra: [("Frontend", "TableFolders", string.Join(";", folders))]
+        );
+        psi.ArgumentList.Add("-Ini");
+        psi.ArgumentList.Add(play.Path);
+        var proc = Process.Start(psi) ?? throw new InvalidOperationException("VPX didn't start.");
         VpxIniLayers.SaveBackOnExit(proc, play, PlaySession.Log);
         return proc;
     }

@@ -21,6 +21,12 @@ public static class LobbyCommand
                 || (
                     !args.Contains("--vr") && AppSettings.Load().CurrentPlayMode == PlayMode.Cabinet
                 );
+            if (cabinet && AppSettings.Load() is { CabinetUsesVpxFrontend: true } settings)
+            {
+                RunVpxFrontend(settings);
+                return 0;
+            }
+
             var (dotnetRoot, error) = LobbyRunner.Dotnet();
             if (error != null)
             {
@@ -54,6 +60,14 @@ public static class LobbyCommand
 
             return 1;
         }
+    }
+
+    /// <summary>Waits for it, so what was changed in it is saved.</summary>
+    static void RunVpxFrontend(AppSettings s)
+    {
+        using var vpx = Launcher.StartVpxFrontend(s);
+        vpx.WaitForExit();
+        VpxIniLayers.Finish(vpx);
     }
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]

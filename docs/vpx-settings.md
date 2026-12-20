@@ -14,7 +14,7 @@ So when you play a table from VR Table Manager, its settings come in layers:
 
 A higher layer wins. Anything a layer doesn't set comes from the one below.
 
-The cabinet file starts with VPX's cabinet view turned on (`BGSet = 1`) and no screens, so a cabinet that's set up in VPX should keep working. **Setup → Pinball cabinet** writes the screens and the cabinet view into this file: which screen each of the playfield, backglass, DMD and topper uses, and the size of the playfield screen and where you stand (in centimetres). None of this has been tried on a cabinet yet. If you used the cabinet lobby before cabinet play existed, the file starts as a copy of the desktop one, because that's what the lobby played with. **Turn off bloom** for desktop play doesn't apply to cabinet play. Keys saved for **Desktop play only** don't reach cabinet play; use **Cabinet play only** for those.
+The cabinet file starts with VPX's cabinet view turned on (`BGSet = 1`) and no screens, so a cabinet that's set up in VPX keeps working. **Setup → Pinball cabinet** writes the screens and the cabinet view into this file: which screen each of the playfield, backglass, DMD and topper uses, and the size of the playfield screen and where you stand (in centimetres). If you used the cabinet lobby before cabinet play existed, the file starts as a copy of the desktop one, because that's what the lobby played with. **Turn off bloom** for desktop play doesn't apply to cabinet play. Keys saved for **Desktop play only** don't reach cabinet play; use **Cabinet play only** for those.
 
 ## What this means in practice
 

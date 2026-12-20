@@ -17,6 +17,7 @@ namespace VrTableManager.Views;
 public partial class MainWindow : Window, IUiHost
 {
     readonly MainViewModel _vm;
+    readonly ButtonNavigator _navigator;
     bool _closeConfirmed;
 
     /// <summary>Ctrl+1, 2 and 3 pick VR, desktop and cabinet play.</summary>
@@ -42,15 +43,82 @@ public partial class MainWindow : Window, IUiHost
         }
     }
 
+    // The window as it was before couch mode took the whole screen.
+    WindowState _beforeCouch = WindowState.Normal;
+
+    /// <summary>F11 opens and closes couch mode; in it, the keyboard moves through the tables.</summary>
+    void OnCouchKey(object? sender, KeyEventArgs e)
+    {
+        if (e.KeyModifiers != KeyModifiers.None || _vm.Controls.CapturingRow != null)
+        {
+            return;
+        }
+
+        if (e.Key == Key.F11)
+        {
+            _vm.Couch.Toggle();
+            e.Handled = true;
+        }
+        else if (_vm.Couch.IsOpen)
+        {
+            e.Handled = CouchView.HandleKey(_vm.Couch, e.Key);
+        }
+    }
+
+    /// <summary>Full screen for couch mode, and back again.</summary>
+    void ShowCouch(bool open)
+    {
+        if (open)
+        {
+            _beforeCouch = _maximized ? WindowState.Maximized : WindowState.Normal;
+            WindowState = WindowState.FullScreen;
+            // So the keys come here, and not to a control that's now hidden.
+            Dispatcher.UIThread.Post(() => CouchScreen.Focus());
+        }
+        else
+        {
+            WindowState = _beforeCouch;
+            // Focus is still in the screen that's now hidden: back to the tabs, so the buttons move from there.
+            Dispatcher.UIThread.Post(() =>
+                NavTabs.ContainerFromIndex(NavTabs.SelectedIndex)?.Focus()
+            );
+        }
+    }
+
     public MainWindow()
     {
         InitializeComponent();
         DataContext = _vm = new MainViewModel(this);
         RestorePlacement();
         AddHandler(KeyDownEvent, OnPlayModeKey, RoutingStrategies.Tunnel);
+        // Before the navigator, so a key couch mode uses isn't acted on twice.
+        AddHandler(KeyDownEvent, OnCouchKey, RoutingStrategies.Tunnel);
+        _navigator = new ButtonNavigator(this, _vm);
+        _vm.Couch.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(CouchViewModel.IsOpen))
+            {
+                ShowCouch(_vm.Couch.IsOpen);
+            }
+        };
+        // After a table: it was played, so the lists may have changed.
+        Activated += (_, _) => _vm.Couch.Refresh();
+        _vm.Play.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(PlayViewModel.Mode))
+            {
+                _navigator.Reload();
+            }
+        };
+        Closed += (_, _) => _navigator.Dispose();
         Opened += async (_, _) =>
         {
             _ = Task.Run(Services.PinemhiSession.Sweep); // after a crash mid-game
+            if (_vm.Settings.StartInCouchMode)
+            {
+                _vm.Couch.Open();
+            }
+
             await _vm.WarnIfSettingsUnreadableAsync();
             await _vm.Catalog.LoadCatalogAsync();
         };
@@ -130,7 +198,12 @@ public partial class MainWindow : Window, IUiHost
         Resized += (_, _) => Dispatcher.UIThread.Post(SampleNormal);
         PropertyChanged += (_, e) =>
         {
-            if (e.Property == WindowStateProperty && WindowState != WindowState.Minimized)
+            // Couch mode's full screen isn't how the window was left.
+            if (
+                e.Property == WindowStateProperty
+                && WindowState != WindowState.Minimized
+                && _vm?.Couch.IsOpen != true
+            )
             {
                 _maximized = WindowState is WindowState.Maximized or WindowState.FullScreen;
             }
@@ -586,6 +659,7 @@ public partial class MainWindow : Window, IUiHost
             {
                 WindowDecorations = WindowDecorations.None,
                 ShowInTaskbar = false,
+                ShowActivated = false,
                 Topmost = true,
                 CanResize = false,
                 WindowStartupLocation = WindowStartupLocation.Manual,
@@ -644,7 +718,10 @@ public partial class MainWindow : Window, IUiHost
 
     public void ShowAfterPlay()
     {
-        WindowState = _maximized ? WindowState.Maximized : WindowState.Normal;
+        WindowState =
+            _vm.Couch.IsOpen ? WindowState.FullScreen
+            : _maximized ? WindowState.Maximized
+            : WindowState.Normal;
         Activate();
     }
 

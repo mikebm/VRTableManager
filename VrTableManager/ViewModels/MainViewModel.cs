@@ -26,6 +26,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     public PlayViewModel Play { get; }
     public LobbyViewModel Lobby { get; }
     public CabinetSetupViewModel Cabinet { get; }
+    public CouchViewModel Couch { get; }
 
     // ---- Setup sections (Downloads, Play and Lobby above have theirs too) ----
     public VpxViewModel Vpx { get; }
@@ -66,6 +67,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
             Play = new(this),
             Lobby = new(this),
             Cabinet = new(this),
+            Couch = new(this),
             Vpx = new(this),
             Controls = new(this),
             Headset = new(this),
@@ -112,6 +114,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     internal void CatalogLoaded()
     {
         Library.ShowInstalled(); // My Tables' type and theme filters come from the catalog; also runs ApplyTableUpdates
+        Couch.Refresh(); // makers, years, backglasses and smart collections come from it too
         Library._gameLinking = Library.LinkImportedTablesAsync(); // AUTO-LINK waits for it
         _ = Updates.CheckUpdatesAsync(); // VPX / UEVR / BAM, in the background
         _ = Library.LoadRuleSheetsAsync();
