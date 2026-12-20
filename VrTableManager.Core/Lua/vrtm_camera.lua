@@ -66,6 +66,7 @@ local shown, sample, sample_at, moved_at
 local changed = false -- the game's camera has made a move since the held view was taken
 -- With table detection: the menus or table being looked at, since when, and whether its view is kept.
 local scene, scene_since, kept
+local loaded_at -- when the game last said a table is loaded
 
 -- Positions by table id, with 0 for no table.
 local places = { [0] = { mode, height, turn, forward, side } }
@@ -115,6 +116,12 @@ end
 -- Where the game is, from vrtm_table.lua: a table id, or text for the menus. nil when it isn't installed or can't
 -- tell. Each of the game's maps is a place of its own, so a view from one is never kept into the next.
 local function scene_now()
+    -- A map that isn't the menu room is a table's, from the moment it opens: the game reports the table a little
+    -- later, and until then its camera is flying in, which is no menu to follow.
+    local map = rawget(_G, "VRTM_level")
+    if map and not (map:find("PlayRoom") or map:find("Startup") or map:find("Transition")) then
+        return "table " .. map
+    end
     if rawget(_G, "VRTM_in_menu") == true then
         return "menus " .. tostring(rawget(_G, "VRTM_level") or "")
     end
@@ -126,6 +133,14 @@ local function passing(here)
     return type(here) == "string" and (here:find("Startup") or here:find("Transition")) ~= nil
 end
 
+-- Keeps the view being shown as the spot of the map it belongs to.
+local function keep_spot(map)
+    if map then
+        MENU_SPOTS[map] = { shown[1], shown[2], shown[3], shown[5] }
+        log(string.format("spot %s %.0f %.0f %.0f %.0f", map, shown[1], shown[2], shown[3], shown[5]))
+    end
+end
+
 -- Which view to show, from the game's, in cuts mode.
 local function cut_to(game, now)
     local here = scene_now()
@@ -135,8 +150,13 @@ local function cut_to(game, now)
             shown, changed = game, false -- the old place's view means nothing here
         end
     end
-    -- The game's menus fly its camera between chairs and corners: with a spot for this map, none of that matters.
-    local level = type(here) == "string" and not passing(here) and rawget(_G, "VRTM_level")
+    local on_table = type(here) == "number" or (type(here) == "string" and here:find("^table ") ~= nil)
+    local loaded = rawget(_G, "VRTM_table_id") ~= nil
+    loaded_at = loaded and (loaded_at or now) or nil
+
+    -- The game flies its camera between chairs and corners in the menus, and about a table as it starts: with a
+    -- spot for this map, none of that matters.
+    local level = here and not passing(here) and rawget(_G, "VRTM_level")
     local spot = level and MENU_SPOTS[level]
     if spot then
         shown, changed, kept = { spot[1], spot[2], spot[3], 0, spot[4] }, false, true
@@ -146,10 +166,11 @@ local function cut_to(game, now)
         return
     end
 
-    if type(here) == "number" then
-        -- One cut, to where the camera comes to rest: none of the table's opening moves.
-        if now - moved_at >= TABLE_STILL then
+    if on_table then
+        -- One cut, to where the camera comes to rest once the table is loaded: none of its opening moves.
+        if loaded and now - math.max(moved_at, loaded_at) >= TABLE_STILL then
             shown, changed, kept = game, false, true
+            keep_spot(level)
         end
         return
     end
@@ -161,10 +182,7 @@ local function cut_to(game, now)
     -- Only a settled view is kept: a camera still moving (leaving a table, say) is never taken mid-move.
     if here and not passing(here) and now - scene_since >= MENU_HOLD and settled then
         kept = true
-        if level then
-            MENU_SPOTS[level] = { shown[1], shown[2], shown[3], shown[5] }
-            log(string.format("spot %s %.0f %.0f %.0f %.0f", level, shown[1], shown[2], shown[3], shown[5]))
-        end
+        keep_spot(level)
     end
 end
 
@@ -231,9 +249,10 @@ local function press(button)
     elseif button == X then
         uevr.params.vr.recenter_view()
         shown = nil -- and take the game's view as it is now
-        -- In the menus, that view becomes the spot.
-        if rawget(_G, "VRTM_in_menu") == true then
-            MENU_SPOTS[rawget(_G, "VRTM_level") or ""] = nil
+        -- And it becomes the map's spot.
+        local map = rawget(_G, "VRTM_level")
+        if map then
+            MENU_SPOTS[map] = nil
         end
         -- Nothing to save, and saving would pin this table to the position it happens to have now.
         if current then

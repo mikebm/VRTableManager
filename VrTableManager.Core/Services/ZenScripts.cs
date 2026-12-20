@@ -59,8 +59,8 @@ public static class ZenScripts
     {
         var menus = string.Concat(
             (spots ?? new Dictionary<string, ZenSpot>())
-                // The names are written into Lua: nothing but letters, digits and _ .
-                .Where(s => s.Key.Length > 0 && s.Key.All(c => char.IsAsciiLetterOrDigit(c) || c == '_'))
+                // The names are written into Lua: nothing but letters, digits, _ and -.
+                .Where(s => s.Key.Length > 0 && s.Key.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-'))
                 .OrderBy(s => s.Key, StringComparer.Ordinal)
                 .Select(s =>
                     string.Create(

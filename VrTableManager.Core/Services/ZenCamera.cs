@@ -54,7 +54,7 @@ public sealed record ZenCamera
     );
 
     static readonly Regex SpotLine = new(
-        @"VRTM camera: spot (\w{1,80}) (-?\d{1,7}) (-?\d{1,7}) (-?\d{1,7}) (-?\d{1,6})\s*$",
+        @"VRTM camera: spot ([\w-]{1,80}) (-?\d{1,7}) (-?\d{1,7}) (-?\d{1,7}) (-?\d{1,6})\s*$",
         RegexOptions.Multiline
     );
 

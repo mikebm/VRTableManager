@@ -422,6 +422,42 @@ static class ZenScriptChecks
         );
 
         yield return Scenario(
+            "a table's opening moves aren't followed, and its resting view is kept for next time",
+            () =>
+            {
+                using var lua = Start(ZenScripts.CameraScriptText(new ZenCamera(), false));
+                Do(
+                    lua,
+                    """
+                    VRTM_in_menu, VRTM_level = true, "PlayRoom"
+                    for i = 1, 5 do view(300) end
+                    VRTM_level = "MARVEL_X-Men"
+                    local start = view(40)
+                    for i = 1, 6 do check(view(100 * i) == start, "followed the camera before the table was reported") end
+                    VRTM_in_menu, VRTM_table_id = false, 59
+                    check(view(800) == start, "took a view the moment the table was reported")
+                    view(800) view(800) view(800)
+                    check(view(800) == 800, "the resting view isn't taken")
+                    check(view(20) == 800, "moved after it was taken")
+                    """
+                );
+                var spot = ZenCamera.SpotsFromLog(Log(lua))["MARVEL_X-Men"];
+                var next = ZenScripts.CameraScriptText(
+                    new ZenCamera(),
+                    false,
+                    null,
+                    new Dictionary<string, ZenSpot> { ["MARVEL_X-Men"] = spot }
+                );
+                using var again = Start(next);
+                Do(
+                    again,
+                    "VRTM_in_menu, VRTM_level = true, 'MARVEL_X-Men' check(view(20) == 800, 'the saved view isnt used')"
+                );
+                return spot.Z == 800;
+            }
+        );
+
+        yield return Scenario(
             "without the table script the camera behaves as before",
             () =>
             {
