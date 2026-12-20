@@ -39,6 +39,15 @@ Tick **Play with the Quest controllers** under **Setup → Pinball FX & M**, wit
 
 The last column is what Zen's pinball games usually do with those buttons; it has not been checked in this game. You can see and change the game's buttons in its controls options. The triggers no longer reach the game as LT / RT, so anything it has on those can't be done from the Quest controllers.
 
+### Pointing at the menus
+
+In the menus you can also point a controller at the game's screen and use it as a mouse: the cursor follows where you point, and the trigger clicks. Keep the trigger held and move to drag. It starts with the right controller; pull the left trigger to point with that one. Press any button or move a stick first, so UEVR knows the controllers are in use.
+
+- It needs **Detect the loaded table** ticked, which is how the app knows you are in the menus. It does nothing on a table, where the triggers stay flippers, and that includes the menu you open while playing.
+- While you point off the screen, the trigger works as a flipper button (LB / RB) as before. The grips always do.
+- The game's window must be the active one on the PC.
+- It does nothing while you hold Menu or the left stick for the camera.
+
 The Meta button on the right controller belongs to the headset and does nothing in the game. Virtual Desktop or SteamVR may also use the Menu button for themselves; if holding it does nothing, use the left stick.
 
 To move the camera, hold the left **Menu** button, or hold the **left stick clicked in** for half a second, and:

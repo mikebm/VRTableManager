@@ -352,8 +352,52 @@ static void Scenes() {
           "the log says whether a table is loaded");
 }
 
+static void Aiming() {
+    // The app's screen: 3.5 m away and high, 16:9, its middle at the standing origin.
+    const Screen screen{{0, 1.6f, 0}, {0, 0, 0, 1}, 3.5f, 3.5f, 0, 0, 16.0f / 9};
+    const Rotation ahead{0, 0, 0, 1};
+    float u = 0, v = 0;
+    Check(AimAt(screen, {0, 1.6f, 0}, ahead, u, v) && u == 0.5f && v == 0.5f, "straight ahead is the screen's middle");
+    Check(AimAt(screen, {1, 2.3f, 0}, ahead, u, v) && std::abs(u - 0.6607f) < 0.001f && std::abs(v - 0.3f) < 0.001f,
+          "right and up on the screen is a larger u and a smaller v");
+    Check(!AimAt(screen, {4, 1.6f, 0}, ahead, u, v), "past the edge isn't on it");
+    Check(!AimAt(screen, {0, 1.6f, 0}, {0, 1, 0, 0}, u, v), "nor is pointing the other way");
+    Check(!AimAt(screen, {0, 1.6f, -5}, ahead, u, v), "nor from behind it");
+    // Recentred a quarter turn to the left: the screen is along -x, and a controller turned the same way hits it.
+    const float half = 0.70710678f;
+    Screen turned = screen;
+    turned.facing = {0, half, 0, half};
+    Check(AimAt(turned, {0, 1.6f, 0}, {0, half, 0, half}, u, v) && std::abs(u - 0.5f) < 0.001f &&
+              !AimAt(turned, {0, 1.6f, 0}, ahead, u, v),
+          "the screen turns with the recentred view");
+
+    Pointer pointer;
+    auto step = pointer.Step(true, 1000, 500, false, 3840);
+    Check(step.move && step.x == 1000 && !step.press && !step.takeTrigger, "pointing moves the mouse");
+    step = pointer.Step(true, 1002, 501, false, 3840);
+    Check(!step.move, "a controller's shake doesn't");
+    step = pointer.Step(true, 1000, 500, true, 3840);
+    Check(step.press && step.takeTrigger && step.x == 1000, "pulling the trigger clicks, and the game doesn't get it");
+    step = pointer.Step(true, 1040, 510, true, 3840);
+    Check(!step.move && !step.press && step.takeTrigger, "the mouse holds still through the click");
+    step = pointer.Step(true, 1040, 510, false, 3840);
+    Check(step.release && !step.takeTrigger, "letting go releases");
+    pointer.Step(true, 1000, 500, true, 3840);
+    step = pointer.Step(true, 1600, 500, true, 3840);
+    Check(step.move && step.x == 1600, "a real movement with the trigger held drags");
+    Check(pointer.Stop().release && !pointer.Stop().release, "leaving the menus lets go, once");
+    step = pointer.Step(true, 1000, 500, true, 3840);
+    Check(!step.press && !step.takeTrigger, "a trigger already held isn't a click");
+    Pointer away;
+    step = away.Step(false, 0, 0, true, 3840);
+    Check(!step.press && !step.takeTrigger && !step.move, "off the screen the trigger stays the game's");
+    step = away.Step(true, 100, 100, true, 3840);
+    Check(!step.press && !step.takeTrigger, "and doesn't click on the way back on");
+}
+
 int main() {
     Scenes();
+    Aiming();
     Arrow();
     Layout();
     Choosing();

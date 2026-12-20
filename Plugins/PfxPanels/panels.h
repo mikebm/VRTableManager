@@ -77,6 +77,47 @@ enum class Scene { Unknown, Menu, Table };
 // when it has none. Unknown means the script isn't installed, and the panels are always shown.
 Scene SceneFromLog(const std::string& text, Scene before);
 
+// UEVR's menu screen, a flat rectangle in the headset's standing space (metres, y up, -z ahead), placed as UEVR
+// 1.05's OverlayComponent places it.
+struct Vector {
+    float x, y, z;
+};
+struct Rotation {
+    float x, y, z, w; // a unit quaternion
+};
+struct Screen {
+    Vector origin;   // the standing origin, or the head when the menus follow it
+    Rotation facing; // which way the screen's own axes point: the recentred forward, or the head's
+    float distance, size, xOffset, yOffset; // UI_Distance, UI_Size (its height), UI_X_Offset, UI_Y_Offset
+    float aspect;                           // the UI texture's width over its height
+};
+
+// Where a controller at `from`, turned as `aim` (it points along its -z), points on the screen: u and v from 0 to 1,
+// left to right and top to bottom. False when it points past the screen, or away from it.
+bool AimAt(const Screen& screen, const Vector& from, const Rotation& aim, float& u, float& v);
+
+// What the mouse should do for one look at a controller.
+struct MouseStep {
+    bool move = false, press = false, release = false;
+    bool takeTrigger = false; // the trigger is the mouse's: the game mustn't see it too
+    int x = 0, y = 0;         // where to move to, in the game window's pixels
+};
+
+// Turns where a controller points, and its trigger, into mouse moves and clicks. It steadies the hand's shake, leaves
+// the mouse alone while the controller is still, and holds still through a click so it doesn't become a drag.
+class Pointer {
+public:
+    // `hit`: it points at the screen, at (x, y) in a window `width` pixels wide.
+    MouseStep Step(bool hit, int x, int y, bool trigger, int width);
+    // Lets go of the button, when aiming stops.
+    MouseStep Stop();
+
+private:
+    bool pressed_ = false, dragging_ = false, triggerBefore_ = false, placed_ = false;
+    float x_ = 0, y_ = 0; // where the hand points, smoothed
+    int atX_ = 0, atY_ = 0; // where the mouse was last put
+};
+
 std::vector<WindowInfo> WindowsOfThisProcess();
 
 // The window to show in each panel, or null. The main game window is never chosen.

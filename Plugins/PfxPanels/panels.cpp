@@ -245,3 +245,80 @@ Scene SceneFromLog(const std::string& text, Scene before) {
 }
 
 } // namespace panels
+
+namespace panels {
+
+namespace {
+Vector Turn(const Rotation& q, const Vector& v) {
+    // v + 2w(q x v) + 2 q x (q x v)
+    const Vector t{2 * (q.y * v.z - q.z * v.y), 2 * (q.z * v.x - q.x * v.z), 2 * (q.x * v.y - q.y * v.x)};
+    return {v.x + q.w * t.x + q.y * t.z - q.z * t.y, v.y + q.w * t.y + q.z * t.x - q.x * t.z,
+            v.z + q.w * t.z + q.x * t.y - q.y * t.x};
+}
+} // namespace
+
+bool AimAt(const Screen& screen, const Vector& from, const Rotation& aim, float& u, float& v) {
+    if (screen.size <= 0 || screen.aspect <= 0) {
+        return false;
+    }
+    // Into the screen's own axes, where it stands at z = -distance facing +z.
+    const Rotation back{-screen.facing.x, -screen.facing.y, -screen.facing.z, screen.facing.w};
+    const auto at = Turn(back, {from.x - screen.origin.x, from.y - screen.origin.y, from.z - screen.origin.z});
+    const auto way = Turn(back, Turn(aim, {0, 0, -1}));
+    if (way.z > -0.001f) {
+        return false; // along it, or away from it
+    }
+    const float reach = (-screen.distance - at.z) / way.z;
+    if (reach <= 0) {
+        return false; // behind the screen
+    }
+    u = (at.x + way.x * reach - screen.xOffset) / (screen.size * screen.aspect) + 0.5f;
+    v = 0.5f - (at.y + way.y * reach - screen.yOffset) / screen.size;
+    return u >= 0 && u <= 1 && v >= 0 && v <= 1;
+}
+
+MouseStep Pointer::Step(bool hit, int x, int y, bool trigger, int width) {
+    MouseStep step;
+    const bool pulled = trigger && !triggerBefore_;
+    triggerBefore_ = trigger;
+    if (hit) {
+        // Smoothed against the hand's shake; a big swing is followed at once.
+        const bool jump = !placed_ || std::abs(x - x_) + std::abs(y - y_) > width / 10;
+        x_ = jump ? x : x_ + (x - x_) * 0.4f;
+        y_ = jump ? y : y_ + (y - y_) * 0.4f;
+        const int to = static_cast<int>(x_ + 0.5f), down = static_cast<int>(y_ + 0.5f);
+        const int moved = std::abs(to - atX_) + std::abs(down - atY_);
+        if (pressed_ && !dragging_) {
+            dragging_ = moved > width / 40; // a real drag, not the jolt of the trigger
+        }
+        // A still controller leaves the mouse to whoever else is moving it.
+        if (!placed_ || (pressed_ ? dragging_ && moved > 0 : moved > width / 640) || (pulled && !pressed_)) {
+            step.move = true;
+            atX_ = to;
+            atY_ = down;
+            placed_ = true;
+        }
+    }
+    if (pulled && hit && !pressed_) {
+        step.press = pressed_ = true;
+        dragging_ = false;
+    }
+    step.takeTrigger = pressed_ && trigger;
+    if (pressed_ && !trigger) {
+        step.release = true;
+        pressed_ = false;
+    }
+    step.x = atX_;
+    step.y = atY_;
+    return step;
+}
+
+MouseStep Pointer::Stop() {
+    MouseStep step;
+    step.release = pressed_;
+    pressed_ = dragging_ = placed_ = false;
+    triggerBefore_ = true; // a trigger held through isn't a new pull
+    return step;
+}
+
+} // namespace panels
