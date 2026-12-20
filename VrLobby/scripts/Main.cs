@@ -37,11 +37,6 @@ public partial class Main : Node3D
     const double AttractAfter = 0.5; // seconds on a table before its sound plays
     public const float SelectedFront = (float)LobbyLayout.SelectedFront; // the selected cabinet steps up to about arm's length
 
-    // Jump rail: a curved console at knee height, just in front of the selected cabinet
-    const float RailR = 0.8f;
-    const float RailY = 0.5f;
-    static readonly float RailTilt = Mathf.DegToRad(-55f);
-
     public AppSettings Settings { get; private set; } = null!;
     public LobbyState State { get; private set; } = null!;
     public List<LobbyTable> Library { get; private set; } = [];
@@ -49,7 +44,7 @@ public partial class Main : Node3D
     public List<LobbyGroup> Groups { get; private set; } = [];
     public IReadOnlyList<Cabinet> Cabinets => _pool;
     public int Selected { get; private set; }
-    public int RailItemCount => _railItems.Count;
+    public int RailItemCount => _rail.ItemCount;
     public bool BackglassIndexReady => _backglass != null;
     public string? AttractPlaying => _attract.Playing;
 
@@ -60,8 +55,7 @@ public partial class Main : Node3D
     readonly RealCabinetLoader _cabs = new();
     readonly List<Cabinet> _pool = [];
     readonly Node3D _ring = new();
-    readonly Node3D _rail = new();
-    readonly List<(Label3D Label, int Group)> _railItems = [];
+    JumpRail _rail = null!; // a curved console at knee height, just in front of the selected cabinet
     readonly Label3D _header = new(),
         _status = new(),
         _hint = new(),
@@ -137,8 +131,7 @@ public partial class Main : Node3D
 
     /// <summary>The ring wraps only when the list fills it: fewer tables would show the same table twice.</summary>
     bool RingWraps => Shown.Count >= PoolSize;
-    int _hoverSlot = -1,
-        _hoverRail = -1;
+    int _hoverSlot = -1;
     Vector3 _aimAtSelect; // where the laser pointed when the selection last changed
     const float AimMoved = 0.07f; // radians (4°): more than hand jitter, so it means "I pointed somewhere else"
     double _hoverTime,
@@ -262,7 +255,14 @@ public partial class Main : Node3D
         AddChild(_cabs);
         _cabs.CabinetReady += OnCabinetReady;
         AddChild(_ring);
-        AddChild(_rail);
+        _rail = new JumpRail(
+            _displayFont,
+            () => Groups,
+            () => Selected,
+            () => _portrait,
+            () => PassthroughOn
+        );
+        AddChild(_rail.Node);
         _attract = new AttractSound(
             () => _closing,
             id => !_launching && Shown.Count > 0 && Shown[Selected].Id == id,
@@ -758,8 +758,8 @@ public partial class Main : Node3D
         _hint.Width = 1150;
         _hint.Modulate = Palette.Muted;
         _hint.VerticalAlignment = VerticalAlignment.Top;
-        _hint.Position = new Vector3(0, RailY - 0.16f, -RailR + 0.3f); // under and inside the rail
-        _hint.Rotation = new Vector3(RailTilt, 0, 0);
+        _hint.Position = new Vector3(0, JumpRail.Height - 0.16f, -JumpRail.Radius + 0.3f); // under and inside the rail
+        _hint.Rotation = new Vector3(JumpRail.Tilt, 0, 0);
         const string buttons =
             "Cabinet: flippers browse  ·  magna-saves jump A–Z  ·  Start or Launch: play  ·  Coin: filter  ·  Extra ball: random  ·  tap Exit: table list  ·  hold Exit: quit";
         _hint.Text =
@@ -937,7 +937,7 @@ public partial class Main : Node3D
             cab.Park(); // the list changed: every cabinet gets re-assigned
         }
 
-        BuildRail();
+        _rail.Build();
         UpdateSelection();
         Layout();
     }
@@ -1207,120 +1207,6 @@ public partial class Main : Node3D
 
     // ---- Jump rail -------------------------------------------------------------------
 
-    bool LetterRail => Groups.Count == LobbyNav.Letters.Length;
-
-    /// <summary>The most rail entries on show at once.</summary>
-    int RailWindow =>
-        !LetterRail ? 9
-        : _portrait ? 13
-        : int.MaxValue;
-
-    void BuildRail()
-    {
-        foreach (var (label, _) in _railItems)
-        {
-            label.QueueFree();
-        }
-
-        _railItems.Clear();
-        if (Groups.Count == 0)
-        {
-            return;
-        }
-
-        var current = LobbyNav.GroupAt(Groups, Selected);
-        // Letters all fit round you; long lists (manufacturers) show a window around the current one, as the letters
-        // do on a cabinet's upright screen.
-        int first = 0,
-            count = Groups.Count;
-        if (count > RailWindow)
-        {
-            first = Math.Clamp(current - RailWindow / 2, 0, count - RailWindow);
-            count = RailWindow;
-        }
-        var spread = Mathf.DegToRad(
-            _portrait ? 38f
-            : LetterRail ? 74f
-            : 66f
-        );
-        for (var k = 0; k < count; k++)
-        {
-            var g = first + k;
-            var t = count == 1 ? 0.5f : (float)k / (count - 1);
-            var a = Mathf.Lerp(-spread, spread, t);
-            var label = new Label3D
-            {
-                Text = Groups[g].Label,
-                Font = _displayFont,
-                FontSize = LetterRail ? 58 : 34,
-                PixelSize = 0.0012f,
-                OutlineSize = 10,
-                Position = new Vector3(Mathf.Sin(a) * RailR, RailY, -Mathf.Cos(a) * RailR),
-                Rotation = new Vector3(RailTilt, -a, 0),
-            };
-            var area = new Area3D();
-            area.AddChild(
-                new CollisionShape3D
-                {
-                    Shape = new BoxShape3D
-                    {
-                        Size = new Vector3(LetterRail ? 0.06f : 0.2f, 0.08f, 0.02f),
-                    },
-                }
-            );
-            area.SetMeta("rail_group", g);
-            label.AddChild(area);
-            _rail.AddChild(label);
-            _railItems.Add((label, g));
-        }
-        UpdateRail();
-    }
-
-    void UpdateRail()
-    {
-        var current = LobbyNav.GroupAt(Groups, Selected);
-        if (_railItems.Count > 0 && Groups.Count > RailWindow)
-        {
-            // Windowed rail: rebuild when the current group reaches the edge of the window.
-            var firstShown = _railItems[0].Group;
-            var lastShown = _railItems[^1].Group;
-            if (
-                current < firstShown
-                || current > lastShown
-                || (current == firstShown && current > 0)
-                || (current == lastShown && current < Groups.Count - 1)
-            )
-            {
-                Callable.From(BuildRail).CallDeferred();
-                return;
-            }
-        }
-        foreach (var (label, g) in _railItems)
-        {
-            if (g == current)
-            {
-                label.Modulate = Palette.Lamp; // lit, like a playfield insert
-                label.Scale = Vector3.One * 1.35f;
-            }
-            else if (Groups[g].Index == -1)
-            {
-                // Passthrough greys with a darker colour: a see-through letter would take on the key colour.
-                label.Modulate = PassthroughOn
-                    ? Palette.Muted.Darkened(0.6f)
-                    : new Color(Palette.Muted, 0.25f);
-                label.Scale = Vector3.One;
-            }
-            else
-            {
-                label.Modulate =
-                    g == _hoverRail
-                        ? Palette.Lamp.Lightened(0.35f)
-                        : new Color(Palette.Text, PassthroughOn ? 1f : 0.8f);
-                label.Scale = Vector3.One * (g == _hoverRail ? 1.2f : 1f);
-            }
-        }
-    }
-
     public void JumpToGroup(int g)
     {
         if (g < 0 || g >= Groups.Count)
@@ -1476,7 +1362,7 @@ public partial class Main : Node3D
         var titleOnly = !Settings.LobbyShowTableDetails && Shown.Count > 0;
         _header.FontSize = titleOnly ? 88 : 72;
         _header.Position = new Vector3(0, titleOnly ? 2.08f : 2.34f, -1.8f) + AboveCabinet;
-        UpdateRail();
+        _rail.Update();
         _attract.Stop();
         _videos.OnSelectionChanged();
         _backboxFor = null;
@@ -1949,11 +1835,7 @@ public partial class Main : Node3D
                 rail = hit.GetMeta("rail_group").AsInt32();
             }
         }
-        if (rail != _hoverRail)
-        {
-            _hoverRail = rail;
-            UpdateRail();
-        }
+        _rail.SetHover(rail);
         if (slot != _hoverSlot)
         {
             _hoverSlot = slot;
@@ -2169,9 +2051,9 @@ public partial class Main : Node3D
         switch (button)
         {
             case "trigger_click" or "ax_button":
-                if (!_list.Visible && controller == _right && _hoverRail != -1)
+                if (!_list.Visible && controller == _right && _rail.Hover != -1)
                 {
-                    JumpToGroup(_hoverRail);
+                    JumpToGroup(_rail.Hover);
                     return;
                 }
                 if (

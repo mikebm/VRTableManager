@@ -38,7 +38,7 @@ public partial class Main
         State.Passthrough = !State.Passthrough;
         State.Save();
         ApplyPassthrough();
-        UpdateRail();
+        _rail.Update();
         ShowFlash(State.Passthrough ? "Passthrough on" : "Passthrough off");
     }
 
@@ -51,7 +51,7 @@ public partial class Main
         if (PassthroughOn != _passthroughApplied)
         {
             ApplyPassthrough();
-            UpdateRail();
+            _rail.Update();
         }
     }
 
