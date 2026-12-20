@@ -21,6 +21,7 @@ local BODY = 34.0 -- cm of frame body under the playfield
 local BOX_DEEP = 16.0
 
 local done, level, since, next_look = false, nil, 0, 0
+local lost_at -- since when the table script has said there is no table
 local window -- where the backbox's window is, once the cabinet is there
 
 local function log(text)
@@ -322,6 +323,10 @@ local function intro_cabinet(game_folder, playfield, walls, live)
     if walls then
         wide = walls.wide and math.max(0.95, (walls.wide + 4) / inside_wide) or wide
         long = math.max(0.8, (walls.ey * 2 + 3) / inside_long)
+        -- A wall part that takes in the backbox would stretch the cabinet well past the playfield.
+        if playfield.ey then
+            long = math.min(long, playfield.ey * 2 / inside_long * 1.2)
+        end
         middle = { x = walls.x or playfield.x, y = walls.y }
     end
     local turn = math.rad(SLOPE)
@@ -450,6 +455,11 @@ local function dressed()
     if not custom and not late then
         return nil
     end
+    -- Looking at the cabinet's parts scans every mesh in the game: not every frame.
+    if not late and asking.next and now < asking.next then
+        return nil
+    end
+    asking.next = now + 0.25
     local actor = custom or plain
     if not actor then
         return false
@@ -473,7 +483,7 @@ local function dressed()
 end
 
 -- Which of the table's own walls show. The table draws its sides twice (textured panels inside the walls of
--- its "cabinet" part); press Y (Triangle) on a table to try the choices.
+-- its "cabinet" part), so the outer walls are hidden.
 local SIDES = {
     { "all of the table's walls", {} },
     { "no side panels", { "cabinet_sidewall_left", "cabinet_sidewall_right" } },
@@ -529,7 +539,8 @@ uevr.sdk.callbacks.on_xinput_get_state(function(retval, user_index, state)
     end
     local Y = 0x8000
     local pad = state.Gamepad
-    local now = shown_parts ~= nil and (pad.wButtons & Y) ~= 0
+    -- With Back held, Y is the camera script's.
+    local now = shown_parts ~= nil and (pad.wButtons & Y) ~= 0 and (pad.wButtons & 0x0020) == 0
     if now and not pressed and surface then
         adjusting = not adjusting
         log(string.format("VRTM dmd: %s, right %.1f, up %.1f, size %.2f", adjusting and "adjusting" or "kept",
@@ -662,7 +673,9 @@ local function build(map)
         walls.wide, walls.x = math.abs(second.x - first.x), (first.x + second.x) / 2
     elseif walls and parts.sidewalls then
         local both = world_box(parts.sidewalls)
-        walls.wide, walls.x = both.ex * 2, both.x
+        if both then
+            walls.wide, walls.x = both.ex * 2, both.x
+        end
     end
 
     local function place(live)
@@ -748,8 +761,7 @@ end
 
 -- The score display, in the backbox's window. With cabinet mode on, the game draws it into an image of its
 -- own for the display window (WBP_RenderTarget's ImageWidget). The display fills only the image's top left
--- quarter, so a surface twice the window's size is used, and the rest has to be kept from showing: Y on a table
--- switches between ways of doing that ("VRTM dmd:").
+-- quarter, so a surface twice the window's size is used. Y on a table moves and sizes it with the sticks.
 local function score_image()
     local best, best_shape
     for _, widget in ipairs(objects_of("Class /Script/UMG.UserWidget")) do
@@ -795,6 +807,10 @@ local function score_display(at)
 
     local actor = statics:BeginDeferredActorSpawnFromClass(world, find("Class /Script/Engine.StaticMeshActor"),
         transform, 1, nil)
+    if not actor then
+        log("VRTM dmd: couldn't make the surface")
+        return
+    end
     local component = actor.StaticMeshComponent
     component:SetMobility(2)
     log("VRTM dmd: shaping")
@@ -815,6 +831,15 @@ end
 uevr.sdk.callbacks.on_pre_engine_tick(function()
     -- Both are set by vrtm_table.lua.
     local map = rawget(_G, "VRTM_table_id") and rawget(_G, "VRTM_level")
+    -- The table script can lose the table for a moment (a menu opening, a read that fails): that isn't leaving it.
+    if map then
+        lost_at = nil
+    elseif level then
+        lost_at = lost_at or os.clock()
+        if os.clock() - lost_at < 3.0 then
+            return
+        end
+    end
     if map ~= level then
         level, since, done, asking = map, os.clock(), false, nil
         next_look = since + WAIT

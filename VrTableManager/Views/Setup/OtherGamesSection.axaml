@@ -60,7 +60,7 @@
               <Border Classes="chip quiet" VerticalAlignment="Center"><TextBlock Text="Optional" /></Border>
             </StackPanel>
             <TextBlock Classes="muted" TextWrapping="Wrap"
-                       Text="UEVR injects VR into Zen's Unreal pinball games: Pinball FX and Pinball M (now sold as Pinball FX Midnight). Both are found automatically on Steam or Epic. Play in VR starts the injector, launches the game and closes the injector when you quit. Pick your table inside the game; neither can be told to open one. Choose OpenXR in the injector window (players report it's smoother than OpenVR), and play with a gamepad, or try the Quest controllers below." />
+                       Text="UEVR injects VR into Zen's Unreal pinball games: Pinball FX and Pinball M (now sold as Pinball FX Midnight). Both are found automatically on Steam or Epic. Play in VR starts the injector, launches the game and closes the injector when you quit. Pick your table inside the game; neither can be told to open one. Choose OpenXR in the injector window (players report it's smoother than OpenVR), and play with a gamepad, or use the Quest controllers below." />
             <Grid ColumnDefinitions="*,Auto">
               <TextBox Text="{Binding UevrDir}" PlaceholderText="Folder containing UEVRInjector.exe" />
               <Button Grid.Column="1" Content="BROWSE" Margin="8,0,0,0" Command="{Binding BrowseUevrDirCommand}" />
@@ -90,24 +90,23 @@
                   <ComboBox ItemsSource="{Binding ZenSharpeningChoices}" SelectedIndex="{Binding ZenSharpeningIndex}" MinWidth="260" />
                 </StackPanel>
                 <TextBlock Classes="muted" TextWrapping="Wrap"
-                           Text="Picture settings for Pinball FX and M in VR, applied at the next launch. Higher resolution and DLAA look sharper and cost more graphics power; DLSS renders fewer pixels and fills them in, for speed. DLSS needs an NVIDIA RTX card, and these settings are experimental." />
+                           Text="Picture settings for Pinball FX and M in VR, applied at the next launch. Higher resolution and DLAA look sharper and cost more graphics power; DLSS renders fewer pixels and fills them in, for speed. DLSS needs an NVIDIA RTX card." />
                 <CheckBox Content="Apply pinball settings to UEVR before each VR launch (recommended)" IsChecked="{Binding ApplyPinballUevrProfile}" />
-                <CheckBox Content="Play with the Quest controllers (experimental)" IsChecked="{Binding ZenQuestControllers}" IsEnabled="{Binding ApplyPinballUevrProfile}" />
+                <CheckBox Content="Play with the Quest controllers" IsChecked="{Binding ZenQuestControllers}" IsEnabled="{Binding ApplyPinballUevrProfile}" />
                 <TextBlock Classes="muted" TextWrapping="Wrap"
-                           Text="Grips or triggers flip, the right stick pulls the plunger, the left stick nudges, A selects, and tapping the left Menu button pauses. To move the camera, hold the Menu button or hold the left stick clicked in; the guide lists the buttons. Not tried in a headset yet, and players report crashes with VR controllers in Pinball FX. A gamepad still works while the Quest controllers are left alone. To point at the menus and click with the trigger, also tick table detection below." />
+                           Text="Grips or triggers flip, the right stick pulls the plunger, the left stick nudges, A selects, and tapping the left Menu button pauses. To move the camera, hold the Menu button or hold the left stick clicked in; the guide lists the buttons. Players report crashes with VR controllers in Pinball FX under UEVR; untick this if you get any. You can also point a controller at the menus and click with the trigger." />
                 <CheckBox Content="Show the 'before you start' checklist before launching" IsChecked="{Binding ShowZenReminder}" />
                 <CheckBox Content="Stop the game's camera flying about, and let me place myself" IsChecked="{Binding ZenSteadyCamera}" />
-                <CheckBox Content="Also place myself with the number pad (experimental)" IsChecked="{Binding ZenCameraKeys}" IsEnabled="{Binding ZenSteadyCamera}" />
+                <CheckBox Content="Also place myself with the number pad" IsChecked="{Binding ZenCameraKeys}" IsEnabled="{Binding ZenSteadyCamera}" />
                 <TextBlock Classes="muted" TextWrapping="Wrap"
                            Text="With it on, hold Back in the game and press: D-pad up or down for height, left or right to turn, LB or RB to move back or forward, LT or RT to move left or right, X to recenter, B to undo, Y to change the camera. With the number pad (Num Lock on): 8 and 2 height, 4 and 6 turn, 9 and 3 forward and back, / and * left and right, 5 recenter, 0 undo, 7 camera. Each game's position is remembered and shown below. Height, forward and side are in game units, about a centimetre; turn is in degrees. None of it applies with the camera set to Off." />
-                <CheckBox Content="Show the DMD and backglass in VR (experimental)" IsChecked="{Binding ZenVrPanels}" />
+                <CheckBox Content="Show the DMD and backglass in VR" IsChecked="{Binding ZenVrPanels}" />
                 <TextBlock Classes="muted" TextWrapping="Wrap"
                            Text="For a VR launch, turns on the game's cabinet mode so it draws them in their own windows, and shows those in the headset. The backglass needs a picture such as PFX.png in the game's Mods\Cabinet folder; without one you get the DMD only. Your cabinet settings are put back when you quit." />
                 <TextBlock Classes="body" Foreground="{StaticResource Lamp}" TextWrapping="Wrap" Text="{Binding ZenVrPanelsProblem}" IsVisible="{Binding ZenVrPanelsProblem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                <CheckBox Content="Detect the loaded table, and keep a camera position for each (experimental)" IsChecked="{Binding ZenTableDetection}" />
                 <CheckBox Content="Diagnostics: list what the game has loaded, to look for missing cabinet parts" IsChecked="{Binding ZenTableInventory}" />
                 <TextBlock Classes="muted" TextWrapping="Wrap"
-                           Text="Neither has been tried in the game yet. With detection on, the view is also kept still for as long as you stay in the menus or on a table (Back + X takes it again), and what you change with Back held on a table is saved for that table. With diagnostics on, hold Back and press Start to write the list to UEVR's log, click the right stick to show the next hidden part, or the left stick to show them all." />
+                           Text="The app detects which table is loaded. The view is kept still for as long as you stay on a table (Back + X takes it again), and what you change with Back held on a table is saved for that table. The main menu is always seen from the same place. With diagnostics on, hold Back and press Start to write the list to UEVR's log, click the right stick to show the next hidden part, or the left stick to show them all." />
                 <CheckBox Content="Close SteamVR when the game exits, if this app started it" IsChecked="{Binding CloseSteamVrOnZenExit}" />
                 <Expander Header="What gets set, and why" Padding="0,8,0,0">
                   <TextBlock Classes="mono" FontSize="11.5" TextWrapping="Wrap" LineHeight="19" Text="{Binding PinballProfileSummary}" />

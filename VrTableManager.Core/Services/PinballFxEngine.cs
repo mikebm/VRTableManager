@@ -447,17 +447,15 @@ public class ZenUevrEngine(ZenGame game) : IPinballEngine
                     s.ZenSteadyCamera,
                     ZenCameraStore.Get(s, Game),
                     s.ZenCameraKeys,
-                    // With detection off the script never learns the table, so these wouldn't be used.
-                    s.ZenTableDetection
-                        ? ZenCameraStore.Tables(s, Game)
-                        : null,
-                    s.ZenTableDetection ? ZenCameraStore.Spots(s, Game) : null
+                    ZenCameraStore.Tables(s, Game),
+                    ZenCameraStore.Spots(s, Game)
                 );
                 ZenScripts.ApplyFixed(profile, ZenScripts.QuestScript, s.ZenQuestControllers);
-                ZenScripts.ApplyFixed(profile, ZenScripts.TableScript, s.ZenTableDetection);
+                // The table script tells the others which table is loaded.
+                ZenScripts.ApplyFixed(profile, ZenScripts.TableScript, true);
                 ZenScripts.ApplyFixed(profile, ZenScripts.InventoryScript, s.ZenTableInventory);
-                // With the diagnostics while it is tried out: the body, legs and backbox the tables lack.
-                ZenScripts.ApplyFixed(profile, ZenScripts.CabinetScript, s.ZenTableInventory);
+                // The body, legs and backbox the tables lack.
+                ZenScripts.ApplyFixed(profile, ZenScripts.CabinetScript, true);
             }
             catch
             { /* the game plays without them */

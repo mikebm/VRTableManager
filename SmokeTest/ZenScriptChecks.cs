@@ -840,7 +840,7 @@ return Log(lua).Contains("VRTM cabinet: placed the dressed");
                 && ZenCameraStore
                     .Tables(AppSettings.LoadFrom(settingsPath), ZenGames.PinballFx)
                     .Count == 0
-                && !settings.ZenTableDetection
+
                 && !settings.ZenTableInventory,
             "table positions are saved from the log, forgotten for good, and detection is off by default"
         );

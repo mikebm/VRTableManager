@@ -84,11 +84,8 @@ public sealed class AppSettings
     /// <summary>Write the pinball-tuned UEVR settings into Pinball FX / M's UEVR profile before each VR launch.</summary>
     public bool ApplyPinballUevrProfile { get; set; } = true;
 
-    /// <summary>
-    /// Play Pinball FX / M with the Quest (VR) controllers. Opt-in: players report crashes with them
-    /// under UEVR, and it hasn't been tried in a headset.
-    /// </summary>
-    public bool ZenQuestControllers { get; set; }
+    /// <summary>Play Pinball FX / M with the Quest (VR) controllers.</summary>
+    public bool ZenQuestControllers { get; set; } = true;
 
     /// <summary>VR render resolution for Pinball FX / M, percent; 0 leaves UEVR's own setting.</summary>
     public int ZenVrResolution { get; set; }
@@ -108,18 +105,13 @@ public sealed class AppSettings
     /// <summary>Where the player stands in Pinball FX / M, by engine id (<see cref="ZenCameraStore"/>).</summary>
     public Dictionary<string, ZenCamera> ZenCameras { get; set; } = [];
 
-    /// <summary>Let the keyboard move the camera too. It asks the game which keys are down, so it's opt-in.</summary>
-    public bool ZenCameraKeys { get; set; }
+    /// <summary>Let the number pad move the camera too. It asks the game which keys are down.</summary>
+    public bool ZenCameraKeys { get; set; } = true;
 
     /// <summary>Show the game's DMD and backglass in VR for Pinball FX / M.</summary>
-    public bool ZenVrPanels { get; set; }
-    /// <summary>
-    /// Install the script that finds which table is loaded in Pinball FX / M, for a camera position per
-    /// table. It looks inside the game's objects, so it's opt-in.
-    /// </summary>
-    public bool ZenTableDetection { get; set; }
+    public bool ZenVrPanels { get; set; } = true;
 
-    /// <summary>Install the diagnostic script that lists what Pinball FX / M has loaded. Opt-in, as above.</summary>
+    /// <summary>Install the diagnostic script that lists what Pinball FX / M has loaded. Off unless it is needed.</summary>
     public bool ZenTableInventory { get; set; }
 
     /// <summary>Camera positions for single tables, by engine id and the game's table id.</summary>

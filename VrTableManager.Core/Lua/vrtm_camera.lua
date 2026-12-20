@@ -167,7 +167,7 @@ local function cut_to(game, now)
 
     -- The game flies its camera between chairs and corners in the menus, and about a table as it starts: with a
     -- spot for this map, none of that matters.
-    -- On a table with a cabinet built, everyone stands in the same place (vrtm_cabinet.lua measures it).
+    -- On a table whose playfield is found, everyone stands in the same place (vrtm_cabinet.lua measures it).
     local stand = on_table and rawget(_G, "VRTM_stand")
     if stand then
         shown, changed, kept = { stand[1], stand[2], stand[3], 0, -90 }, false, true

@@ -13,7 +13,7 @@ public static class ZenGraphics
     public static void Apply(ZenGame g, AppSettings s) =>
         ApplyTo(PfxSetup.ProfileDirFor(g), s.ZenVrResolution, s.ZenAntiAliasing, s.ZenSharpening);
 
-    /// <param name="resolution">Percent of the headset's render size; 0 leaves it as UEVR has it.</param>
+    /// <param name="resolution">Percent of the headset's render size; 0 leaves it as it is in the profile now.</param>
     public static void ApplyTo(string profileDir, int resolution, string antiAliasing, string sharpening)
     {
         Directory.CreateDirectory(profileDir);

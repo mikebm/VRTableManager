@@ -173,12 +173,6 @@ public sealed partial class OtherGamesViewModel(MainViewModel app) : ChildViewMo
         ScriptsChanged();
     }
 
-    partial void OnZenTableDetectionChanged(bool value)
-    {
-        SaveSetting(s => s.ZenTableDetection = value);
-        ScriptsChanged();
-    }
-
     partial void OnZenTableInventoryChanged(bool value)
     {
         SaveSetting(s => s.ZenTableInventory = value);
@@ -238,13 +232,13 @@ public sealed partial class OtherGamesViewModel(MainViewModel app) : ChildViewMo
         ZenCameraKeys = s.ZenCameraKeys;
         ZenVrPanels = s.ZenVrPanels;
         ZenVrPanelsProblem = ZenVrPanels ? PinballCabinet.Problem() : "";
-        ZenTableDetection = s.ZenTableDetection;
         ZenTableInventory = s.ZenTableInventory;
         // ReloadSettings (after a restore) passes a fresh copy; the manager's own must match it.
         Settings.ZenCameras = s.ZenCameras;
         Settings.ZenTableCameras = s.ZenTableCameras;
         Settings.ZenTableNames = s.ZenTableNames;
         Settings.ZenTablesForgotten = s.ZenTablesForgotten;
+        Settings.ZenMenuSpots = s.ZenMenuSpots;
         ZenRuntimeIndex = Math.Max(0, Array.IndexOf(ZenRuntimeValues, s.ZenRuntime));
         ZenResolutionIndex = Math.Max(0, Array.IndexOf(ResolutionValues, s.ZenVrResolution));
         ZenAntiAliasingIndex = Math.Max(0, Array.IndexOf(AntiAliasingValues, s.ZenAntiAliasing));
@@ -334,9 +328,6 @@ public sealed partial class OtherGamesViewModel(MainViewModel app) : ChildViewMo
 
     [ObservableProperty]
     public partial bool ZenCameraKeys { get; set; }
-
-    [ObservableProperty]
-    public partial bool ZenTableDetection { get; set; }
 
     [ObservableProperty]
     public partial bool ZenTableInventory { get; set; }
