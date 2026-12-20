@@ -62,17 +62,13 @@ public static class PinmameInfo
             try
             {
                 var lib = NativeCopy.Load(dll);
-                var setConfig = Marshal.GetDelegateForFunctionPointer<SetConfigFn>(
-                    NativeLibrary.GetExport(lib, "PinmameSetConfig")
-                );
-                var getGame = Marshal.GetDelegateForFunctionPointer<GetGameFn>(
-                    NativeLibrary.GetExport(lib, "PinmameGetGame")
-                );
+                var setConfig = LibPinmame.Fn<LibPinmame.SetConfigFn>(lib, "PinmameSetConfig");
+                var getGame = LibPinmame.Fn<GetGameFn>(lib, "PinmameGetGame");
                 var dir =
                     pinmameDir.EndsWith('\\') || pinmameDir.EndsWith('/')
                         ? pinmameDir
                         : pinmameDir + Path.DirectorySeparatorChar;
-                var config = new Config { SampleRate = 48000, VpmPath = dir };
+                var config = new LibPinmame.Config { SampleRate = 48000, VpmPath = dir };
                 setConfig(ref config);
                 PinmameGame? last = null;
                 GameCallback cb = (ref Game g, IntPtr _) =>
@@ -99,29 +95,7 @@ public static class PinmameInfo
         return result;
     }
 
-    // libpinmame.h: PinmameConfig (only the path matters here; callbacks stay null) and PinmameGame.
-    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Ansi)]
-    struct Config
-    {
-        public int AudioFormat,
-            SampleRate;
-
-        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 512)]
-        public string VpmPath;
-        public IntPtr OnStateUpdated,
-            OnDisplayAvailable,
-            OnDisplayUpdated,
-            OnAudioAvailable,
-            OnAudioUpdated,
-            OnMechAvailable,
-            OnMechUpdated,
-            OnSolenoidUpdated,
-            OnConsoleDataUpdated,
-            IsKeyPressed,
-            OnLogMessage,
-            OnSoundCommand;
-    }
-
+    // libpinmame.h: PinmameGame.
     [StructLayout(LayoutKind.Sequential)]
     struct Game
     {
@@ -133,9 +107,6 @@ public static class PinmameInfo
         public uint Flags;
         public int Found;
     }
-
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    delegate void SetConfigFn(ref Config config);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     delegate void GameCallback(ref Game game, IntPtr user);

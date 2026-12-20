@@ -770,28 +770,6 @@ public static partial class RomAudio
     /// <summary>The callbacks of a PinMAME that didn't stop, which it may still call.</summary>
     static readonly List<Delegate> KeptAlive = [];
 
-    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Ansi)]
-    struct Config
-    {
-        public int AudioFormat; // 0: 16-bit
-        public int SampleRate;
-
-        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 512)]
-        public string VpmPath;
-        public IntPtr OnStateUpdated,
-            OnDisplayAvailable,
-            OnDisplayUpdated,
-            OnAudioAvailable,
-            OnAudioUpdated,
-            OnMechAvailable,
-            OnMechUpdated,
-            OnSolenoidUpdated,
-            OnConsoleDataUpdated,
-            IsKeyPressed,
-            OnLogMessage,
-            OnSoundCommand;
-    }
-
     [StructLayout(LayoutKind.Sequential)]
     struct AudioInfo
     {
@@ -814,9 +792,6 @@ public static partial class RomAudio
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     delegate int IsKeyPressedFn(int key, IntPtr user);
-
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    delegate void SetConfigFn(ref Config config);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     delegate int RunFn([MarshalAs(UnmanagedType.LPStr)] string name);
@@ -865,9 +840,9 @@ public static partial class RomAudio
             }
 
             var lib = NativeCopy.Load(dll);
-            T Fn<T>(string name) =>
-                Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(lib, name));
-            var setConfig = Fn<SetConfigFn>("PinmameSetConfig");
+            T Fn<T>(string name)
+                where T : Delegate => LibPinmame.Fn<T>(lib, name);
+            var setConfig = Fn<LibPinmame.SetConfigFn>("PinmameSetConfig");
             var run = Fn<RunFn>("PinmameRun");
             var stop = Fn<VoidFn>("PinmameStop");
             var isRunning = Fn<IntFn>("PinmameIsRunning");
@@ -947,7 +922,7 @@ public static partial class RomAudio
                     ? 1
                     : 0;
             };
-            var config = new Config
+            var config = new LibPinmame.Config
             {
                 AudioFormat = 0,
                 SampleRate = SampleRate,
