@@ -185,6 +185,73 @@ static class ZenScriptChecks
         }
     }
 
+    private const string CabinetGame = """
+        SPAWNED, LOADED, HIDDEN = {}, {}, false
+        Vector3f = { new = function(x, y, z) return { x = x, y = y, z = z } end }
+        StructObject = { new = function() return { Rotation = {} } end }
+        local none = { x = 0, y = 0, z = 0 }
+        local function part(name, at, origin, extent)
+            return {
+                get_full_name = function()
+                    return "StaticMeshComponent /Game/Tables/T/Map.Map.PersistentLevel." .. name .. ".Mesh0"
+                end,
+                K2_GetComponentLocation = function() return at end,
+                K2_GetComponentRotation = function() return none end,
+                GetMaterial = function() return nil end,
+                SetVisibility = function() HIDDEN = true end,
+                StaticMesh = { name = name, GetBounds = function() return { Origin = origin, BoxExtent = extent } end },
+            }
+        end
+        local parts = {
+            part("playfield_obj", { x = 1, y = 6, z = 0 }, none, { x = 32, y = 63, z = 0 }),
+            part("backbox", { x = 0, y = -56, z = 40 }, none, { x = 38, y = 1, z = 9 }),
+        }
+        -- The intro room blueprint's parts, there once it has been loaded.
+        local blueprint = {
+            get_full_name = function()
+                return "StaticMeshComponent /Game/Tables/T/Cabinet/BP_Cabinet_T.BP_Cabinet_T_C.Cabinet_GEN_VARIABLE"
+            end,
+            StaticMesh = { name = "intro" },
+            GetNumMaterials = function() return 1 end,
+            GetMaterial = function() return "art" end,
+        }
+        local statics = {
+            BeginDeferredActorSpawnFromClass = function(_, _, _, transform)
+                local made = { at = transform.Translation, turn = transform.Rotation }
+                SPAWNED[#SPAWNED + 1] = made
+                return { StaticMeshComponent = {
+                    SetMobility = function() end,
+                    SetStaticMesh = function(_, mesh) made.mesh = mesh end,
+                    SetMaterial = function(_, _, material) made.material = material end,
+                } }
+            end,
+            FinishSpawningActor = function() end,
+        }
+        local loader = { GetAsset = function(_, data)
+            LOADED[#LOADED + 1] = data.PackageName
+            if not CAN_LOAD then return nil end
+            if data.AssetName == "BP_Cabinet_T_C" then parts[#parts + 1] = blueprint end
+            return { name = data.AssetName }
+        end }
+        local function cdo(object) return { get_class_default_object = function() return object end } end
+        uevr.api = {
+            get_engine = function() return { GameViewport = { World = {} } } end,
+            find_uobject = function(_, name)
+                if name == "Class /Script/Engine.StaticMeshComponent" then
+                    return { get_objects_matching = function() return parts end }
+                end
+                if name == "Class /Script/Engine.GameplayStatics" then return cdo(statics) end
+                if name == "Class /Script/AssetRegistry.AssetRegistryHelpers" then return cdo(loader) end
+                if name == "Class /Script/UMG.UserWidget" or name == "Class /Script/Engine.TextureRenderTarget2D" then
+                    return { get_objects_matching = function() return {} end }
+                end
+                if name:find("^StaticMesh ") or name:find("^BlueprintGeneratedClass ") then return nil end
+                return name
+            end,
+        }
+        VRTM_table_id, VRTM_level = 59, "Map"
+        """;
+
     public static IEnumerable<(bool, string)> Run(string root)
     {
         var table = ZenScripts.ScriptText(ZenScripts.TableScript);
@@ -370,85 +437,51 @@ static class ZenScriptChecks
         );
 
         yield return Scenario(
-            "the cabinet script builds a body, legs and backbox round a table, once",
+            "the cabinet script puts the intro room's cabinet, with the table's art, round a table",
             () =>
             {
                 using var lua = Start(ZenScripts.ScriptText(ZenScripts.CabinetScript));
                 Do(
                     lua,
-                    """
-                    SPAWNED = {}
-                    Vector3f = { new = function(x, y, z) return { x = x, y = y, z = z } end }
-                    StructObject = { new = function() return { Rotation = {} } end }
-                    local function part(name, at, turn, origin, extent)
-                        return {
-                            get_full_name = function()
-                                return "StaticMeshComponent /Game/Map.Map.PersistentLevel." .. name .. ".Mesh0"
-                            end,
-                            K2_GetComponentLocation = function() return at end,
-                            K2_GetComponentRotation = function() return turn end,
-                            GetMaterial = function() return name .. " material" end,
-                            StaticMesh = {
-                                name = name,
-                                GetBounds = function() return { Origin = origin, BoxExtent = extent } end,
-                            },
-                        }
-                    end
-                    local none = { x = 0, y = 0, z = 0 }
-                    local parts = {
-                        part("cabinet", { x = 1, y = 10, z = 16 }, none, none, { x = 34, y = 70, z = 16 }),
-                        -- Turned a quarter: thin along the table, wide across it.
-                        part("backbox", { x = 0, y = -56, z = 40 }, { x = 0, y = 90, z = 0 }, none,
-                            { x = 38, y = 1, z = 9 }),
-                        part("cabinet_sidewall_left", { x = -30, y = 24, z = 14 }, none, none,
-                            { x = 0, y = 54, z = 14 }),
-                    }
-                    local statics = {
-                        BeginDeferredActorSpawnFromClass = function(_, _, _, transform)
-                            local made = { at = transform.Translation, scale = transform.Scale3D }
-                            SPAWNED[#SPAWNED + 1] = made
-                            return {
-                                StaticMeshComponent = {
-                                    SetMobility = function() end,
-                                    SetStaticMesh = function(_, mesh) made.mesh = mesh end,
-                                    SetMaterial = function() end,
-                                },
-                            }
-                        end,
-                        FinishSpawningActor = function() end,
-                    }
-                    uevr.api = {
-                        get_engine = function() return { GameViewport = { World = {} } } end,
-                        find_uobject = function(_, name)
-                            if name == "Class /Script/Engine.StaticMeshComponent" then
-                                return { get_objects_matching = function() return parts end }
-                            end
-                            if name == "Class /Script/Engine.GameplayStatics" then
-                                return { get_class_default_object = function() return statics end }
-                            end
-                            if name:find("^Class /Script/") and not name:find("StaticMeshActor") then
-                                return { get_objects_matching = function() return {} end }
-                            end
-                            if name:find("BasicShapes") then return nil end
-                            return name
-                        end,
-                    }
-                    tick(5)
-                    check(#SPAWNED == 0, "built something with no table")
-                    VRTM_table_id, VRTM_level = 59, "Map"
-                    tick(1) tick(5) tick(5)
-                    -- 4 body walls, 4 legs of 2 crossed walls, 4 backbox walls; each wall two faces.
-                    check(#SPAWNED == 32, "made " .. #SPAWNED)
-                    local low, high = 0, 0
-                    for _, made in ipairs(SPAWNED) do
-                        check(made.mesh.name == "cabinet_sidewall_left", "not the table's wall")
-                        low, high = math.min(low, made.at.z), math.max(high, made.at.z)
-                    end
-                    check(low < -50 and high > 90, "not from the legs to above the speaker panel")
-                    check(math.abs(SPAWNED[1].scale.y - 140 / 108) < 0.01, "the side isn't the cabinet's length")
+                    "CAN_LOAD = true\n" + CabinetGame + """
+
+                    tick(0) tick(5) tick(5)
+                    check(#SPAWNED == 1, "made " .. #SPAWNED)
+                    local made = SPAWNED[1]
+                    check(made.mesh.name == "intro" and made.material == "art", "not the table's cabinet")
+                    check(made.turn.X > 0, "the slope isn't levelled")
+                    check(made.at.z < -80 and made.at.y > 10, "not lined up on the playfield")
+                    check(HIDDEN, "the table's speaker panel is still floating there")
+                    VRTM_table_id = nil tick(1)
+                    VRTM_table_id = 59 tick(1) tick(5)
+                    check(#SPAWNED == 2, "a second visit got no cabinet")
                     """
                 );
-                return Log(lua).Contains("VRTM cabinet: built 16 of 16 parts");
+                return Log(lua).Contains("VRTM cabinet: placed");
+            }
+        );
+
+        yield return Scenario(
+            "the cabinet script builds a frame when the intro cabinet won't load",
+            () =>
+            {
+                using var lua = Start(ZenScripts.ScriptText(ZenScripts.CabinetScript));
+                Do(
+                    lua,
+                    "CAN_LOAD = false\n" + CabinetGame + """
+
+                    -- The shapes are already loaded; the table's cabinet is not.
+                    local all = uevr.api.find_uobject
+                    uevr.api.find_uobject = function(self, name)
+                        if name:find("BasicShapes") then return { name = "shape" } end
+                        return all(self, name)
+                    end
+                    tick(0) tick(5)
+                    check(#LOADED == 2, "tried to load " .. #LOADED)
+                    check(#SPAWNED == 9, "made " .. #SPAWNED)
+                    """
+                );
+                return Log(lua).Contains("VRTM cabinet: built a frame, 9 of 9 parts");
             }
         );
 

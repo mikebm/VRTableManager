@@ -1,17 +1,24 @@
--- VR Table Manager: builds what a Pinball FX table lacks in a headset: the body under the playfield, legs, and a
--- backbox above the speaker panel. Installed with the diagnostics while it is being tried out.
+-- VR Table Manager: gives a Pinball FX table a cabinet in a headset. Installed with the diagnostics while it is
+-- being tried out.
 --
--- The table's own parts give the size and the look: "cabinet" (the walls round the playfield), "backbox" (the
--- speaker panel) and "cabinet_sidewall_left", whose mesh is copied for each new wall. Only new objects are made,
--- in the running game; they go when the table does. Each step is logged on lines starting "VRTM cabinet:".
--- It also logs what the game draws the DMD and backglass with ("VRTM display:"), to put them on the backbox later.
+-- First choice is the game's own intro room cabinet, with the table's artwork: its mesh and materials are loaded
+-- through the game's asset loader and put on new objects round the table. If that fails, a frame is built to the
+-- same measurements. Only new objects are made, in the running game; they go when the table does. Each step is
+-- logged on lines starting "VRTM cabinet:". It also logs what the game draws the DMD and backglass with
+-- ("VRTM display:"), to put them on the backbox later.
 
 local WAIT = 4.0 -- seconds on a table first
-local BODY = 28.0 -- cm of cabinet under the playfield
-local LEG = 62.0 -- cm from the body to the floor
-local BOX_TALL, BOX_DEEP = 62.0, 14.0 -- the backbox above the speaker panel
 
-local built, level, since = {}, nil, 0
+-- The intro room cabinet, in cm from the floor under its middle: its playfield slopes down towards the player,
+-- and this point of it (near the middle) is what goes on the table's flat playfield.
+local SLOPE = 6.5 -- degrees
+local INSIDE_Y, INSIDE_Z = 3.0, 83.0
+local WIDE, LONG, TOP = 76.0, 150.0, 192.0
+
+local BODY = 34.0 -- cm of frame body under the playfield
+local BOX_DEEP = 16.0
+
+local done, level, since = false, nil, 0
 
 local function log(text)
     uevr.params.functions.log_info((tostring(text)):gsub("%%", "%%%%"))
@@ -105,18 +112,45 @@ local function material_of(component)
     end)
 end
 
-local function basic(name)
-    return find("StaticMesh /Engine/BasicShapes/" .. name .. "." .. name)
+-- Loads a game asset by path ("/Game/Folder/Asset", and the object's name when it isn't the asset's).
+local function load(kind, path, object)
+    local name = object or path:match("[^/]+$")
+    local whole = path .. "." .. name
+    local found = find(kind .. " " .. whole)
+    if found then
+        return found
+    end
+    local ok, problem = pcall(function()
+        local data = StructObject.new(find("ScriptStruct /Script/CoreUObject.AssetData"))
+        -- Which of these exist depends on the engine's version.
+        pcall(function() data.ObjectPath = whole end)
+        data.PackageName = path
+        data.AssetName = name
+        local helpers = find("Class /Script/AssetRegistry.AssetRegistryHelpers"):get_class_default_object()
+        found = helpers:GetAsset(data)
+    end)
+    if not ok then
+        say("loading " .. whole .. " failed: " .. tostring(problem))
+    end
+    found = found or find(kind .. " " .. whole)
+    say((found and "loaded " or "could not load ") .. whole)
+    return found
 end
 
-local function spawn(mesh, material, x, y, z, sx, sy, sz, yaw)
+local function spawn(mesh, materials, at, scale, yaw, roll)
     local world = uevr.api:get_engine().GameViewport.World
     local statics = find("Class /Script/Engine.GameplayStatics"):get_class_default_object()
     local transform = StructObject.new(find("ScriptStruct /Script/CoreUObject.Transform"))
-    transform.Translation = Vector3f.new(x, y, z)
-    transform.Rotation.Z = math.sin(math.rad(yaw) / 2)
-    transform.Rotation.W = math.cos(math.rad(yaw) / 2)
-    transform.Scale3D = Vector3f.new(sx, sy, sz)
+    transform.Translation = Vector3f.new(at[1], at[2], at[3])
+    if roll and roll ~= 0 then
+        -- A turn about the engine's x axis: the table's width.
+        transform.Rotation.X = -math.sin(math.rad(roll) / 2)
+        transform.Rotation.W = math.cos(math.rad(roll) / 2)
+    else
+        transform.Rotation.Z = math.sin(math.rad(yaw or 0) / 2)
+        transform.Rotation.W = math.cos(math.rad(yaw or 0) / 2)
+    end
+    transform.Scale3D = Vector3f.new(scale[1], scale[2], scale[3])
 
     local actor = statics:BeginDeferredActorSpawnFromClass(world, find("Class /Script/Engine.StaticMeshActor"),
         transform, 1, nil)
@@ -126,8 +160,8 @@ local function spawn(mesh, material, x, y, z, sx, sy, sz, yaw)
     local component = actor.StaticMeshComponent
     component:SetMobility(2) -- movable, or the mesh can't be set
     component:SetStaticMesh(mesh)
-    if material then
-        component:SetMaterial(0, material)
+    for index, material in pairs(materials or {}) do
+        component:SetMaterial(index - 1, material)
     end
     -- Nothing new may get in the ball's way.
     try(function()
@@ -137,100 +171,130 @@ local function spawn(mesh, material, x, y, z, sx, sy, sz, yaw)
     return true
 end
 
--- What each new piece is made of: a cube when the game has one loaded, else the table's own wall.
-local function kit(parts)
-    local wall = parts.cabinet_sidewall_left or parts.cabinet_sidewall_right
-    local cube = basic("Cube")
-    local origin, extent
-    if wall then
-        origin, extent = mesh_bounds(wall.StaticMesh)
+-- The cabinet part of an intro room blueprint: the component holding its outer mesh.
+local function template(folder)
+    for _, component in ipairs(objects_of("Class /Script/Engine.StaticMeshComponent")) do
+        local name = full_name(component)
+        if name:find(folder, 1, true) and name:find("Cabinet[%w_]*_GEN_VARIABLE$")
+            and not name:find("Inside", 1, true) and not name:find("Lamps", 1, true) then
+            return component
+        end
     end
-    return {
-        cube = cube,
-        wall = wall and wall.StaticMesh,
-        wide = extent and extent.y * 2,
-        tall = extent and extent.z * 2,
-        skin = material_of(wall) or material_of(parts.cabinet),
-        metal = material_of(parts.cabinet_frames) or material_of(wall),
-        round = basic("Cylinder"),
+    return nil
+end
+
+-- The intro room's cabinet round the table: the table's own if its blueprint loads, else the plain one.
+local function intro_cabinet(game_folder, playfield)
+    local mesh, materials, from
+    if game_folder then
+        local folder = "/Game/Tables/" .. game_folder .. "/Cabinet/"
+        load("BlueprintGeneratedClass", folder .. "BP_Cabinet_" .. game_folder,
+            "BP_Cabinet_" .. game_folder .. "_C")
+        local part = template(folder)
+        mesh = part and try(function() return part.StaticMesh end)
+        if mesh then
+            from = full_name(part)
+            materials = {}
+            local count = try(function() return part:GetNumMaterials() end) or 0
+            for index = 1, count do
+                materials[index] = try(function() return part:GetMaterial(index - 1) end)
+                say("material " .. index .. " " .. full_name(materials[index]))
+            end
+        end
+    end
+    if not mesh then
+        mesh = load("StaticMesh", "/Game/PlayRoom/Meshes/S_MyTablesPinballCab")
+        from = "the plain intro cabinet"
+    end
+    if not mesh then
+        return false
+    end
+    local turn = math.rad(SLOPE)
+    local at = {
+        playfield.x,
+        playfield.y - (INSIDE_Y * math.cos(turn) - INSIDE_Z * math.sin(turn)),
+        playfield.z - INSIDE_Z * math.cos(turn) - 1.0,
     }
+    if not spawn(mesh, materials, at, { 1, 1, 1 }, 0, -SLOPE) then
+        return false
+    end
+    say(string.format("placed %s at %.0f, %.0f, %.0f", from, at[1], at[2], at[3]))
+    return true
 end
 
 local made, wanted = 0, 0
 
--- A wall `long` cm long and `tall` cm high, its middle at x, y, z; yaw 0 runs along the table.
-local function panel(with, x, y, z, long, tall, yaw, thick)
+-- A box `wide` x `deep` x `tall` cm with its middle at x, y, z.
+local function box(with, material, x, y, z, wide, deep, tall)
     wanted = wanted + 1
     local ok
     if with.cube then
-        ok = spawn(with.cube, with.skin, x, y, z, (thick or 2.0) / 100, long / 100, tall / 100, yaw)
-    elseif with.wall and with.wide > 0 and with.tall > 0 then
-        -- The table's wall has one face: two of them, back to back.
-        ok = spawn(with.wall, nil, x, y, z, 1, long / with.wide, tall / with.tall, yaw)
-        ok = spawn(with.wall, nil, x, y, z, 1, long / with.wide, tall / with.tall, yaw + 180) and ok
+        ok = spawn(with.cube, { material }, { x, y, z }, { wide / 100, deep / 100, tall / 100 })
+    elseif with.round then
+        ok = spawn(with.round, { material }, { x, y, z }, { wide / 100, deep / 100, tall / 100 })
     end
     if ok then
         made = made + 1
     end
 end
 
-local function leg(with, x, y, top)
-    local z = top - LEG / 2
-    if with.round then
-        wanted = wanted + 1
-        if spawn(with.round, with.metal, x, y, z, 0.05, 0.05, LEG / 100, 0) then
-            made = made + 1
+local function frame(parts, playfield, head)
+    local wall = parts.cabinet_sidewall_left or parts.cabinet_sidewall_right
+    local with = {
+        cube = load("StaticMesh", "/Engine/BasicShapes/Cube"),
+        round = load("StaticMesh", "/Engine/BasicShapes/Cylinder"),
+    }
+    local skin = material_of(wall) or material_of(parts.cabinet)
+    local metal = material_of(parts.cabinet_frames) or skin
+
+    made, wanted = 0, 0
+    local floor = playfield.z - INSIDE_Z
+    local top = playfield.z - 1.0 -- just under the playfield
+    local x, y = playfield.x, playfield.y
+    local half_wide, half_long = WIDE / 2, LONG / 2
+    box(with, skin, x - half_wide + 1, y, top - BODY / 2, 2, LONG, BODY)
+    box(with, skin, x + half_wide - 1, y, top - BODY / 2, 2, LONG, BODY)
+    box(with, skin, x, y + half_long - 1, top - BODY / 2, WIDE, 2, BODY)
+    box(with, skin, x, y - half_long + 1, top - BODY / 2, WIDE, 2, BODY)
+    for _, side in ipairs({ -1, 1 }) do
+        for _, finish in ipairs({ -1, 1 }) do
+            box(with, metal, x + side * (half_wide - 4), y + finish * (half_long - 5), (top - BODY + floor) / 2,
+                6, 6, top - BODY - floor)
         end
-    else
-        panel(with, x, y, z, 5.0, LEG, 0, 5.0)
-        panel(with, x, y, z, 5.0, LEG, 90, 5.0)
     end
+    -- The backbox stands behind the speaker panel, from the panel's top to the intro cabinet's height.
+    local base = head and head.z + head.ez or playfield.z + 45
+    local back = (head and head.y or y - half_long + BOX_DEEP / 2) - BOX_DEEP / 2
+    box(with, metal, x, back, (base + floor + TOP) / 2, WIDE, BOX_DEEP, floor + TOP - base)
+    say(string.format("built a frame, %d of %d parts", made, wanted))
 end
 
 local function build(map)
     local parts = parts_of(map, { "cabinet", "cabinet_sidewall_left", "cabinet_sidewall_right", "cabinet_frames",
         "backbox", "playfield_obj" })
-    local shell = parts.cabinet and world_box(parts.cabinet) or parts.playfield_obj and world_box(parts.playfield_obj)
-    if not shell then
-        say("no cabinet or playfield part in " .. map)
-        return
-    end
-    local with = kit(parts)
-    if not with.cube and not with.wall then
-        say("nothing to make walls from in " .. map)
-        return
-    end
-
-    local left, right = shell.x - shell.ex, shell.x + shell.ex
-    local far, near = shell.y - shell.ey, shell.y + shell.ey
-    local floor = shell.z - shell.ez
-    local head = parts.backbox and world_box(parts.backbox)
-    say(string.format("table x %.0f..%.0f, y %.0f..%.0f, floor %.0f; speaker panel %s; walls from %s", left, right,
-        far, near, floor, head and string.format("y %.0f, z %.0f..%.0f", head.y, head.z - head.ez, head.z + head.ez)
-        or "missing", with.cube and "cubes" or "the table's side wall"))
-
-    say("skin " .. full_name(with.skin) .. ", metal " .. full_name(with.metal))
-    made, wanted = 0, 0
-    local under = floor - BODY / 2
-    panel(with, left, shell.y, under, near - far, BODY, 0)
-    panel(with, right, shell.y, under, near - far, BODY, 0)
-    panel(with, shell.x, near, under, right - left, BODY, 90)
-    panel(with, shell.x, far, under, right - left, BODY, 90)
-    for _, x in ipairs({ left + 4, right - 4 }) do
-        for _, y in ipairs({ far + 5, near - 5 }) do
-            leg(with, x, y, floor - BODY)
+    local playfield = parts.playfield_obj and world_box(parts.playfield_obj)
+    if not playfield then
+        local shell = parts.cabinet and world_box(parts.cabinet)
+        if not shell then
+            say("no cabinet or playfield part in " .. map)
+            return
         end
+        playfield = { x = shell.x, y = shell.y, z = shell.z - shell.ez }
     end
+    local head = parts.backbox and world_box(parts.backbox)
+    say(string.format("playfield middle %.0f, %.0f, %.0f", playfield.x, playfield.y, playfield.z))
 
-    local base = head and head.z + head.ez or floor + shell.ez * 2
-    local y = head and head.y or far
-    local half = (right - left) / 2 + 4
-    local middle = base + BOX_TALL / 2
-    panel(with, shell.x, y - BOX_DEEP / 2, middle, half * 2, BOX_TALL, 90)
-    panel(with, shell.x - half, y, middle, BOX_DEEP, BOX_TALL, 0)
-    panel(with, shell.x + half, y, middle, BOX_DEEP, BOX_TALL, 0)
-    panel(with, shell.x, y, base + BOX_TALL - 2, half * 2, 4.0, 90, BOX_DEEP)
-    say(string.format("built %d of %d parts", made, wanted))
+    local game_folder = full_name(parts.playfield_obj or parts.cabinet):match("/Game/Tables/([^/]+)/")
+    local ok, placed = pcall(intro_cabinet, game_folder, playfield)
+    if not ok then
+        say("intro cabinet failed: " .. tostring(placed))
+    end
+    if ok and placed then
+        -- The intro cabinet has its own speaker panel where the table's floats.
+        try(function() parts.backbox:SetVisibility(false, false) end)
+        return
+    end
+    frame(parts, playfield, head)
 end
 
 -- The widgets and render targets the game could be drawing its displays with.
@@ -254,13 +318,13 @@ uevr.sdk.callbacks.on_pre_engine_tick(function()
     -- Both are set by vrtm_table.lua.
     local map = rawget(_G, "VRTM_table_id") and rawget(_G, "VRTM_level")
     if map ~= level then
-        level, since = map, os.clock()
+        level, since, done = map, os.clock(), false
         return
     end
-    if not map or built[map] or os.clock() - since < WAIT then
+    if not map or done or os.clock() - since < WAIT then
         return
     end
-    built[map] = true -- once, whatever happens
+    done = true -- once, whatever happens
     local ok, problem = pcall(build, map)
     if not ok then
         say("failed: " .. tostring(problem))
