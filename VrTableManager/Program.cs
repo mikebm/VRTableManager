@@ -50,6 +50,7 @@ static class Program
             return 0;
         }
 
+        StartupLog.Begin();
         RecordExePath();
         try
         {

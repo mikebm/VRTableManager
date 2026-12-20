@@ -161,15 +161,29 @@ public sealed partial class CatalogViewModel(MainViewModel app) : ChildViewModel
     [RelayCommand]
     public async Task LoadCatalogAsync(bool force = false)
     {
+        // One at a time: REFRESH pressed during a download waits for it, rather than writing the same file.
+        await _catalogGate.WaitAsync();
         IsLoading = true;
         CatalogStatus = "Loading the Virtual Pinball Spreadsheet…";
         try
         {
-            _allGames = await Task.Run(() => VpsCatalog.LoadAsync(force));
+            // The saved copy first, however old: waiting for a download held back pictures, filters and update
+            // badges. REFRESH (force) waits for the new one.
+            var saved = force ? null : await Task.Run(VpsCatalog.LoadSavedAsync);
+            var games = saved ?? await Task.Run(() => VpsCatalog.LoadAsync(force));
+            StartupLog.Mark(saved != null ? "saved catalog read" : "catalog loaded");
+            await App.Library.Ready; // what follows matches the catalog against your tables
+            IsAwaitingNewCatalog = saved != null && VpsCatalog.IsSavedCopyStale;
+            _allGames = games;
             App.Downloads.KnownGames = _allGames.Select(g => g.Name);
             ApplyFilter();
             App.CatalogLoaded();
-            if (VpsCatalog.UsingSavedCopy)
+            StartupLog.Mark("catalog shown");
+            if (IsAwaitingNewCatalog)
+            {
+                _ = UpdateSavedCatalogAsync();
+            }
+            else if (VpsCatalog.UsingSavedCopy)
             {
                 _ = RetryCatalogAsync();
             }
@@ -181,11 +195,74 @@ public sealed partial class CatalogViewModel(MainViewModel app) : ChildViewModel
         finally
         {
             IsLoading = false;
+            _catalogGate.Release();
         }
     }
 
     [RelayCommand]
     Task RefreshCatalog() => LoadCatalogAsync(true);
+
+    readonly SemaphoreSlim _catalogGate = new(1, 1);
+
+    /// <summary>
+    /// An old saved copy is showing and the current one hasn't been tried yet. Linking tables and resuming
+    /// downloads wait: linking marks each table as tried, and an old copy's download links may be gone.
+    /// </summary>
+    internal bool IsAwaitingNewCatalog { get; private set; }
+
+    /// <summary>An old saved copy is showing: download the current one and swap it in.</summary>
+    async Task UpdateSavedCatalogAsync()
+    {
+        await _catalogGate.WaitAsync();
+        try
+        {
+            if (!IsAwaitingNewCatalog)
+            {
+                return; // REFRESH got there first
+            }
+
+            List<VpsGame>? games = null;
+            try
+            {
+                games = await Task.Run(() => VpsCatalog.LoadAsync(true));
+            }
+            catch (Exception e)
+            {
+                CatalogStatus = "Couldn't update the catalog: " + e.Message;
+            }
+
+            StartupLog.Mark("catalog update tried");
+            IsAwaitingNewCatalog = false;
+            if (games != null && !VpsCatalog.UsingSavedCopy)
+            {
+                ShowNewCatalog(games);
+            }
+            else
+            {
+                if (games != null)
+                {
+                    ApplyFilter(preserveSelection: true); // the status line says it's the saved copy
+                    _ = RetryCatalogAsync();
+                }
+                App.Library.StartLinking(); // no newer copy to wait for
+            }
+            App.OfferStartupPrompts();
+        }
+        finally
+        {
+            _catalogGate.Release();
+        }
+    }
+
+    void ShowNewCatalog(List<VpsGame> games)
+    {
+        _allGames = games;
+        App.Downloads.KnownGames = _allGames.Select(g => g.Name);
+        ApplyFilter(preserveSelection: true);
+        App.Library.ShowInstalled(); // My Tables' type and theme filters come from the catalog; also runs ApplyTableUpdates
+        App.Couch.Refresh();
+        App.Library.StartLinking(); // a newer catalog may know more of them
+    }
 
     bool _catalogRetrying;
 
@@ -206,26 +283,26 @@ public sealed partial class CatalogViewModel(MainViewModel app) : ChildViewModel
             while (VpsCatalog.UsingSavedCopy)
             {
                 await Task.Delay(TimeSpan.FromMinutes(5));
-                if (IsLoading)
-                {
-                    continue;
-                }
-
-                List<VpsGame> games;
+                await _catalogGate.WaitAsync();
                 try
                 {
-                    games = await Task.Run(() => VpsCatalog.LoadAsync(true));
+                    if (!VpsCatalog.UsingSavedCopy)
+                    {
+                        break; // REFRESH got it meanwhile
+                    }
+
+                    var games = await Task.Run(() => VpsCatalog.LoadAsync(true));
+                    if (!VpsCatalog.UsingSavedCopy)
+                    {
+                        ShowNewCatalog(games);
+                    }
                 }
                 catch
-                {
-                    continue;
+                { /* still out of reach: next time */
                 }
-                if (!VpsCatalog.UsingSavedCopy)
+                finally
                 {
-                    _allGames = games;
-                    App.Downloads.Assisted.KnownGames = _allGames.Select(g => g.Name);
-                    ApplyFilter();
-                    App.Library.ShowInstalled(); // My Tables' type and theme filters come from the catalog; also runs ApplyTableUpdates
+                    _catalogGate.Release();
                 }
             }
         }

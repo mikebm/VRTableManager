@@ -51,7 +51,7 @@
             </Border>
           </StackPanel>
         </TabItem.Header>
-        <mt:MyTablesView DataContext="{Binding Library}" />
+        <mt:MyTablesView DataContext="{Binding Library}" IsEnabled="{Binding IsLoaded}" />
       </TabItem>
 
       <!-- ================= Get tables ================= -->
@@ -63,7 +63,7 @@
       <!-- A rail of sections on the left, one section at a time on the right: Setup had grown into one long
            scroll. VPX and its folders come first, because nothing else works without them. -->
       <TabItem Header="SETUP">
-        <setup:SetupView />
+        <setup:SetupView IsEnabled="{Binding Library.IsLoaded}" />
       </TabItem>
     </TabControl>
 

@@ -113,14 +113,18 @@ public partial class MainWindow : Window, IUiHost
         Closed += (_, _) => _navigator.Dispose();
         Opened += async (_, _) =>
         {
+            StartupLog.Mark("window open");
             _ = Task.Run(Services.PinemhiSession.Sweep); // after a crash mid-game
+            var library = _vm.Library.LoadInstalledAsync();
             if (_vm.Settings.StartInCouchMode)
             {
                 _vm.Couch.Open();
             }
 
             await _vm.WarnIfSettingsUnreadableAsync();
-            await _vm.Catalog.LoadCatalogAsync();
+            var catalog = _vm.Catalog.LoadCatalogAsync();
+            await library;
+            await catalog;
         };
         Closing += async (_, e) =>
         {

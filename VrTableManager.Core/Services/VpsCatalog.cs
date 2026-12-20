@@ -55,11 +55,8 @@ public static class VpsCatalog
         CancellationToken ct = default
     )
     {
-        var cacheFresh =
-            File.Exists(CachePath)
-            && DateTime.UtcNow - File.GetLastWriteTimeUtc(CachePath) < MaxAge;
         UsingSavedCopy = false;
-        if (forceRefresh || !cacheFresh)
+        if (forceRefresh || IsSavedCopyStale)
         {
             try
             {
@@ -83,6 +80,33 @@ public static class VpsCatalog
             }
         }
 
+        return await ReadSavedAsync(ct);
+    }
+
+    /// <summary>There's no saved copy, or it's old enough to download again.</summary>
+    public static bool IsSavedCopyStale =>
+        !File.Exists(CachePath) || DateTime.UtcNow - File.GetLastWriteTimeUtc(CachePath) >= MaxAge;
+
+    /// <summary>
+    /// The saved copy however old it is, as <see cref="LoadAsync"/> gives it, with no network access: what the app
+    /// shows at once while a newer one downloads. Null when there's none or it can't be read.
+    /// </summary>
+    public static async Task<List<VpsGame>?> LoadSavedAsync()
+    {
+        try
+        {
+            return File.Exists(CachePath) && await ReadSavedAsync(default) is { Count: > 0 } games
+                ? games
+                : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return null;
+        }
+    }
+
+    static async Task<List<VpsGame>> ReadSavedAsync(CancellationToken ct)
+    {
         await using var stream = File.OpenRead(CachePath);
         var games = await JsonSerializer.DeserializeAsync<List<VpsGame>>(stream, Json, ct) ?? [];
         return games

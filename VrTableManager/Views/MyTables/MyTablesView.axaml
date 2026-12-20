@@ -127,7 +127,15 @@
       <TextBlock Classes="body" Text="{Binding InstalledEmptyText}"
                  IsVisible="{Binding InstalledEmptyText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
 
-      <Border Classes="panel" IsVisible="{Binding InstalledTotal, Converter={x:Static v:Converters.IsZero}}">
+      <TextBlock Classes="body" Text="Loading your tables…" IsVisible="{Binding !IsLoaded}" />
+
+      <Border Classes="panel">
+        <Border.IsVisible>
+          <MultiBinding Converter="{x:Static BoolConverters.And}">
+            <Binding Path="IsLoaded" />
+            <Binding Path="InstalledTotal" Converter="{x:Static v:Converters.IsZero}" />
+          </MultiBinding>
+        </Border.IsVisible>
         <StackPanel Spacing="6">
           <TextBlock Classes="h2" Text="No tables yet" />
           <TextBlock Classes="body" Text="Go to Get Tables, pick a table with the VR badge and press Install." />

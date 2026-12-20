@@ -123,7 +123,7 @@
       </StackPanel>
 
       <Panel>
-        <TextBlock Classes="body" Text="No tables installed yet." HorizontalAlignment="Center" VerticalAlignment="Center"
+        <TextBlock Classes="body" Text="{Binding EmptyText}" HorizontalAlignment="Center" VerticalAlignment="Center"
                    IsVisible="{Binding !Items.Count}" />
         <!-- For a mouse or a pointer: these, the wheel, or dragging along the cards. -->
         <Button Classes="couchArrow" Content="◀" HorizontalAlignment="Left" Click="OnPrevious" IsVisible="{Binding !!Items.Count}" />

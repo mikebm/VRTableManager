@@ -47,11 +47,14 @@ public sealed partial class AddonsViewModel(MainViewModel app) : ChildViewModel(
         };
     }
 
-    internal void RefreshAddonState(InstalledItem item)
+    internal void RefreshAddonState(
+        InstalledItem item,
+        IReadOnlyDictionary<AddonKind, AddonState> states
+    )
     {
         foreach (var slot in item.Addons)
         {
-            slot.State = Addons.StateOf(item.Table, slot.Kind, Settings);
+            slot.State = states[slot.Kind];
             // Colours and sounds are the ROM's: only a table that runs one can take them. Any table can have a
             // backglass, and the script doesn't say whether it wants one, so it's always offered.
             var hasRom = item.Table.Manifest.RomNames.Count > 0;

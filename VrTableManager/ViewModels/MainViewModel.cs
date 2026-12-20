@@ -78,16 +78,35 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
             Maintenance = new(this),
             Leaderboards = new(this),
         ];
-        foreach (var c in _children)
-        {
-            c.LoadSettings(Settings);
-        }
+        LoadChildSettings(Settings);
 
         SetupSection = Settings.SetupSection;
         Lobby.RefreshDefaultLoadingVideo();
         Graphics.LoadGraphics();
-        Library.RefreshInstalled();
         RefreshSetupStatus();
+        // My Tables is scanned once the window is up (LibraryViewModel.LoadInstalledAsync).
+    }
+
+    /// <summary>
+    /// True while the view models copy the settings. Setting a folder there runs what choosing one runs; the rescan
+    /// and status checks are skipped, as whoever is loading does them once afterwards.
+    /// </summary>
+    internal bool IsLoadingSettings { get; private set; }
+
+    void LoadChildSettings(AppSettings s)
+    {
+        IsLoadingSettings = true;
+        try
+        {
+            foreach (var c in _children)
+            {
+                c.LoadSettings(s);
+            }
+        }
+        finally
+        {
+            IsLoadingSettings = false;
+        }
     }
 
     /// <summary>At startup: settings.json is there but couldn't be read, so nothing changed here is saved (see AppSettings.Unreadable).</summary>
@@ -115,10 +134,19 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     {
         Library.ShowInstalled(); // My Tables' type and theme filters come from the catalog; also runs ApplyTableUpdates
         Couch.Refresh(); // makers, years, backglasses and smart collections come from it too
-        Library._gameLinking = Library.LinkImportedTablesAsync(); // AUTO-LINK waits for it
+        Library.StartLinking(); // AUTO-LINK waits for it
         _ = Updates.CheckUpdatesAsync(); // VPX / UEVR / BAM, in the background
         _ = Library.LoadRuleSheetsAsync();
         _ = Library.RefreshHighScoreMapsAsync();
+        if (!Catalog.IsAwaitingNewCatalog)
+        {
+            OfferStartupPrompts();
+        }
+    }
+
+    /// <summary>The new-version and resume-downloads questions, once, when the catalog is current.</summary>
+    internal void OfferStartupPrompts()
+    {
         if (!_offeredResume)
         {
             _offeredResume = true;
@@ -145,6 +173,11 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     /// <summary>What Setup says about each game's install and the VR runtime.</summary>
     internal void RefreshSetupStatus()
     {
+        if (IsLoadingSettings)
+        {
+            return;
+        }
+
         Vpx.RefreshStatus();
         OtherGames.RefreshStatus();
         Headset.RefreshVrStatus();
@@ -182,10 +215,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
         Settings.LastPlayMode = s.LastPlayMode;
         Settings.LobbyPlayfieldScreen = s.LobbyPlayfieldScreen; // their lists are refilled without saving
         Settings.LobbyBackboxScreen = s.LobbyBackboxScreen;
-        foreach (var c in _children)
-        {
-            c.LoadSettings(s);
-        }
+        LoadChildSettings(s);
 
         Controls.RefreshControls(); // the restored choice, and the keys in the restored VPX settings
         Graphics.LoadGraphics();

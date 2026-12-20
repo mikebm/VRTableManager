@@ -140,9 +140,97 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
     internal List<InstalledItem> _allInstalled = [];
     internal PlayStats _stats = new();
 
+    /// <summary>False until the first scan is in: My Tables says it's loading, and nothing is filtered.</summary>
+    [ObservableProperty]
+    public partial bool IsLoaded { get; set; }
+
+    // Asynchronously: the catalog's work mustn't run in the middle of the scan that completes this.
+    readonly TaskCompletionSource _loaded = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    /// <summary>Completes with the first scan, for what needs the list of tables at startup.</summary>
+    internal Task Ready => _loaded.Task;
+
+    int _scanGeneration;
+
+    /// <summary>
+    /// The startup scan: the folders and each table's files are read in the background, so the window is up and
+    /// responding meanwhile. A <see cref="RefreshInstalled"/> in that time is newer, and this one is dropped.
+    /// </summary>
+    internal async Task LoadInstalledAsync()
+    {
+        var generation = _scanGeneration;
+        try
+        {
+            var found = await Task.Run(ReadLibrary);
+            StartupLog.Mark($"read {found.Count} tables");
+            if (generation == _scanGeneration)
+            {
+                ShowLibrary(found);
+                StartupLog.Mark("My Tables filled");
+            }
+        }
+        finally
+        {
+            // Also after a scan that failed (which is reported): the catalog mustn't wait for ever.
+            IsLoaded = true;
+            _loaded.TrySetResult();
+            App.Couch.Refresh(); // or it stays on "Loading your tables…" when the scan failed
+        }
+    }
+
+    /// <summary>What a card shows that takes reading the table's folder.</summary>
+    sealed record CardFiles(
+        InstalledTable Table,
+        IReadOnlyDictionary<AddonKind, AddonState> Addons,
+        (string? Card, string? Playfield, string? Backglass, string? Wheel) Artwork,
+        double? Scale,
+        double? VrHeight,
+        bool AttractAudio,
+        bool LobbyVideoFile,
+        bool LoadingVideoFile,
+        bool WheelArtFile,
+        bool DmdFix
+    );
+
+    /// <summary>The disk half of a rescan. Safe off the UI thread: it touches no view model.</summary>
+    List<CardFiles> ReadLibrary() => TableInstaller.Scan(Settings).Select(ReadCard).ToList();
+
+    CardFiles ReadCard(InstalledTable t) =>
+        new(
+            t,
+            Enum.GetValues<AddonKind>()
+                .ToDictionary(k => k, k => Services.Addons.StateOf(t, k, Settings)),
+            (
+                UserArtwork.Key(t, UserArtwork.Kind.Card),
+                UserArtwork.Key(t, UserArtwork.Kind.Playfield),
+                UserArtwork.Key(t, UserArtwork.Kind.Backglass),
+                UserArtwork.Key(t, UserArtwork.Kind.Wheel)
+            ),
+            t.IsVpx ? VpxGraphics.ReadTableScale(t.TablePath) : null,
+            t.IsVpx ? VrFit.ReadTableHeight(t.TablePath) : null,
+            t.IsVpx && MediaPackAudio.Existing(t.Folder) != null,
+            t.HasOwnFolder && LobbyVideo.Existing(t.Folder) != null,
+            t.IsVpx && LoadingVideo.Own(t) != null,
+            t.HasOwnFolder && WheelArt.Saved(t.Folder) != null,
+            t.IsVpx && VrDmdFix.HasBackup(t.TablePath)
+        );
+
     [RelayCommand]
     internal void RefreshInstalled()
     {
+        if (App.IsLoadingSettings)
+        {
+            return;
+        }
+
+        ShowLibrary(ReadLibrary());
+        _loaded.TrySetResult();
+    }
+
+    /// <summary>The UI half of a rescan: the cards for what <see cref="ReadLibrary"/> found.</summary>
+    void ShowLibrary(List<CardFiles> found)
+    {
+        _scanGeneration++;
         // Re-read stats every time: the VR lobby and its launcher write them too.
         _stats = PlayStats.Load();
         // Tables found again keep their item (and so their card): a rescan runs after every table you play, install
@@ -152,40 +240,39 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
         {
             before.TryAdd(old.Table.TablePath, old);
         }
-        _allInstalled = TableInstaller
-            .Scan(Settings)
-            .Select(t =>
+        var cards = found
+            .Select(f =>
             {
-                if (before.Remove(t.TablePath, out var kept))
+                if (before.Remove(f.Table.TablePath, out var kept))
                 {
-                    kept.Rescanned(t);
-                    return kept;
+                    kept.Rescanned(f.Table);
+                    return (Item: kept, Files: f);
                 }
-                return new InstalledItem(t, App);
+                return (Item: new InstalledItem(f.Table, App), Files: f);
             })
             .ToList();
+        _allInstalled = cards.Select(c => c.Item).ToList();
+        IsLoaded = true;
         LoadCollections();
         _ = EnsurePinemhiListAsync();
-        foreach (var item in _allInstalled)
+        foreach (var (item, files) in cards)
         {
             item.ApplyStats(_stats);
             item.IsBusy = _busyTables.Contains(item.Table.TablePath); // keep a running fetch's button greyed after a rescan
-            item.RefreshUserArtwork();
+            (item.UserCard, item.UserPlayfield, item.UserBackglass, item.UserWheel) = files.Artwork;
             item.Compact = IsCompactCards;
             item.RefreshPinemhi(Settings);
-            App.Addons.RefreshAddonState(item);
+            App.Addons.RefreshAddonState(item, files.Addons);
             if (item.Table.IsVpx)
             {
                 item.LobbyGenericCabinet = Settings.IsGenericCabinetTable(item.Table.TablePath);
-                item.TableScale = VpxGraphics.ReadTableScale(item.Table.TablePath);
-                item.TableVrHeight = VrFit.ReadTableHeight(item.Table.TablePath);
-                item.HasAttractAudio = MediaPackAudio.Existing(item.Table.Folder) != null;
-                item.HasLobbyVideo =
-                    item.CanHaveLobbyVideo && LobbyVideo.Existing(item.Table.Folder) != null;
-                item.HasLoadingVideo = LoadingVideo.Own(item.Table) != null;
-                item.HasWheelArt =
-                    item.Table.HasOwnFolder && WheelArt.Saved(item.Table.Folder) != null;
-                item.HasDmdFix = VrDmdFix.HasBackup(item.Table.TablePath);
+                item.TableScale = files.Scale;
+                item.TableVrHeight = files.VrHeight;
+                item.HasAttractAudio = files.AttractAudio;
+                item.HasLobbyVideo = files.LobbyVideoFile;
+                item.HasLoadingVideo = files.LoadingVideoFile;
+                item.HasWheelArt = files.WheelArtFile;
+                item.HasDmdFix = files.DmdFix;
                 item.DmdFixDeclined = Settings.DmdFixDeclined.Contains(
                     item.Table.TablePath,
                     StringComparer.OrdinalIgnoreCase
@@ -197,11 +284,20 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
         ShowInstalled();
         App.Couch?.Refresh(); // not built yet while this one loads
         _ = RefreshSizesAsync();
-        _gameLinking = LinkImportedTablesAsync();
+        StartLinking();
     }
 
     /// <summary>The last scan's automatic game linking: AUTO-LINK waits for it, so the two don't both write vrtm.json.</summary>
     internal Task _gameLinking = Task.CompletedTask;
+
+    /// <summary>Links after any pass still running, so two don't write the same vrtm.json.</summary>
+    internal void StartLinking() => _gameLinking = LinkAfterAsync(_gameLinking);
+
+    async Task LinkAfterAsync(Task previous)
+    {
+        await Task.WhenAny(previous); // however it ended; a failure is still reported as unobserved
+        await LinkImportedTablesAsync();
+    }
 
     /// <summary>
     /// Imported or older tables may have no catalog entry, so no picture, backglass, add-ons or rules: link the
@@ -209,7 +305,7 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
     /// </summary>
     internal async Task LinkImportedTablesAsync()
     {
-        if (App.Catalog._allGames.Count == 0)
+        if (App.Catalog._allGames.Count == 0 || App.Catalog.IsAwaitingNewCatalog)
         {
             return;
         }
@@ -334,6 +430,13 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
     /// </summary>
     void FilterInstalled()
     {
+        // Before the first scan there's nothing to filter, and counting an empty library would drop the saved
+        // Collection choice.
+        if (!IsLoaded)
+        {
+            return;
+        }
+
         UpdateInstalledChoices();
         CountCollections();
         HasInstalledFilters =

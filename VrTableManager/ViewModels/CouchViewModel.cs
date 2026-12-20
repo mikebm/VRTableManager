@@ -112,7 +112,11 @@ public sealed partial class CouchViewModel(MainViewModel app) : ChildViewModel(a
     public void Open()
     {
         StartHere = Settings.StartInCouchMode;
-        App.Library.RefreshInstalled();
+        // Still loading at startup: the lists fill when the scan is in.
+        if (App.Library.IsLoaded)
+        {
+            App.Library.RefreshInstalled();
+        }
         Show(Current?.Name);
         IsOpen = true;
     }
@@ -144,8 +148,12 @@ public sealed partial class CouchViewModel(MainViewModel app) : ChildViewModel(a
         }
     }
 
+    public string EmptyText =>
+        App.Library.IsLoaded ? "No tables installed yet." : "Loading your tables…";
+
     void Show(string? list)
     {
+        OnPropertyChanged(nameof(EmptyText));
         var rows = App.Library.CouchRows();
         var tabs = rows.Select(r => new CouchTab(r)).ToList();
         var tab = tabs.FirstOrDefault(t => t.Name == list) ?? tabs.FirstOrDefault();
