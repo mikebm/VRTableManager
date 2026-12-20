@@ -21,6 +21,7 @@ local BODY = 34.0 -- cm of frame body under the playfield
 local BOX_DEEP = 16.0
 
 local done, level, since, next_look = false, nil, 0, 0
+local window -- where the backbox's window is, once the cabinet is there
 
 local function log(text)
     uevr.params.functions.log_info((tostring(text)):gsub("%%", "%%%%"))
@@ -66,6 +67,26 @@ local function parts_of(map, names)
         end
     end
     return found
+end
+
+-- Tables don't all name their parts alike: the first of each list that a table has.
+local ALSO = {
+    playfield_obj = { "coll_playfield", "playfield" },
+    cabinet_frames = { "cabinet_metal" },
+    outline = { "cabinet", "side_back_wall_HIGH", "coll_cabinet", "col_cabinet" },
+}
+
+local function named_parts(map)
+    local wanted = { "cabinet", "cabinet_sidewall_left", "cabinet_sidewall_right", "cabinet_frames", "backbox",
+        "playfield_obj", "sidewalls", "side_back_wall_HIGH", "coll_playfield", "playfield", "cabinet_metal",
+        "coll_cabinet", "col_cabinet" }
+    local parts = parts_of(map, wanted)
+    for part, others in pairs(ALSO) do
+        for _, other in ipairs(others) do
+            parts[part] = parts[part] or parts[other]
+        end
+    end
+    return parts
 end
 
 local function mesh_bounds(mesh)
@@ -293,6 +314,7 @@ local function intro_cabinet(game_folder, playfield, walls, live)
     if not spawn(mesh, materials, at, { wide, long, 1 }, 0, -SLOPE, glass) then
         return false
     end
+    window = { x = at[1] - 0.1, y = at[2] - 62.0 * long, z = at[3] + 121.4 }
     say(string.format("placed %s at %.0f, %.0f, %.0f, stretched %.2f x %.2f", from, at[1], at[2], at[3], wide, long))
     return true
 end
@@ -347,7 +369,6 @@ end
 -- The intro room's cabinet manager puts a table's artwork on its cabinet. One is made on the table, out of
 -- sight below it, and asked for this table; the cabinet it dresses is then copied to the table.
 local asking -- { manager, since, deadline, seen }
-local window -- where the backbox's window is, once the cabinet is there
 
 local function out_of_sight(actor)
     try(function() actor:SetActorHiddenInGame(true) end)
@@ -434,6 +455,21 @@ local SIDES = {
     { "no outer walls", { "cabinet" } },
     { "neither", { "cabinet", "cabinet_sidewall_left", "cabinet_sidewall_right" } },
 }
+local WINDOW_WIDE, WINDOW_TALL = 33.0, 8.3 -- cm
+local STYLES = {
+    { "cut out where the image is empty", "Widget3DPassThrough_Masked", 2 },
+    { "see-through where the image is empty", "Widget3DPassThrough_Translucent", 2 },
+    { "solid, double size", "Widget3DPassThrough_Opaque", 2 },
+    { "solid, the whole image in the window", "Widget3DPassThrough_Opaque", 1 },
+}
+local style, surfaces = 1, {}
+
+local function show_style()
+    for index, actor in pairs(surfaces) do
+        try(function() actor:SetActorHiddenInGame(index ~= style) end)
+    end
+end
+
 local sides, shown_parts, pressed = 3, nil, false -- starts with the textured side panels only
 
 local function show_sides()
@@ -460,19 +496,18 @@ uevr.sdk.callbacks.on_xinput_get_state(function(retval, user_index, state)
         state.Gamepad.wButtons = state.Gamepad.wButtons & ~Y
     end
     if now and not pressed then
-        sides = sides % #SIDES + 1
-        show_sides()
-        say("walls " .. sides .. ": " .. SIDES[sides][1])
+        style = style % #STYLES + 1
+        show_style()
+        log("VRTM dmd: style " .. style .. ", " .. STYLES[style][1])
     end
     pressed = now
 end)
 
 local function build(map)
-    local parts = parts_of(map, { "cabinet", "cabinet_sidewall_left", "cabinet_sidewall_right", "cabinet_frames",
-        "backbox", "playfield_obj" })
+    local parts = named_parts(map)
     local playfield = parts.playfield_obj and world_box(parts.playfield_obj)
     if not playfield then
-        local shell = parts.cabinet and world_box(parts.cabinet)
+        local shell = parts.outline and world_box(parts.outline)
         if not shell then
             return false -- not loaded yet
         end
@@ -481,13 +516,16 @@ local function build(map)
     local head = parts.backbox and world_box(parts.backbox)
     say(string.format("playfield middle %.0f, %.0f, %.0f", playfield.x, playfield.y, playfield.z))
 
-    local game_folder = full_name(parts.playfield_obj or parts.cabinet):match("/Game/Tables/([^/]+)/")
-    local shell = parts.cabinet and world_box(parts.cabinet)
+    local game_folder = full_name(parts.playfield_obj or parts.outline):match("/Game/Tables/([^/]+)/")
+    local shell = parts.outline and world_box(parts.outline)
     local walls = shell and { y = shell.y, ey = shell.ey }
     local first = parts.cabinet_sidewall_left and world_box(parts.cabinet_sidewall_left)
     local second = parts.cabinet_sidewall_right and world_box(parts.cabinet_sidewall_right)
     if walls and first and second then
         walls.wide, walls.x = math.abs(second.x - first.x), (first.x + second.x) / 2
+    elseif walls and parts.sidewalls then
+        local both = world_box(parts.sidewalls)
+        walls.wide, walls.x = both.ex * 2, both.x
     end
 
     local function place(live)
@@ -503,7 +541,6 @@ local function build(map)
             end
             shown_parts = parts
             show_sides()
-            window = head
             return
         end
         frame(parts, playfield, head)
@@ -572,12 +609,9 @@ local function displays()
 end
 
 -- The score display, in the backbox's window. With cabinet mode on, the game draws it into an image of its
--- own for the display window (WBP_RenderTarget's ImageWidget); that image is shown on a flat surface where the
--- table's speaker panel stood ("VRTM dmd:").
-local WINDOW_WIDE, WINDOW_TALL = 44.0, 12.0 -- cm
-local WINDOW_RIGHT, WINDOW_DOWN = 6.5, 2.8 -- cm, from the middle of the table's speaker panel
-
--- The widest of the display windows' images: the score display rather than the backglass.
+-- own for the display window (WBP_RenderTarget's ImageWidget). The display fills only the image's top left
+-- quarter, so a surface twice the window's size is used, and the rest has to be kept from showing: Y on a table
+-- switches between ways of doing that ("VRTM dmd:").
 local function score_image()
     local best, best_shape
     for _, widget in ipairs(objects_of("Class /Script/UMG.UserWidget")) do
@@ -598,39 +632,48 @@ local function score_image()
     return best, best_shape
 end
 
-local function score_display(head)
-    local image, shape = score_image()
+local function score_display(at)
+    local image = score_image()
     local surface_mesh = load("StaticMesh", "/Engine/BasicShapes/Plane")
-    local plain = load("Material", "/Engine/EngineMaterials/Widget3DPassThrough_Opaque")
-    if not (image and surface_mesh and plain) then
+    if not (image and surface_mesh) then
         log("VRTM dmd: nothing to show it with")
         return
     end
-
     local world = uevr.api:get_engine().GameViewport.World
     local statics = find("Class /Script/Engine.GameplayStatics"):get_class_default_object()
-    local transform = StructObject.new(find("ScriptStruct /Script/CoreUObject.Transform"))
-    transform.Translation = Vector3f.new(head.x + WINDOW_RIGHT, head.y + head.ey + 2.0, head.z - WINDOW_DOWN)
-    -- Stood up to face the player, leaning back with the backbox.
-    local roll = math.rad(SLOPE - 90) / 2
-    transform.Rotation.X = math.sin(roll)
-    transform.Rotation.W = math.cos(roll)
-    local tall = math.min(WINDOW_TALL, WINDOW_WIDE / shape)
-    transform.Scale3D = Vector3f.new(WINDOW_WIDE / 100.0, tall / 100.0, 1.0)
+    surfaces = {}
+    for index, choice in ipairs(STYLES) do
+        local plain = load("Material", "/Engine/EngineMaterials/" .. choice[2])
+        if plain then
+            -- The window's top left corner stays put; a double surface reaches right and down from it.
+            local times = choice[3]
+            local right, down = WINDOW_WIDE * (times - 1) / 2, WINDOW_TALL * (times - 1) / 2
+            local transform = StructObject.new(find("ScriptStruct /Script/CoreUObject.Transform"))
+            transform.Translation = Vector3f.new(at.x + right, at.y + down * math.sin(math.rad(SLOPE)), at.z - down)
+            -- Stood up to face the player, leaning back with the backbox.
+            local roll = math.rad(SLOPE - 90) / 2
+            transform.Rotation.X = math.sin(roll)
+            transform.Rotation.W = math.cos(roll)
+            transform.Scale3D = Vector3f.new(WINDOW_WIDE * times / 100.0, WINDOW_TALL * times / 100.0, 1.0)
 
-    local actor = statics:BeginDeferredActorSpawnFromClass(world, find("Class /Script/Engine.StaticMeshActor"),
-        transform, 1, nil)
-    local component = actor.StaticMeshComponent
-    component:SetMobility(2)
-    component:SetStaticMesh(surface_mesh)
-    local material = component:CreateDynamicMaterialInstance(0, plain, "None")
-    material:SetTextureParameterValue("SlateUI", image)
-    local white = StructObject.new(find("ScriptStruct /Script/CoreUObject.LinearColor"))
-    white.R, white.G, white.B, white.A = 1.0, 1.0, 1.0, 1.0
-    material:SetVectorParameterValue("TintColorAndOpacity", white)
-    try(function() component:SetCollisionEnabled(0) end)
-    statics:FinishSpawningActor(actor, transform)
-    log("VRTM dmd: placed")
+            local actor = statics:BeginDeferredActorSpawnFromClass(world,
+                find("Class /Script/Engine.StaticMeshActor"), transform, 1, nil)
+            local component = actor.StaticMeshComponent
+            component:SetMobility(2)
+            component:SetStaticMesh(surface_mesh)
+            local material = component:CreateDynamicMaterialInstance(0, plain, "None")
+            material:SetTextureParameterValue("SlateUI", image)
+            local white = StructObject.new(find("ScriptStruct /Script/CoreUObject.LinearColor"))
+            white.R, white.G, white.B, white.A = 1.0, 1.0, 1.0, 1.0
+            material:SetVectorParameterValue("TintColorAndOpacity", white)
+            try(function() material:SetScalarParameterValue("OpacityFromTexture", 1.0) end)
+            try(function() component:SetCollisionEnabled(0) end)
+            statics:FinishSpawningActor(actor, transform)
+            surfaces[index] = actor
+        end
+    end
+    show_style()
+    log("VRTM dmd: placed, " .. STYLES[style][1])
 end
 
 uevr.sdk.callbacks.on_pre_engine_tick(function()
@@ -639,7 +682,7 @@ uevr.sdk.callbacks.on_pre_engine_tick(function()
     if map ~= level then
         level, since, done, asking = map, os.clock(), false, nil
         next_look = since + WAIT
-        shown_parts, window = nil, nil
+        shown_parts, window, surfaces = nil, nil, {}
         return
     end
     if asking then
