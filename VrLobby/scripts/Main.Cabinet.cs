@@ -127,7 +127,7 @@ public partial class Main
             return;
         }
 
-        foreach (var label in new[] { _header, _status, _scores })
+        foreach (var label in new[] { _header, _status, _scores.Label })
         {
             label.Width = 1000;
         }

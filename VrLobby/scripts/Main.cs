@@ -59,9 +59,8 @@ public partial class Main : Node3D
     readonly Label3D _header = new(),
         _status = new(),
         _hint = new(),
-        _flash = new(),
-        _scores = new();
-    readonly MeshInstance3D _scoresPanel = new(); // dark DMD glass behind the high scores
+        _flash = new();
+    LobbyScores _scores = null!;
     readonly Dictionary<string, double> _held = new() { ["x"] = 0, ["jump"] = 0 };
     readonly Dictionary<string, double> _cool = new() { ["x"] = 0, ["jump"] = 0 };
 
@@ -387,7 +386,7 @@ public partial class Main : Node3D
 
         if (!selfTest)
         {
-            RefreshHighScoreMaps();
+            _scores.RefreshMaps();
         }
 
         if (selfTest)
@@ -712,9 +711,15 @@ public partial class Main : Node3D
             }
         );
 
+        _scores = new LobbyScores(
+            _status,
+            _dmdFont,
+            () => Settings,
+            () => Shown.Count > 0 ? Shown[Selected] : null
+        );
         // Title (DMD orange, dot-matrix) and stats float above the selected cabinet's backbox;
         // the hint sits under the rail.
-        foreach (var label in new[] { _header, _status, _hint, _flash, _scores })
+        foreach (var label in new[] { _header, _status, _hint, _flash, _scores.Label })
         {
             label.PixelSize = 0.0012f;
             label.OutlineSize = 12;
@@ -737,22 +742,7 @@ public partial class Main : Node3D
         _status.VerticalAlignment = VerticalAlignment.Top;
         _status.Position = new Vector3(0, 2.29f, -1.8f) + AboveCabinet;
         _status.Modulate = Palette.Text;
-        // High scores read from the table's PinMAME .nv file, in DMD orange dot-matrix under the stats; placed by ShowScores.
-        _scores.Font = _dmdFont;
-        _scores.FontSize = 32;
-        _scores.Modulate = Palette.Dmd;
-        _scores.OutlineModulate = Palette.DmdPanel;
-        _scores.VerticalAlignment = VerticalAlignment.Top;
-        _scores.Position = _status.Position;
-        _scoresPanel.Mesh = new QuadMesh();
-        _scoresPanel.MaterialOverride = new StandardMaterial3D
-        {
-            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-            AlbedoColor = Palette.DmdPanel,
-        };
-        _scoresPanel.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-        _scoresPanel.Visible = false;
-        AddChild(_scoresPanel);
+        _scores.Build(this);
         _hint.Font = _bodyFont;
         _hint.FontSize = 26;
         _hint.Width = 1150;
@@ -1379,8 +1369,7 @@ public partial class Main : Node3D
                 State.IsSmart(State.Filter)
             );
             _status.Modulate = Palette.Text;
-            _scores.Text = "";
-            _scoresPanel.Visible = false;
+            _scores.Clear();
             return;
         }
         var t = Shown[Selected];
@@ -1388,8 +1377,7 @@ public partial class Main : Node3D
         if (!Settings.LobbyShowTableDetails)
         {
             _status.Text = "";
-            _scores.Text = "";
-            _scoresPanel.Visible = false;
+            _scores.Clear();
             return;
         }
 
@@ -1428,7 +1416,7 @@ public partial class Main : Node3D
             _error = null;
         }
 
-        ShowScores(t);
+        _scores.Show(t);
     }
 
     // ---- Wheel art ------------------------------------------------------------------
@@ -1442,32 +1430,6 @@ public partial class Main : Node3D
     public bool WheelAboveTitle => _wheel.AboveTitle;
 
     // ---- High scores ------------------------------------------------------------------
-
-    /// <summary>Fetches the community NVRAM maps once a month, in the background; re-reads scores if they just arrived.</summary>
-    void RefreshHighScoreMaps()
-    {
-        var had = File.Exists(Path.Combine(HighScores.MapsDir, "index.json"));
-        HighScores
-            .EnsureMapsAsync(CancellationToken.None)
-            .ContinueWith(task =>
-            {
-                if (had || !task.IsCompletedSuccessfully || !task.Result || !IsInstanceValid(this))
-                {
-                    return;
-                }
-
-                Callable
-                    .From(() =>
-                    {
-                        _scorePages.Clear();
-                        if (Shown.Count > 0)
-                        {
-                            ShowScores(Shown[Selected]);
-                        }
-                    })
-                    .CallDeferred();
-            });
-    }
 
     public string ScoresText => _scores.Text;
 
@@ -1663,7 +1625,10 @@ public partial class Main : Node3D
 
     public override void _Process(double delta)
     {
-        TickScores(delta);
+        if (!_playing && !_launching)
+        {
+            _scores.Tick(delta);
+        }
         if (_perfTrace)
         {
             PerfTrace(delta);
@@ -2085,7 +2050,7 @@ public partial class Main : Node3D
                 ResetHeight();
                 break;
             case "primary_click" when controller == _left:
-                NextScorePage();
+                _scores.NextPage();
                 break;
             // Leaving takes a 1 s hold (see _Process): a single press, easy to make when reaching for a
             // VPX-style menu, used to close the lobby at once and looked like a crash.
@@ -2254,7 +2219,7 @@ public partial class Main : Node3D
                 SelectRandom();
                 break;
             case Key.L when k.CtrlPressed:
-                NextScorePage();
+                _scores.NextPage();
                 break;
             case Key.P when k.CtrlPressed:
                 TogglePassthrough();
@@ -2491,7 +2456,8 @@ public partial class Main : Node3D
             cab.Visible = cab.Index == Selected && cab.Table == t;
         }
 
-        _rail.Visible = _hint.Visible = _scores.Visible = _scoresPanel.Visible = false;
+        _rail.Visible = _hint.Visible = false;
+        _scores.HideForLoading();
         _chase.Visible = true;
         _header.Text = t.Title;
         _wheel.Place();
@@ -2579,7 +2545,8 @@ public partial class Main : Node3D
             cab.Visible = cab.Index >= 0;
         }
 
-        _rail.Visible = _hint.Visible = _scores.Visible = true;
+        _rail.Visible = _hint.Visible = true;
+        _scores.ShowAfterLoading();
         _chase.Visible = false;
         UpdateSelection();
         _dof.Start(Settings); // the table closed or never started: the cabinet's feedback is the lobby's again
@@ -2740,7 +2707,7 @@ public partial class Main : Node3D
         }
 
         CabinetBehindTable(true);
-        _scorePages.Remove(t.Id); // its high scores can change while it's played
+        _scores.Forget(t.Id); // its high scores can change while it's played
         GD.Print($"Lobby waiting behind {t.Title}");
     }
 
