@@ -18,6 +18,7 @@
 --   cuts    hold the view while the game's camera is moving, then jump to where it stops. A slow
 --           drift isn't followed. With table detection on, one view is then kept for as long as
 --           you stay in the menus, or on a table; Back + X takes the game's current view again.
+--           On a table that view is the first one the camera rests on.
 --   locked  hold the view as it is now
 --   off     the game's own camera
 -- This runs before UEVR adds your head movement, so looking around always works.
@@ -33,7 +34,7 @@ local SETTLE = 0.35 -- seconds still before jumping to the new view
 local SAMPLE = 0.05 -- seconds between speed measurements
 local FAR_MOVE, FAR_TURN = 200.0, 30.0 -- this different from the held view is a new place, however slowly reached
 local MENU_HOLD = 3.0 -- seconds in the menus before their view is kept
-local TABLE_HOLD = 8.0 -- seconds on a table, past its opening camera move, before its view is kept
+local TABLE_STILL = 1.5 -- seconds a table's camera must sit still before its view is taken, once
 local STEP_MOVE = 10.0 -- game units per press
 local STEP_TURN = 15.0 -- degrees per press
 
@@ -107,12 +108,18 @@ local function is_far(now_at, held)
     return math.sqrt(dx * dx + dy * dy + dz * dz) > FAR_MOVE or angle > FAR_TURN
 end
 
--- "menus" or a table id, from vrtm_table.lua; nil when it isn't installed or can't tell.
+-- Where the game is, from vrtm_table.lua: a table id, or text for the menus. nil when it isn't installed or can't
+-- tell. Each of the game's maps is a place of its own, so a view from one is never kept into the next.
 local function scene_now()
     if rawget(_G, "VRTM_in_menu") == true then
-        return "menus"
+        return "menus " .. tostring(rawget(_G, "VRTM_level") or "")
     end
     return rawget(_G, "VRTM_table_id")
+end
+
+-- The startup and loading screens: their camera is nowhere to stay.
+local function passing(here)
+    return type(here) == "string" and (here:find("Startup") or here:find("Transition")) ~= nil
 end
 
 -- Which view to show, from the game's, in cuts mode.
@@ -120,8 +127,19 @@ local function cut_to(game, now)
     local here = scene_now()
     if here ~= scene then
         scene, scene_since, kept = here, now, false
+        if here then
+            shown, changed = game, false -- the old place's view means nothing here
+        end
     end
     if kept then
+        return
+    end
+
+    if type(here) == "number" then
+        -- One cut, to where the camera comes to rest: none of the table's opening moves.
+        if now - moved_at >= TABLE_STILL then
+            shown, changed, kept = game, false, true
+        end
         return
     end
 
@@ -130,9 +148,7 @@ local function cut_to(game, now)
         shown, changed = game, false
     end
     -- Only a settled view is kept: a camera still moving (leaving a table, say) is never taken mid-move.
-    if here == "menus" and now - scene_since >= MENU_HOLD and settled then
-        kept = true
-    elseif here and here ~= "menus" and now - scene_since >= TABLE_HOLD and settled then
+    if here and not passing(here) and now - scene_since >= MENU_HOLD and settled then
         kept = true
     end
 end

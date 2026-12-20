@@ -94,7 +94,7 @@ end
 local function look()
     local engine, instance, holder, handler = find_parts()
     if not holder then
-        VRTM_table_id, VRTM_table_name, VRTM_in_menu = nil, nil, nil
+        VRTM_table_id, VRTM_table_name, VRTM_in_menu, VRTM_level = nil, nil, nil, nil
         misses = misses + 1
         if misses == 30 then
             local chain, class = {}, instance and try(function()
@@ -140,6 +140,7 @@ local function look()
     local playing = has ~= false and id ~= nil and id > 0
     VRTM_table_id = playing and id or nil
     VRTM_table_name = playing and short or nil
+    VRTM_level = level
     -- Only a plain "no table": a game that can't say mustn't hold the view as if in the menus.
     VRTM_in_menu = has == false
 
@@ -161,7 +162,7 @@ uevr.sdk.callbacks.on_pre_engine_tick(function()
 
     local ok, problem = pcall(look)
     if not ok then
-        VRTM_table_id, VRTM_table_name, VRTM_in_menu = nil, nil, nil
+        VRTM_table_id, VRTM_table_name, VRTM_in_menu, VRTM_level = nil, nil, nil, nil
         complain(problem)
         next_at = now + 10
     end

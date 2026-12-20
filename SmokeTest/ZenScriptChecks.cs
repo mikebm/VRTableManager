@@ -307,6 +307,31 @@ static class ZenScriptChecks
         );
 
         yield return Scenario(
+            "the startup and loading screens' views aren't kept into the menus",
+            () =>
+            {
+                using var lua = Start(ZenScripts.CameraScriptText(new ZenCamera(), false));
+                Do(
+                    lua,
+                    """
+                    VRTM_in_menu, VRTM_level = true, "StartupScreen"
+                    for i = 1, 8 do view(20) end
+                    VRTM_level = "PlayRoom"
+                    check(view(300) == 300, "still at the startup screen's view")
+                    for i = 1, 5 do view(300) end
+                    view(900) view(900)
+                    check(view(900) == 300, "the menu view moved")
+                    VRTM_level = "LevelTransitionMap"
+                    for i = 1, 8 do view(40) end
+                    view(400) view(400)
+                    check(view(400) == 400, "kept a loading screen's view")
+                    """
+                );
+                return true;
+            }
+        );
+
+        yield return Scenario(
             "without the table script the camera behaves as before",
             () =>
             {
