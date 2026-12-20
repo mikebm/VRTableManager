@@ -76,16 +76,18 @@ public partial class Main : Node3D
     readonly HashSet<CabinetAction> _cabinetHeld = [];
     Vector2 _padStick; // a game controller's left stick (up = +Y)
     AttractSound _attract = null!;
-    readonly PlayfieldVideo _video = new();
+    CabinetVideos _videos = null!;
     readonly LoadingScreenVideo _loadingVideo = new(); // the loading screen's big screen (LoadingVideo)
 
     // Wheel art (WheelArt): the selected game's logo, floating over its title.
     WheelLogo _wheel = null!;
 
     /// <summary>Folder of the lobby video playing on the selected cabinet, or null.</summary>
-    public string? VideoPlaying => _video.Playing;
-    public int VideoFramesShown => _video.FramesShown;
-    string? _videoCheckedFor; // looked for this selection's video already (once per selection, not every frame)
+    public string? VideoPlaying => _videos.Playing;
+    public int VideoFramesShown => _videos.FramesShown;
+
+    /// <summary>Cabinets playing a side video (tests).</summary>
+    public int SideVideosPlaying => _videos.SidePlaying;
 
     // --perf-trace (diagnostic): steps through tables by itself and prints every slow frame with what happened in it.
     bool _perfTrace;
@@ -274,15 +276,9 @@ public partial class Main : Node3D
                 -(SelectedFront + CabinetLength) + CabinetKit.BoxDepth * CabinetScale
             )
         );
-        AddChild(_video);
-        for (var i = 0; i < PoolSize; i++) // one per cabinet: any of them may be in view, if you turn round
-        {
-            var side = new PlayfieldVideo();
-            _sideVideos.Add(side);
-            AddChild(side);
-        }
+        _videos = new CabinetVideos(this, Settings, Trace);
+        _videos.Build(PoolSize);
         AddChild(_loadingVideo);
-        _video.FirstFrameShown += () => Trace("video first frame");
         for (var s = 0; s < PoolSize; s++)
         {
             var cab = new Cabinet { Scale = Vector3.One * CabinetScale };
@@ -330,7 +326,7 @@ public partial class Main : Node3D
         _dof.Start(Settings);
         _attract.Configure(Settings, recordRoms: !selfTest && Settings.LobbyRecordsRomAudio);
         _borrowAll = args.ContainsKey("borrow-all");
-        _noDepth = args.ContainsKey("no-depth"); // flat playfield video, for comparing (PlayfieldDepth)
+        _videos.NoDepth = args.ContainsKey("no-depth"); // flat playfield video, for comparing (PlayfieldDepth)
         SetupToys(args);
         // --screenshot=<png> [--pitch=<degrees>] (desktop, diagnostic): save one frame once the art is in, then quit.
         if (!_vr && args.GetValueOrDefault("screenshot") is { Length: > 0 } shot)
@@ -384,9 +380,9 @@ public partial class Main : Node3D
         }
         Rebuild(args.GetValueOrDefault("select", ""), orLastPlayed: true);
         LoadBackglassIndex();
-        if (!_noDepth && Settings.LobbyPlayfieldVideos)
+        if (!_videos.NoDepth && Settings.LobbyPlayfieldVideos)
         {
-            WarmPlayfieldDepth();
+            _videos.WarmDepth(Library);
         }
 
         if (!selfTest)
@@ -1110,8 +1106,7 @@ public partial class Main : Node3D
     public const string DefaultCabinetFile = "res://cabinet/default.cab";
 
     RealCabinet? _template;
-    bool _borrowAll,
-        _noDepth;
+    bool _borrowAll;
 
     /// <summary>The cabinet tables without their own VR cabinet borrow (null: the default file is missing, the drawn one is used).</summary>
     public RealCabinet? TemplateCabinet => _template;
@@ -1483,8 +1478,7 @@ public partial class Main : Node3D
         _header.Position = new Vector3(0, titleOnly ? 2.08f : 2.34f, -1.8f) + AboveCabinet;
         UpdateRail();
         _attract.Stop();
-        HandSelectedVideoToSide(); // keeps playing as a side video: no drop back to the still picture
-        _videoCheckedFor = null;
+        _videos.OnSelectionChanged();
         _backboxFor = null;
         _settled = 0;
         _wheel.OnSelectionChanged();
@@ -1779,242 +1773,6 @@ public partial class Main : Node3D
         LobbyWork.StopAndWait(1500);
     }
 
-    /// <summary>
-    /// Builds the height map of every table that has a lobby video, in the background, once: building one reads the
-    /// .vpx (up to a second), and doing that as you arrive at a table held its depth back. Later runs find them cached.
-    /// </summary>
-    void WarmPlayfieldDepth()
-    {
-        var jobs = Library
-            .Select(t => (Video: LobbyArt.PlayfieldVideo(t), t.Source.TablePath))
-            .Where(j => j.Video != null)
-            .Select(j => (j.Video!.Value.Folder, j.TablePath))
-            .ToList();
-        if (jobs.Count == 0)
-        {
-            return;
-        }
-
-        // Unhurried: with lobby videos on hundreds of tables this reads hundreds of .vpx files, and at normal priority
-        // every cabinet you turned to waited behind it on a hard drive.
-        LobbyWork.RunUnhurried(() =>
-        {
-            foreach (var (folder, vpx) in jobs)
-            {
-                if (LobbyWork.Closing.IsCancellationRequested)
-                {
-                    return; // the rest are built on a later run
-                }
-
-                try
-                {
-                    if (!PlayfieldDepth.IsKnown(folder, vpx))
-                    {
-                        PlayfieldDepth.Load(folder, vpx, LobbyWork.Closing);
-                    }
-                }
-                catch (Exception e)
-                {
-                    GD.PushWarning($"Playfield depth warm-up {vpx}: {e.Message}");
-                } // one table mustn't stop the rest
-            }
-        });
-    }
-
-    /// <summary>The selected cabinet's playfield comes alive with the table's lobby video, when it has one.</summary>
-    void MaybePlayVideo()
-    {
-        if (
-            _video.Playing != null
-            || Shown.Count == 0
-            || SelectedCabinet is not { Table: { } t } cab
-            || !Settings.LobbyPlayfieldVideos // turned off on Setup (weaker PCs, slow drives)
-            || _videoCheckedFor == t.Id
-        )
-        {
-            return;
-        }
-
-        _videoCheckedFor = t.Id;
-        if (LobbyArt.PlayfieldVideo(t) is var (folder, info))
-        {
-            // Already playing beside the last selected one: carried on from the same frame, on the same picture, now
-            // full size and with its depth, rather than started again.
-            var side = _sideVideos.FirstOrDefault(v => v.Cabinet == cab && v.Playing == folder);
-            if (side?.Release() is { } h)
-            {
-                _sideTables.Remove(side);
-                _video.Play(
-                    cab,
-                    folder,
-                    info,
-                    _noDepth ? null : t.Source.TablePath,
-                    startAt: h.NextFrame,
-                    showing: h.Showing
-                );
-            }
-            else
-            {
-                _video.Play(cab, folder, info, _noDepth ? null : t.Source.TablePath);
-            }
-            Trace("video start");
-        }
-    }
-
-    // ---- Lobby videos on the cabinets beside the selected one ----------------------------
-
-    /// <summary>
-    /// Lobby videos play on every cabinet you can see, not just the selected one, so a cabinet you turn to (or turn
-    /// your head to) is already moving when it comes into view: a still picture swapping to video as it arrived was a
-    /// visible pop. "In view" is measured from where the camera (your head) is looking: a cabinet within
-    /// <see cref="VideoStartAngle"/> of that starts, a little wider than a headset shows so it's playing by the time it
-    /// comes in; it stops past <see cref="VideoStopAngle"/>, so glancing about at the edge doesn't start and stop it.
-    /// They play flat (no depth) and at half size: a quarter of the pixels to decode and upload, at a distance where
-    /// it doesn't show. The selected one plays full size with its depth (<see cref="MaybePlayVideo"/>).
-    /// </summary>
-    public const float VideoStartAngle = 70f,
-        VideoStopAngle = 85f;
-
-    /// <summary>Degrees between where the camera looks and a cabinet's playfield, across the floor (yaw only).</summary>
-    float AngleFromView(Cabinet cab)
-    {
-        if (GetViewport().GetCamera3D() is not { } cam)
-        {
-            return 0; // no camera (a test without one): everything counts as in view
-        }
-
-        var forward = -cam.GlobalBasis.Z;
-        var to = cab.ToGlobal(cab.PlayfieldPosition) - cam.GlobalPosition;
-        var f = new Vector2(forward.X, forward.Z);
-        var t = new Vector2(to.X, to.Z);
-        return f.LengthSquared() < 1e-6f || t.LengthSquared() < 1e-6f
-            ? 0
-            : Mathf.RadToDeg(Mathf.Abs(f.AngleTo(t)));
-    }
-
-    readonly List<PlayfieldVideo> _sideVideos = [];
-    readonly HashSet<string> _noLobbyVideo = [];
-
-    /// <summary>The table each side video plays for: a cabinet handed to another table drops it at once.</summary>
-    readonly Dictionary<PlayfieldVideo, LobbyTable> _sideTables = [];
-
-    /// <summary>Cabinets playing a side video (tests).</summary>
-    public int SideVideosPlaying => _sideVideos.Count(v => v.Playing != null);
-
-    /// <summary>Side videos whose cabinet now shows another table (it scrolled on): stopped, every frame.</summary>
-    void StopStaleSideVideos()
-    {
-        foreach (var v in _sideVideos)
-        {
-            if (
-                v.Playing != null
-                && (
-                    v.Cabinet is not { } cab
-                    || !_sideTables.TryGetValue(v, out var t)
-                    || cab.Table != t
-                    || !cab.Visible
-                    || cab.Loading
-                )
-            )
-            {
-                v.Stop();
-                _sideTables.Remove(v);
-            }
-        }
-    }
-
-    /// <summary>Once the ring has (nearly) stopped: the cabinets in view play, the ones out of view stop.</summary>
-    void UpdateSideVideos()
-    {
-        if (!Settings.LobbyPlayfieldVideos || Shown.Count == 0 || _launching)
-        {
-            StopSideVideos();
-            return;
-        }
-
-        var wanted = new HashSet<Cabinet>();
-        foreach (var cab in _pool)
-        {
-            if (cab == _video.Cabinet || !cab.Visible || cab.Loading || cab.Table == null)
-            {
-                continue;
-            }
-
-            var angle = AngleFromView(cab);
-            var playing = _sideVideos.Any(v => v.Playing != null && v.Cabinet == cab);
-            if (angle < VideoStartAngle || (playing && angle < VideoStopAngle))
-            {
-                wanted.Add(cab);
-            }
-        }
-        foreach (var v in _sideVideos)
-        {
-            if (v.Playing != null && (v.Cabinet is not { } c || !wanted.Remove(c)))
-            {
-                v.Stop();
-                _sideTables.Remove(v);
-            }
-        }
-        foreach (var cab in wanted)
-        {
-            if (cab.Table is not { } t || _noLobbyVideo.Contains(t.Id))
-            {
-                continue;
-            }
-
-            if (LobbyArt.PlayfieldVideo(t) is not var (folder, info))
-            {
-                _noLobbyVideo.Add(t.Id); // looked once; not on every frame (a new video is found on the next lobby run)
-                continue;
-            }
-
-            if (_sideVideos.FirstOrDefault(v => v.Playing == null) is { } free)
-            {
-                free.Play(cab, folder, info, t.Source.TablePath, halfSize: true, depth: false);
-                _sideTables[free] = t;
-            }
-        }
-    }
-
-    void StopSideVideos()
-    {
-        foreach (var v in _sideVideos)
-        {
-            v.Stop();
-        }
-        _sideTables.Clear();
-    }
-
-    /// <summary>
-    /// The selected table's video, as the selection moves on: it keeps playing on its cabinet as a side video, from the
-    /// same frame (with its depth until it's stopped), rather than stopping and dropping back to the still picture.
-    /// </summary>
-    void HandSelectedVideoToSide()
-    {
-        if (
-            _video.Cabinet is { Table: { } t } cab
-            && Settings.LobbyPlayfieldVideos
-            && _sideVideos.FirstOrDefault(v => v.Playing == null) is { } free
-            && _video.Release() is { } h
-        )
-        {
-            free.Play(
-                cab,
-                h.Folder,
-                h.Info,
-                t.Source.TablePath,
-                startAt: h.NextFrame,
-                showing: h.Showing,
-                halfSize: true,
-                depth: false
-            );
-            _sideTables[free] = t;
-            return;
-        }
-
-        _video.Stop();
-    }
-
     // ---- Input / frame -------------------------------------------------------------
 
     public override void _Process(double delta)
@@ -2059,7 +1817,7 @@ public partial class Main : Node3D
             Layout();
         }
         UpdateToys(delta);
-        StopStaleSideVideos();
+        _videos.StopStale();
         if (Shown.Count == 0)
         {
             UpdateBackbox();
@@ -2071,8 +1829,8 @@ public partial class Main : Node3D
             // moment), so it's already playing when it arrives instead of swapping in after it stops.
             if (away < VideoFrom)
             {
-                MaybePlayVideo();
-                UpdateSideVideos();
+                _videos.MaybePlay(Shown.Count == 0 ? null : SelectedCabinet);
+                _videos.UpdateSide(_pool, active: Shown.Count > 0 && !_launching);
                 _wheel.Request(Shown.Count == 0 ? null : Shown[Selected]);
             }
             // The sound waits until it has (nearly) arrived and you've stayed on it for a moment.
@@ -2738,7 +2496,7 @@ public partial class Main : Node3D
         UpdateList();
         _keyboard.Stop(); // the table must get the keyboard: don't take it back from under it
         _attract.Stop();
-        _video.Freeze(); // keeps the playfield's depth: dropping to flat as the table starts is a jarring change
+        _videos.Freeze(); // keeps the playfield's depth: dropping to flat as the table starts is a jarring change
         _attract.StopRecording();
         var dof = _dof.Running;
         _dof.Pulse(LobbyDof.GameStart);
@@ -2910,7 +2668,7 @@ public partial class Main : Node3D
 
     /// <summary>Self-test: the loading screen for the selected table, reading <paramref name="statusFile"/>, without launching anything.</summary>
     /// <summary>What a launch does to the playfield video (LaunchAsync), without launching anything.</summary>
-    public void FreezeVideoForTest() => _video.Freeze();
+    public void FreezeVideoForTest() => _videos.Freeze();
 
     public void StartLoadingForTest(string statusFile)
     {

@@ -41,14 +41,14 @@ public partial class Main
 
         // Setup offers toys or parallax, not both: with toys, no playfield gets a height map (a table without toys, or
         // over the budget, plays its video flat), and none are read or built.
-        _noDepth = true;
+        _videos.NoDepth = true;
         AddChild(_toyLoader);
         _toyLoader.ToysReady += (vpx, _) => Trace("toys " + Path.GetFileNameWithoutExtension(vpx));
     }
 
     /// <summary>
     /// Every frame, after the ring is laid out: every cabinet in view shows its table's toys, the selected one first.
-    /// "In view" is the side videos' (<see cref="VideoStartAngle"/>, kept until <see cref="VideoStopAngle"/>, so
+    /// "In view" is the side videos' (<see cref="CabinetVideos.StartAngle"/>, kept until <see cref="CabinetVideos.StopAngle"/>, so
     /// glancing about at the edge doesn't drop and show them again). Tables not read yet are read once the ring has
     /// nearly stopped, the selected one first; toys already read stay on show while it scrolls, for as long as their
     /// cabinet keeps its table and stays in view. A cabinet out of view, or handed another table, lets its toys go.
@@ -86,10 +86,12 @@ public partial class Main
                     continue;
                 }
 
-                var angle = AngleFromView(cab);
+                var angle = _videos.AngleFromView(cab);
                 if (
-                    (angle < VideoStartAngle || (cab.ShowsToys && angle < VideoStopAngle))
-                    && VpxFile(t) is { } vpx
+                    (
+                        angle < CabinetVideos.StartAngle
+                        || (cab.ShowsToys && angle < CabinetVideos.StopAngle)
+                    ) && VpxFile(t) is { } vpx
                 )
                 {
                     _toyCabs.Add(cab);
