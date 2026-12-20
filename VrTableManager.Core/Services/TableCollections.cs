@@ -37,8 +37,6 @@ public sealed class TableCollections
             ? DefaultPath
             : Path.Combine(Path.GetDirectoryName(Path.GetFullPath(otherFile))!, "collections.json");
 
-    static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
-
     public static TableCollections Load(string? path = null) =>
         TryLoad(path ?? DefaultPath, out var c, out _) ? c : new TableCollections(); // unreadable: shown as empty
 
@@ -108,7 +106,7 @@ public sealed class TableCollections
 
         change(c);
         c.Tidy();
-        PlayStats.WriteAtomic(path, JsonSerializer.Serialize(c, Json));
+        SafeFile.WriteAllText(path, JsonSerializer.Serialize(c, JsonDefaults.Indented));
         return c;
     }
 

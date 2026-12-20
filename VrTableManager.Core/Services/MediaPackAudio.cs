@@ -451,7 +451,7 @@ public static class MediaPackAudio
         }
 
         Remove(tableFolder); // an older attract.* in another format would otherwise win or linger
-        File.Move(tmp, dest, overwrite: true);
+        SafeFile.MoveReplacing(tmp, dest);
         return dest;
     }
 }

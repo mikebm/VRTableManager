@@ -753,7 +753,7 @@ public static partial class RomAudio
             w.Write(bytes);
             w.Write(MemoryMarshal.AsBytes(samples.AsSpan()));
         }
-        File.Move(tmp, file, overwrite: true);
+        SafeFile.MoveReplacing(tmp, file);
     }
 
     // ---- libpinmame -------------------------------------------------------------------

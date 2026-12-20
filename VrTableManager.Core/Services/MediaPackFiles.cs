@@ -136,7 +136,7 @@ public static class MediaPackFiles
                 Copy(src, dst, ct);
             }
 
-            File.Move(tmp, dest, overwrite: true);
+            SafeFile.MoveReplacing(tmp, dest);
         }
         finally
         {

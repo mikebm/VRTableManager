@@ -196,7 +196,7 @@ public static class PlayfieldDepth
             try
             {
                 File.WriteAllBytes(tmp, made.SavePngToBuffer());
-                File.Move(tmp, cache, overwrite: true);
+                SafeFile.MoveReplacing(tmp, cache);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {

@@ -150,12 +150,7 @@ public static class LobbyRunner
         $"https://github.com/godotengine/godot-builds/releases/download/{GodotVersion}/{GodotZip}";
 
     // Local, not Roaming: a 250 MB program shouldn't travel with a roaming Windows profile.
-    static string GodotDir =>
-        Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "VrTableManager",
-            "godot"
-        );
+    static string GodotDir => AppSettings.GodotDir;
 
     /// <summary>The VrLobby project folder: next to this app, or in a parent folder (the repo layout).</summary>
     public static string? FindLobbyDir()

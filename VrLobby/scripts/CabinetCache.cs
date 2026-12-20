@@ -122,7 +122,7 @@ static class CabinetCache
                     WriteBody(w, parsed);
                 }
             }
-            File.Move(tmp, file, overwrite: true);
+            SafeFile.MoveReplacing(tmp, file);
         }
         catch
         {

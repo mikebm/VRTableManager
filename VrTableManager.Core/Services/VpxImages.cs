@@ -293,9 +293,7 @@ public static class VpxImages
                 File.WriteAllText(none, "");
                 return null;
             }
-            var tmp = file + ".tmp";
-            File.WriteAllBytes(tmp, bytes);
-            File.Move(tmp, file, overwrite: true);
+            SafeFile.WriteAllBytes(file, bytes);
             return file;
         }
         catch
@@ -566,7 +564,7 @@ public static class VpxImages
             }
             var tmp = file + "." + Guid.NewGuid().ToString("N") + ".tmp";
             File.WriteAllBytes(tmp, bytes);
-            File.Move(tmp, file, overwrite: true);
+            SafeFile.MoveReplacing(tmp, file);
             return file;
         }
         catch

@@ -39,8 +39,6 @@ public static class LobbyVideo
     public static string FramePath(string folder, int index) =>
         Path.Combine(folder, $"{index:0000}.jpg");
 
-    static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
-
     /// <summary>The lobby video saved in this table folder, or null (none, or incomplete).</summary>
     public static Info? Existing(string tableFolder) => ExistingIn(Folder(tableFolder));
 
@@ -136,7 +134,7 @@ public static class LobbyVideo
             var info = new Info(_fps, Count, FrameWidth, FrameHeight, _source);
             File.WriteAllText(
                 Path.Combine(_staging, InfoFile),
-                JsonSerializer.Serialize(info, Json)
+                JsonSerializer.Serialize(info, JsonDefaults.Indented)
             );
             // Swapped by renaming, not by deleting the old frames first: a delete that stops halfway (a frame the
             // lobby has open) would leave a folder that still looks complete but has holes in it. A rename either
@@ -328,7 +326,7 @@ public static class LobbyVideo
             File.Delete(old);
         }
 
-        File.Move(tmp, dest, overwrite: true);
+        SafeFile.MoveReplacing(tmp, dest);
         return dest;
     }
 

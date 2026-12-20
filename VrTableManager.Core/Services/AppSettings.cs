@@ -490,8 +490,25 @@ public sealed class AppSettings
         }
     }
 
+    /// <summary>
+    /// For big downloaded programs: Local, not Roaming (a 250 MB program shouldn't travel with a roaming Windows
+    /// profile). Not moved by VRTM_DATA_DIR.
+    /// </summary>
+    public static string LocalDataDir =>
+        Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "VrTableManager"
+        );
+
+    /// <summary>The Godot editor the VR lobby runs in.</summary>
+    public static string GodotDir => Path.Combine(LocalDataDir, "godot");
+
+    /// <summary>Pictures fetched from the web, shared by the manager and the VR lobby.</summary>
+    public static string ArtworkCacheDir => Path.Combine(DataDir, "img-cache");
+
+    public static string ErrorLogPath => Path.Combine(DataDir, "errors.log");
+
     public static string DefaultPath => Path.Combine(DataDir, "settings.json");
-    static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
 
     public static AppSettings Load() => LoadFrom(DefaultPath);
 
@@ -547,7 +564,10 @@ public sealed class AppSettings
             return;
         }
 
-        PlayStats.WriteAtomic(SourcePath ?? DefaultPath, JsonSerializer.Serialize(this, Json));
+        SafeFile.WriteAllText(
+            SourcePath ?? DefaultPath,
+            JsonSerializer.Serialize(this, JsonDefaults.Indented)
+        );
     }
 }
 

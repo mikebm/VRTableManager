@@ -36,7 +36,7 @@ public sealed class PlayStatus
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             // Tried again for a moment while the lobby has the file open.
-            PlayStats.WriteAtomic(
+            SafeFile.WriteAllText(
                 path,
                 JsonSerializer.Serialize(
                     new PlayStatus

@@ -29,8 +29,6 @@ public sealed class PlayStats
             ? DefaultPath
             : Path.Combine(Path.GetDirectoryName(Path.GetFullPath(otherFile))!, "play-stats.json");
 
-    static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
-
     public static string Key(string tablePath)
     {
         if (string.IsNullOrEmpty(tablePath))
@@ -119,7 +117,7 @@ public sealed class PlayStats
         }
 
         change(stats);
-        WriteAtomic(path, JsonSerializer.Serialize(stats, Json));
+        SafeFile.WriteAllText(path, JsonSerializer.Serialize(stats, JsonDefaults.Indented));
         return stats;
     }
 
@@ -157,51 +155,6 @@ public sealed class PlayStats
     /// <summary>A shared file that was read but isn't what it should be: kept as &lt;file&gt;.bad (throws when it can't be).</summary>
     internal static void SetAsideBad(string path) =>
         File.Copy(path, path + ".bad", overwrite: true);
-
-    /// <summary>
-    /// Writes a copy beside the file, on disk before it's swapped in (a power cut can't leave an empty or zeroed
-    /// file), then swaps it in.
-    /// </summary>
-    internal static void WriteAtomic(string path, string text)
-    {
-        var tmp = path + ".tmp";
-        using (var fs = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None))
-        {
-            var bytes = new System.Text.UTF8Encoding(false).GetBytes(text);
-            fs.Write(bytes);
-            fs.Flush(flushToDisk: true);
-        }
-        MoveReplacing(tmp, path);
-    }
-
-    /// <summary>
-    /// Moves <paramref name="tmp"/> over <paramref name="path"/>, tried again for a moment while a reader has it
-    /// open; deletes <paramref name="tmp"/> when it still can't.
-    /// </summary>
-    internal static void MoveReplacing(string tmp, string path)
-    {
-        for (var i = 0; ; i++)
-        {
-            try
-            {
-                File.Move(tmp, path, overwrite: true);
-                return;
-            }
-            catch (Exception e) when ((e is IOException or UnauthorizedAccessException) && i < 10)
-            {
-                Thread.Sleep(30);
-            }
-            catch
-            {
-                try
-                {
-                    File.Delete(tmp);
-                }
-                catch { }
-                throw;
-            }
-        }
-    }
 
     /// <summary>The cross-process lock for a shared file; null when it can't be had within 2 s.</summary>
     internal static FileStream? AcquireLock(string lockPath)

@@ -74,14 +74,9 @@ public static class DiskUsage
 public static class AppFolders
 {
     public static string Downloads => Path.Combine(AppSettings.DataDir, "downloads");
-    public static string ArtworkCache => Path.Combine(AppSettings.DataDir, "img-cache");
+    public static string ArtworkCache => AppSettings.ArtworkCacheDir;
     public static string CabinetCache => Lobby.LobbyFiles.Cabinets;
-    public static string Godot =>
-        Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "VrTableManager",
-            "godot"
-        );
+    public static string Godot => AppSettings.GodotDir;
     public static string Backups =>
         Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
@@ -481,7 +476,7 @@ public static class Backup
         {
             File.Delete(tmp);
             var count = Write(tmp, s);
-            File.Move(tmp, zipPath, overwrite: true);
+            SafeFile.MoveReplacing(tmp, zipPath);
             return new Result(count, []);
         }
         catch
@@ -640,7 +635,7 @@ public static class Backup
                 catch { }
                 throw;
             }
-            PlayStats.MoveReplacing(tmp, dest); // tried again a moment while it's open; the tmp never left behind
+            SafeFile.MoveReplacing(tmp, dest); // tried again a moment while it's open; the tmp never left behind
             count++;
         }
         return new Result(count, [.. skipped]);

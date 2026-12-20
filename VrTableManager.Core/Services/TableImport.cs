@@ -38,8 +38,6 @@ public sealed record ImportResult(List<string> Copied, List<string> Skipped, Lis
 /// </summary>
 public static class TableImport
 {
-    static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
-
     /// <summary>
     /// Ends the name of a folder a table is still being copied into. It isn't listed, and the next copy replaces it.
     /// </summary>
@@ -685,7 +683,10 @@ public static class TableImport
                 if (copied is { UserFolder: true })
                 {
                     copied.UserFolder = false;
-                    File.WriteAllText(manifestPath, JsonSerializer.Serialize(copied, Json));
+                    File.WriteAllText(
+                        manifestPath,
+                        JsonSerializer.Serialize(copied, JsonDefaults.Indented)
+                    );
                 }
             }
             catch (JsonException)
@@ -766,7 +767,7 @@ public static class TableImport
             }
         }
 
-        File.WriteAllText(manifestPath, JsonSerializer.Serialize(manifest, Json));
+        File.WriteAllText(manifestPath, JsonSerializer.Serialize(manifest, JsonDefaults.Indented));
     }
 
     /// <summary>Where the table's files are in the install's shared folders, and where each goes in its folder.</summary>

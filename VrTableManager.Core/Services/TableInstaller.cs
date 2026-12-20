@@ -94,7 +94,6 @@ public sealed record InstallMarker(
 /// </summary>
 public static class TableInstaller
 {
-    static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
     static readonly string[] ArchiveExts = [".zip", ".rar", ".7z", ".tar", ".gz"];
     const string ManifestName = "vrtm.json";
 
@@ -425,7 +424,7 @@ public static class TableInstaller
 
             await File.WriteAllTextAsync(
                 ManifestPathFor(installed.tablePath, isFp),
-                JsonSerializer.Serialize(manifest, Json),
+                JsonSerializer.Serialize(manifest, JsonDefaults.Indented),
                 ct
             );
             // The kept original is recorded now: whatever happens next, it stays.
@@ -586,7 +585,10 @@ public static class TableInstaller
         {
             File.Delete(VrDmdFix.BackupPath(remix.TablePath));
         }
-        File.WriteAllText(ManifestPathFor(origPath, false), JsonSerializer.Serialize(m, Json));
+        File.WriteAllText(
+            ManifestPathFor(origPath, false),
+            JsonSerializer.Serialize(m, JsonDefaults.Indented)
+        );
 
         var table = new InstalledTable(m, origPath, remix.Folder);
         if (!same)
@@ -849,7 +851,7 @@ public static class TableInstaller
             Path.Combine(folder, InstallingMarker),
             JsonSerializer.Serialize(
                 new InstallMarker(game.Id, tableFileId, game.Name, DateTime.Now),
-                Json
+                JsonDefaults.Indented
             )
         );
 
@@ -1398,7 +1400,7 @@ public static class TableInstaller
         {
             table.Manifest.UserFolder = true;
         }
-        File.WriteAllText(path, JsonSerializer.Serialize(table.Manifest, Json));
+        File.WriteAllText(path, JsonSerializer.Serialize(table.Manifest, JsonDefaults.Indented));
     }
 
     /// <summary>
@@ -1516,7 +1518,7 @@ public static class TableInstaller
             return false;
         }
 
-        var before = JsonSerializer.Serialize(m, Json);
+        var before = JsonSerializer.Serialize(m, JsonDefaults.Indented);
         // A table never matched (or matched to another game) carries that one's name: take the new game's,
         // unless you renamed it yourself.
         var renamed = m.OriginalName != null;

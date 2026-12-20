@@ -39,7 +39,7 @@ public partial class App : Application
         base.OnFrameworkInitializationCompleted();
     }
 
-    static string ErrorLog => Path.Combine(AppSettings.DataDir, "errors.log");
+    static string ErrorLog => AppSettings.ErrorLogPath;
 
     bool _showingError;
 

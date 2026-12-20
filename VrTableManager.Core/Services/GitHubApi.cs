@@ -128,9 +128,7 @@ public static class GitHubApi
         {
             Directory.CreateDirectory(CacheDir);
             var path = PathFor(url);
-            var tmp = path + ".tmp";
-            File.WriteAllText(tmp, body);
-            File.Move(tmp, path, overwrite: true);
+            SafeFile.WriteAllText(path, body);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

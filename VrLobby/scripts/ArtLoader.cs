@@ -61,7 +61,7 @@ public partial class ArtLoader : Node
     public int CachedCount => _textures.Count(kv => kv.Value.Tex != null);
 
     public static string CacheDir =>
-        Directory.CreateDirectory(Path.Combine(AppSettings.DataDir, "img-cache")).FullName;
+        Directory.CreateDirectory(AppSettings.ArtworkCacheDir).FullName;
 
     /// <summary>
     /// Where pictures read out of table files and .directb2s files go (the playfield, the table's own backglass and
@@ -408,7 +408,7 @@ public partial class ArtLoader : Node
                     try
                     {
                         await File.WriteAllBytesAsync(tmp, bytes);
-                        File.Move(tmp, file, overwrite: true);
+                        SafeFile.MoveReplacing(tmp, file);
                     }
                     catch
                     {

@@ -108,16 +108,12 @@ public sealed class PendingDownloads
         return [];
     }
 
-    static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
-
     void Save()
     {
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
-            var tmp = _path + ".tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(_items, Json));
-            File.Move(tmp, _path, overwrite: true);
+            SafeFile.WriteAllText(_path, JsonSerializer.Serialize(_items, JsonDefaults.Indented));
         }
         catch
         { /* losing the saved queue isn't worth interrupting a download over */

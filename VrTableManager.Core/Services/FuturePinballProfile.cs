@@ -10,8 +10,6 @@ public static class FuturePinballProfile
     const string GamePlayerPath = @"Software\Future Pinball\GamePlayer";
     const string EditorPath = @"Software\Future Pinball\Editor";
 
-    static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
-
     public static string BackupPath =>
         Path.Combine(AppSettings.DataDir, "future-pinball-settings-original.json");
 
@@ -129,7 +127,10 @@ public static class FuturePinballProfile
         if (backedUp)
         {
             var backup = new OriginalSettings { Values = Capture(allSettings) };
-            PlayStats.WriteAtomic(fullBackupPath, JsonSerializer.Serialize(backup, Json));
+            SafeFile.WriteAllText(
+                fullBackupPath,
+                JsonSerializer.Serialize(backup, JsonDefaults.Indented)
+            );
         }
         else
         {
@@ -212,7 +213,8 @@ public static class FuturePinballProfile
 
         var path = ScreenPath(backupPath);
         var screens = File.Exists(path)
-            ? JsonSerializer.Deserialize<ScreenState>(File.ReadAllText(path), Json) ?? new()
+            ? JsonSerializer.Deserialize<ScreenState>(File.ReadAllText(path), JsonDefaults.Indented)
+                ?? new()
             : new ScreenState
             {
                 Changed = hadBackup,
@@ -236,7 +238,7 @@ public static class FuturePinballProfile
             screens.Changed = true;
         }
 
-        PlayStats.WriteAtomic(path, JsonSerializer.Serialize(screens, Json));
+        SafeFile.WriteAllText(path, JsonSerializer.Serialize(screens, JsonDefaults.Indented));
     }
 
     [SupportedOSPlatform("windows")]
@@ -312,7 +314,10 @@ public static class FuturePinballProfile
     {
         try
         {
-            return JsonSerializer.Deserialize<OriginalSettings>(File.ReadAllText(path), Json)
+            return JsonSerializer.Deserialize<OriginalSettings>(
+                    File.ReadAllText(path),
+                    JsonDefaults.Indented
+                )
                 ?? throw new InvalidDataException(
                     "The saved Future Pinball settings backup is empty."
                 );

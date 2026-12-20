@@ -28,8 +28,6 @@ public static class FuturePinballBamProfiles
         @"BAM settings for VR\plugins\OpenVR.cfg",
     ];
 
-    static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
-
     public static bool HasBackup(string fpDir) =>
         Directory.Exists(BackupDirectory(fpDir)) && !File.Exists(RestoredPath(fpDir));
 
@@ -172,7 +170,7 @@ public static class FuturePinballBamProfiles
                 })
                 .ToList(),
         };
-        PlayStats.WriteAtomic(statePath, JsonSerializer.Serialize(state, Json));
+        SafeFile.WriteAllText(statePath, JsonSerializer.Serialize(state, JsonDefaults.Indented));
     }
 
     /// <summary>Restores files touched by Install, including any pre-existing BAM-OpenVR cfg files.</summary>
@@ -241,7 +239,7 @@ public static class FuturePinballBamProfiles
             File.Delete(statePath);
         }
 
-        PlayStats.WriteAtomic(
+        SafeFile.WriteAllText(
             RestoredPath(fullFpDir),
             DateTimeOffset.UtcNow.ToString("O", System.Globalization.CultureInfo.InvariantCulture)
         );
@@ -282,7 +280,7 @@ public static class FuturePinballBamProfiles
             var backup = new BackupState { FuturePinballDir = fpDir, Files = files };
             File.WriteAllText(
                 Path.Combine(temporaryDirectory, "backup.json"),
-                JsonSerializer.Serialize(backup, Json)
+                JsonSerializer.Serialize(backup, JsonDefaults.Indented)
             );
             Directory.Move(temporaryDirectory, backupDirectory);
         }
@@ -425,7 +423,7 @@ public static class FuturePinballBamProfiles
         {
             return JsonSerializer.Deserialize<BackupState>(
                     File.ReadAllText(Path.Combine(directory, "backup.json")),
-                    Json
+                    JsonDefaults.Indented
                 ) ?? throw new InvalidDataException("The saved BAM profile backup is empty.");
         }
         catch (JsonException e)
@@ -492,8 +490,10 @@ public static class FuturePinballBamProfiles
     {
         try
         {
-            return JsonSerializer.Deserialize<ProfileState>(File.ReadAllText(path), Json)
-                ?? throw new InvalidDataException("The BAM profile state is empty.");
+            return JsonSerializer.Deserialize<ProfileState>(
+                    File.ReadAllText(path),
+                    JsonDefaults.Indented
+                ) ?? throw new InvalidDataException("The BAM profile state is empty.");
         }
         catch (JsonException e)
         {

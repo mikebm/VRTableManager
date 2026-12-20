@@ -32,12 +32,7 @@ public static class LobbyDotnet
 
     static readonly string[] RootVars = ["DOTNET_ROOT", "DOTNET_ROOT_X64"];
 
-    public static string DefaultRoot =>
-        Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "VrTableManager",
-            "dotnet"
-        );
+    public static string DefaultRoot => Path.Combine(AppSettings.LocalDataDir, "dotnet");
 
     /// <summary>The bundled-runtime folder for this app, or null when it can't be made (see the other overload).</summary>
     public static string? Prepare() =>

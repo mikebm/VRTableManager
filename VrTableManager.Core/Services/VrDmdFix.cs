@@ -164,7 +164,7 @@ public static class VrDmdFix
             {
                 File.Copy(vpx, BackupPath(vpx), overwrite: true);
             }
-            File.Move(tmp, vpx, overwrite: true);
+            SafeFile.MoveReplacing(tmp, vpx);
         }
         finally
         {

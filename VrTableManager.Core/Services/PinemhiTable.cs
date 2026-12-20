@@ -177,7 +177,7 @@ public static class PinemhiTable
                     new Note(sourced, written.Length, written.LastWriteTimeUtc)
                 )
             );
-            File.Move(tmp, vpx, overwrite: true);
+            SafeFile.MoveReplacing(tmp, vpx);
         }
         finally
         {
@@ -247,7 +247,7 @@ public static class PinemhiTable
 
             Rehash(tmp);
             VerifyHash(tmp);
-            File.Move(tmp, vpx, overwrite: true);
+            SafeFile.MoveReplacing(tmp, vpx);
             File.Delete(NotePath(vpx));
             // A DMD fix applied over the panel kept a copy with the panel in it. The copy from before the panel is
             // the file as it was before the fix, so it takes that place.

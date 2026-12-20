@@ -324,7 +324,7 @@ public static partial class Pinemhi
             .Select(x => new Change(x.Item1, x.Item2, Value(ini, x.Item1, x.Item2), x.Item3))
             .Where(c => c.Before != c.Written)
             .ToList();
-        PlayStats.WriteAtomic(
+        SafeFile.WriteAllText(
             StatePath,
             JsonSerializer.Serialize(new Changes(dir, changes, restart))
         );

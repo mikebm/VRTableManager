@@ -66,8 +66,7 @@ public sealed class ImageLoader : AvaloniaObject
         }
     }
 
-    static string CacheDir =>
-        Directory.CreateDirectory(Path.Combine(AppSettings.DataDir, "img-cache")).FullName;
+    static string CacheDir => Directory.CreateDirectory(AppSettings.ArtworkCacheDir).FullName;
 
     static ImageLoader()
     {
@@ -121,7 +120,7 @@ public sealed class ImageLoader : AvaloniaObject
                     // Written whole, then moved into place: a download cut short never sits in the cache as the picture.
                     var tmp = file + "." + Guid.NewGuid().ToString("N") + ".tmp";
                     await File.WriteAllBytesAsync(tmp, bytes);
-                    File.Move(tmp, file, overwrite: true);
+                    SafeFile.MoveReplacing(tmp, file);
                 }
                 finally
                 {

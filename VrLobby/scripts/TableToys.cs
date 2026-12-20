@@ -956,7 +956,7 @@ static class ToyCache
                     CabinetCache.WriteBody(w, read.Toys);
                 }
             }
-            File.Move(tmp, file, overwrite: true);
+            SafeFile.MoveReplacing(tmp, file);
         }
         catch
         {

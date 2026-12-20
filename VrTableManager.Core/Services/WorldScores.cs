@@ -201,7 +201,7 @@ public static partial class WorldScores
         try
         {
             await File.WriteAllTextAsync(temp, text);
-            File.Move(temp, file, overwrite: true);
+            SafeFile.MoveReplacing(temp, file);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

@@ -71,7 +71,7 @@ static class Program
         var log = "errors.log";
         try
         {
-            log = Path.Combine(AppSettings.DataDir, "errors.log");
+            log = AppSettings.ErrorLogPath;
             File.AppendAllText(
                 log,
                 $"{DateTime.Now:s} VR Table Manager couldn't start: {e}{Environment.NewLine}{Environment.NewLine}"

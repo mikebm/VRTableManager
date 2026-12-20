@@ -156,7 +156,7 @@ public static class DirectB2s
                 );
                 var tmp = file + "." + Guid.NewGuid().ToString("N") + ".tmp";
                 File.WriteAllBytes(tmp, bytes);
-                File.Move(tmp, file, overwrite: true);
+                SafeFile.MoveReplacing(tmp, file);
                 return (file, grill);
             }
         }

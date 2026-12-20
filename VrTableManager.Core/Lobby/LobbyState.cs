@@ -111,8 +111,6 @@ public sealed class LobbyState
     public static string DefaultPath =>
         System.IO.Path.Combine(AppSettings.DataDir, "lobby-state.json");
 
-    static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
-
     public static LobbyState Load(string? path = null)
     {
         path = string.IsNullOrEmpty(path) ? DefaultPath : path;
@@ -268,7 +266,7 @@ public sealed class LobbyState
             if (state != null)
             {
                 state[nameof(Passthrough)] = on;
-                File.WriteAllText(path, state.ToJsonString(Json));
+                File.WriteAllText(path, state.ToJsonString(JsonDefaults.Indented));
             }
         }
         catch
@@ -288,7 +286,7 @@ public sealed class LobbyState
 
         try
         {
-            File.WriteAllText(Path, JsonSerializer.Serialize(this, Json));
+            File.WriteAllText(Path, JsonSerializer.Serialize(this, JsonDefaults.Indented));
             _filePassthrough = Passthrough;
         }
         catch

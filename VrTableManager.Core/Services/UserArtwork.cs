@@ -144,7 +144,7 @@ public static class UserArtwork
         var tmp = target + ".tmp";
         File.Copy(picture, tmp, overwrite: true);
         Remove(t, kind);
-        File.Move(tmp, target, overwrite: true);
+        SafeFile.MoveReplacing(tmp, target);
         File.SetLastWriteTimeUtc(target, DateTime.UtcNow); // a new key, so loaders don't show the old picture
         return target;
     }

@@ -100,7 +100,7 @@ public static class LobbyFiles
                 null
             );
             MoveFolder(
-                Path.Combine(data, "img-cache"),
+                AppSettings.ArtworkCacheDir,
                 Path.Combine(root, "pictures"),
                 name =>
                     PicturePrefixes.Any(p => name.StartsWith(p, StringComparison.OrdinalIgnoreCase))
