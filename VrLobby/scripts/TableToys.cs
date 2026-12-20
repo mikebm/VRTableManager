@@ -201,15 +201,15 @@ public partial class TableToysLoader : Node
     /// vertices it uses. One piece when it's small enough already.
     /// </summary>
     static IEnumerable<(Vector3[], Vector3[], Vector2[], int[])> Chunks(
-        List<Vector3> verts,
-        List<Vector3> norms,
-        List<Vector2> uvs,
-        List<int> idx
+        Vector3[] verts,
+        Vector3[] norms,
+        Vector2[] uvs,
+        int[] idx
     )
     {
-        if (verts.Count <= ChunkVertices)
+        if (verts.Length <= ChunkVertices)
         {
-            yield return (verts.ToArray(), norms.ToArray(), uvs.ToArray(), idx.ToArray());
+            yield return (verts, norms, uvs, idx);
             yield break;
         }
 
@@ -218,7 +218,7 @@ public partial class TableToysLoader : Node
             n = [];
         List<Vector2> u = [];
         List<int> ix = [];
-        for (var t = 0; t + 2 < idx.Count; t += 3)
+        for (var t = 0; t + 2 < idx.Length; t += 3)
         {
             if (map.Count + 3 > ChunkVertices)
             {
@@ -351,36 +351,7 @@ public partial class TableToysLoader : Node
             )
         )
         {
-            var verts = new List<Vector3>();
-            var norms = new List<Vector3>();
-            var uvs = new List<Vector2>();
-            var idx = new List<int>();
-            foreach (var part in group)
-            {
-                var start = verts.Count;
-                for (var i = 0; i < part.VertexCount; i++)
-                {
-                    verts.Add(
-                        new Vector3(
-                            part.Positions[i * 3],
-                            part.Positions[i * 3 + 1],
-                            part.Positions[i * 3 + 2]
-                        )
-                    );
-                    norms.Add(
-                        new Vector3(
-                            part.Normals[i * 3],
-                            part.Normals[i * 3 + 1],
-                            part.Normals[i * 3 + 2]
-                        )
-                    );
-                    uvs.Add(new Vector2(part.Uvs[i * 2], part.Uvs[i * 2 + 1]));
-                }
-                foreach (var k in part.Indices)
-                {
-                    idx.Add(start + k);
-                }
-            }
+            var (verts, norms, uvs, idx) = MeshBuilder.Merge(group);
             var first = group.First();
             // In pieces of at most ChunkVertices: each piece is one frame's upload on the main thread (BuildStep).
             foreach (var (cv, cn, cu, ci) in Chunks(verts, norms, uvs, idx))

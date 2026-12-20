@@ -1216,36 +1216,7 @@ public partial class RealCabinetLoader : Node
                 )
         )
         {
-            var verts = new List<Vector3>();
-            var norms = new List<Vector3>();
-            var uvs = new List<Vector2>();
-            var idx = new List<int>();
-            foreach (var part in group.Select(e => e.Part))
-            {
-                var start = verts.Count;
-                for (var i = 0; i < part.VertexCount; i++)
-                {
-                    verts.Add(
-                        new Vector3(
-                            part.Positions[i * 3],
-                            part.Positions[i * 3 + 1],
-                            part.Positions[i * 3 + 2]
-                        )
-                    );
-                    norms.Add(
-                        new Vector3(
-                            part.Normals[i * 3],
-                            part.Normals[i * 3 + 1],
-                            part.Normals[i * 3 + 2]
-                        )
-                    );
-                    uvs.Add(new Vector2(part.Uvs[i * 2], part.Uvs[i * 2 + 1]));
-                }
-                foreach (var k in part.Indices)
-                {
-                    idx.Add(start + k);
-                }
-            }
+            var (verts, norms, uvs, idx) = MeshBuilder.Merge(group.Select(e => e.Part));
             var first = group.First().Part;
             surfaces.Add(
                 new SurfaceData(
@@ -1253,10 +1224,10 @@ public partial class RealCabinetLoader : Node
                     group.Key.Edge
                         ? EdgePrefix + first.Name
                         : first.Name,
-                    verts.ToArray(),
-                    norms.ToArray(),
-                    uvs.ToArray(),
-                    idx.ToArray(),
+                    verts,
+                    norms,
+                    uvs,
+                    idx,
                     first.Image,
                     first.Material,
                     group.Key.Lit,
