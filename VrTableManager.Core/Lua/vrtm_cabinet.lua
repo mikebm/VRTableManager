@@ -71,18 +71,15 @@ end
 
 -- Tables don't all name their parts alike: the first of each list that a table has.
 local ALSO = {
-    playfield_obj = { "coll_playfield", "playfield", "playfield_collision", "playfield_4" },
-    cabinet_sidewall_left = { "cabinet_sidewall_left_HIGH" }, -- Doom
-    cabinet_sidewall_right = { "right_sidewall_HIGH" },
+    playfield_obj = { "coll_playfield", "playfield" },
     cabinet_frames = { "cabinet_metal" },
-    outline = { "cabinet", "side_back_wall_HIGH", "coll_cabinet", "col_cabinet", "cabinet_sidewall_left_HIGH" },
+    outline = { "cabinet", "side_back_wall_HIGH", "coll_cabinet", "col_cabinet" },
 }
 
 local function named_parts(map)
     local wanted = { "cabinet", "cabinet_sidewall_left", "cabinet_sidewall_right", "cabinet_frames", "backbox",
         "playfield_obj", "sidewalls", "side_back_wall_HIGH", "coll_playfield", "playfield", "cabinet_metal",
-        "coll_cabinet", "col_cabinet", "playfield_collision", "playfield_4", "cabinet_sidewall_left_HIGH",
-        "right_sidewall_HIGH" }
+        "coll_cabinet", "col_cabinet" }
     local parts = parts_of(map, wanted)
     for part, others in pairs(ALSO) do
         for _, other in ipairs(others) do
@@ -546,6 +543,34 @@ uevr.sdk.callbacks.on_pre_engine_tick(function()
     end
 end)
 
+-- A table whose playfield goes by none of those names (Doom's, say): its playfield and side walls are found
+-- by their shape instead. Every table's playfield is about 64 cm by 126. Visible parts are preferred over
+-- the ones only the ball touches ("coll...").
+local function find_by_shape(map, parts)
+    local found = {}
+    for _, component in ipairs(objects_of("Class /Script/Engine.StaticMeshComponent")) do
+        local name = full_name(component)
+        local part = name:find(map, 1, true) and name:match("%.PersistentLevel%.([^%.]+)%.")
+        part = part and part:lower()
+        if part and (part:find("playfield") or (part:find("side_?wall") and not part:find("top"))) then
+            local box = try(function() return world_box(component) end)
+            local kind
+            if box and part:find("playfield") then
+                if box.ex > 25 and box.ex < 40 and box.ey > 50 and box.ey < 75 and box.ez < 3 then
+                    kind = "playfield_obj"
+                end
+            elseif box and box.ey > 40 and box.ex < 8 and math.abs(box.x) > 20 then
+                kind = box.x < 0 and "cabinet_sidewall_left" or "cabinet_sidewall_right"
+            end
+            local rank = (part:find("^coll?_") or part:find("collision")) and 1 or 2
+            if kind and (not found[kind] or rank > found[kind]) then
+                found[kind], parts[kind] = rank, component
+            end
+        end
+    end
+    parts.outline = parts.outline or parts.cabinet_sidewall_left
+end
+
 -- The long parts of a table, with where they are: its own rails are among them, and tables name them
 -- differently ("VRTM long part:").
 local function list_long_parts(map)
@@ -568,7 +593,7 @@ local function hide_rails(map)
     for _, component in ipairs(objects_of("Class /Script/Engine.StaticMeshComponent")) do
         local name = full_name(component)
         local part = name:find(map, 1, true) and name:match("%.PersistentLevel%.([^%.]+)%.")
-        if part and (part == "cabinet_frame" or part:find("^metal_sidewall_top")) then
+        if part and (part:lower():find("cabinet_frame") or part:lower():find("sidewall_top")) then
             try(function() component:SetVisibility(false, false) end)
             say("hid " .. part)
         end
@@ -577,6 +602,9 @@ end
 
 local function build(map)
     local parts = named_parts(map)
+    if not parts.playfield_obj then
+        find_by_shape(map, parts)
+    end
     local playfield = parts.playfield_obj and world_box(parts.playfield_obj)
     if not playfield then
         local shell = parts.outline and world_box(parts.outline)
