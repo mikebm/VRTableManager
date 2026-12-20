@@ -51,7 +51,7 @@ Checked once each time the app starts (after the catalog loads), or with **Check
 
 ## Adding another engine
 
-Implement `IPinballEngine` (in `VrTableManager.Core/Services/Engines/Engines.cs`) and add it to `Engines.All`. An engine supplies a setup status line, `LaunchAsync` (it returns the process whose exit brings the picker back), and optionally `ListExtraTables` for tables that don't come from the file installer. Set `ManagesFiles => false` for store-owned games so the app never deletes them. The VR lobby picks new engines up automatically, since it uses the same library.
+Implement `IPinballEngine` (in `VrTableManager.Core/Services/Engines/Engines.cs`) and add it to `Engines.All`. An engine supplies a setup status line, `LaunchAsync` (it returns the process whose exit brings the picker back), and optionally `ListExtraTables` for tables that don't come from the file installer. Set `ManagesFiles => false` for store-owned games so the app never deletes them, `SharedPupFolder => true` when its PuP packs sit in one folder for all its tables, and `UsesOpenXr => false` when it runs through SteamVR. The VR lobby picks new engines up automatically, since it uses the same library.
 
 ## Code layout and the VR lobby
 
