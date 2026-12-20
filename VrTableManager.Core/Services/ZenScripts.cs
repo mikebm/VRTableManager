@@ -63,7 +63,13 @@ public static class ZenScripts
         var menus = string.Concat(
             (spots ?? new Dictionary<string, ZenSpot>())
                 // The names are written into Lua: nothing but letters, digits, _ and -.
-                .Where(s => s.Key.Length > 0 && s.Key.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-'))
+                .Where(s =>
+                    s.Key.Length > 0
+                    && s.Key.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-')
+                )
+                // The middle of the world is a camera the game hadn't placed yet, saved by an older script:
+                // it would put you on the floor.
+                .Where(s => s.Value is not { X: 0, Y: 0, Z: 0 })
                 .OrderBy(s => s.Key, StringComparer.Ordinal)
                 .Select(s =>
                     string.Create(
@@ -72,7 +78,10 @@ public static class ZenScripts
                     )
                 )
         );
-        script = SpotsLine.Replace(script, "local MENU_SPOTS = {" + menus + (menus == "" ? "}" : " }"));
+        script = SpotsLine.Replace(
+            script,
+            "local MENU_SPOTS = {" + menus + (menus == "" ? "}" : " }")
+        );
         var places = string.Concat(
             (tables ?? new Dictionary<int, ZenCamera>())
                 .OrderBy(t => t.Key)

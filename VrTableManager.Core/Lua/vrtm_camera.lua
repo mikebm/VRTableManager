@@ -213,6 +213,14 @@ uevr.sdk.callbacks.on_early_calculate_stereo_view_offset(
         -- position x, y, z (z is up), then the direction looked: pitch, yaw
         local now = os.clock()
         local game = { position.x, position.y, position.z, rotation.x, rotation.y }
+        -- A camera at the very middle of the world is one the game hasn't put anywhere yet, and it's on the floor:
+        -- it's never held or kept.
+        if math.abs(game[1]) < 1 and math.abs(game[2]) < 1 and math.abs(game[3]) < 1 then
+            if not shown then
+                return
+            end
+            game = shown
+        end
         if not shown then
             shown, sample, sample_at, moved_at, changed, kept = game, game, now, now, false, false
         end
