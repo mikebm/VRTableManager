@@ -616,7 +616,7 @@ local function own_body(name)
     -- The rails, and the cabinet body some tables carry ("pinball_cab", "S_Taxi_Cabinet"), which the intro cabinet
     -- takes the place of. Side panels, the inside, lamps, collision and scenery stay.
     for _, pattern in ipairs({ "cabinet_frame", "sidewall_top", "^cabinet_metal", "^pinball_cab", "^aapinball_cab",
-        "^obj_cabinet", "^whitewcabinet", "^sm_merged_cabinet", "^s_%w+_cabinet", "^s_cabinetmanor_" }) do
+        "^obj_cabinet$", "^obj_cabinet_metal", "^whitewcabinet", "^sm_merged_cabinet", "^s_%w+_cabinet", "^s_cabinetmanor_" }) do
         if name:find(pattern) then
             return true
         end
