@@ -21,6 +21,7 @@ local BOX_DEEP = 16.0
 
 local done, level, since, next_look = false, nil, 0, 0
 local lost_at -- since when the table script has said there is no table
+local score_image -- the display image, found further down
 local window -- where the backbox's window is, once the cabinet is there
 
 local function log(text)
@@ -310,7 +311,7 @@ local origin, extent = mesh_bounds(mesh)
             inside_y, inside_z = INSIDE_Y + (origin.y - 4.0), INSIDE_Z + (origin.z - 96.0)
             inside_wide, inside_long = INSIDE_WIDE * across, INSIDE_LONG * lengthwise
             window_along, window_up = 49.4 * lengthwise, 130.0 + (origin.z - 96.0)
-            nudge = 8.0
+            nudge = 3.0
         end
     end
     -- Stretched to take the table's own walls, which are a little wider and longer than the intro cabinet's.
@@ -788,6 +789,12 @@ local function build(map)
     end
 
     local function place(live)
+        -- A table whose only display image is a strip (Sky Pirates) draws its DMD in its own backbox: it is left as it is.
+        local image, _, strips = score_image()
+        if not image and strips > 0 then
+            say("no DMD image to move to a cabinet: the table is left as the game has it")
+            return
+        end
         local ok, placed = pcall(intro_cabinet, game_folder, playfield, walls, live, try(function() return body_boxes(map) end))
         if not ok then
             say("intro cabinet failed: " .. tostring(placed))
@@ -876,8 +883,8 @@ end
 -- The score display, in the backbox's window. With cabinet mode on, the game draws it into an image of its
 -- own for the display window (WBP_RenderTarget's ImageWidget). The display fills only the image's top left
 -- quarter, so a surface twice the window's size is used. Y on a table moves and sizes it with the sticks.
-local function score_image()
-    local best, best_shape
+function score_image()
+    local best, best_shape, strips = nil, nil, 0
     for _, widget in ipairs(objects_of("Class /Script/UMG.UserWidget")) do
         local name = full_name(widget)
         if name:find("^WBP_RenderTarget_C /Engine/Transient") then
@@ -887,6 +894,9 @@ local function score_image()
                 local tall = try(function() return image:Blueprint_GetSizeY() end) or 1
                 log(string.format("VRTM dmd: image %s %sx%s", full_name(image):gsub("%%", ""), wide, tall))
                 local shape = wide / math.max(tall, 1)
+                if wide < 64 then
+                    strips = strips + 1
+                end
                 -- A strip a few pixels wide is not a display.
                 if wide >= 64 and (not best or shape > best_shape) then
                     best, best_shape = image, shape
@@ -894,7 +904,7 @@ local function score_image()
             end
         end
     end
-    return best, best_shape
+    return best, best_shape, strips
 end
 
 local function score_display(at)
