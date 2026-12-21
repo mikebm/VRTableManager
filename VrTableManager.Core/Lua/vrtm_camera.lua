@@ -46,7 +46,7 @@ local SAMPLE = 0.05 -- seconds between speed measurements
 local FAR_MOVE, FAR_TURN = 200.0, 30.0 -- this different from the held view is a new place, however slowly reached
 local MENU_HOLD = 3.0 -- seconds in the menus before their view is kept
 local TABLE_STILL = 1.5 -- seconds a table's camera must sit still before its view is taken, once
-local STEP_MOVE = 10.0 -- game units per press
+local STEP_MOVE = 2.5 -- game units per press
 local STEP_TURN = 15.0 -- degrees per press
 
 local UP, DOWN, LEFT, RIGHT = 0x0001, 0x0002, 0x0004, 0x0008
@@ -54,7 +54,7 @@ local BACK, LB, RB, B, X, Y = 0x0020, 0x0100, 0x0200, 0x2000, 0x4000, 0x8000
 local LT, RT = 0x10000, 0x20000 -- the triggers, which XInput doesn't give as buttons
 local TRIGGER = 100 -- out of 255: a trigger pulled
 local TILT_UP, TILT_DOWN = 0x40000, 0x80000 -- the keyboard only
-local STEP_TILT = 5.0 -- degrees per press
+local STEP_TILT = 2.0 -- degrees per press
 
 -- UEVR 1.05 gives scripts no json or file access. The app writes your saved placement into the
 -- lines below before each launch, and reads changes back from the log lines this script writes.
