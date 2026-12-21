@@ -284,6 +284,26 @@ local function materials_of(component)
     return materials, named, artwork
 end
 
+-- The inner part of a dressed cabinet (its "CabinetInside" mesh, which wraps the playfield): box in the cabinet's own
+-- coordinates. Nil when there is none.
+local function inside_box(live)
+    local owner = live and try(function() return live:GetOwner() end)
+    local prefix = owner and full_name(owner)
+    if not prefix or prefix == "" then
+        return nil
+    end
+    for _, component in ipairs(objects_of("Class /Script/Engine.StaticMeshComponent")) do
+        local name = full_name(component):lower()
+        if name:find(prefix:lower(), 1, true) and name:find("cabinetinside", 1, true) and not name:find("lamp", 1, true) then
+            local origin, extent = mesh_bounds(component.StaticMesh)
+            if origin and extent then
+                return { origin = origin, extent = extent }
+            end
+        end
+    end
+    return nil
+end
+
 -- The intro room's cabinet round the table: the table's own if its blueprint loads, else the plain one.
 local function intro_cabinet(game_folder, playfield, walls, live, bodies)
     local mesh, materials, from
@@ -385,6 +405,22 @@ local origin, extent = mesh_bounds(mesh)
                 size, roll, native = { 1, 1, 1 }, 0, true
                 say("the table's own cabinet body is this mesh's size: placed where the body is")
                 break
+            end
+        end
+    end
+    -- A cabinet made for the table: its inner part is lined up with the table's walls, when the first fit misses them.
+    if own_shape and not native and walls and live then
+        local inner = try(function() return inside_box(live) end)
+        if inner and inner.extent.y > 20 then
+            local lengthwise = math.max(0.97, math.min(1.06, walls.ey / inner.extent.y))
+            local x, y = (walls.x or playfield.x) - inner.origin.x, walls.y - inner.origin.y * lengthwise
+            say(string.format("the cabinet's inner part is %.0f x %.0f, middle %.1f, %.1f; the walls are %.0f long, middle %.1f, %.1f",
+                inner.extent.x * 2, inner.extent.y * 2, inner.origin.x, inner.origin.y, walls.ey * 2, walls.x or playfield.x, walls.y))
+            if math.abs(y - spot[2]) > 1.5 or math.abs(lengthwise - long) > 0.04 then
+                spot = { x, y, spot[3] }
+                size, wide, long = { 1, lengthwise, 1 }, 1, lengthwise
+                at = spot
+                say(string.format("lined the cabinet up with the walls: at %.1f, %.1f, stretched 1 x %.2f", x, y, lengthwise))
             end
         end
     end
@@ -636,11 +672,20 @@ local SIDES = {
 }
 local WINDOW_WIDE, WINDOW_TALL = 33.0, 8.3 -- cm
 local TIMES = 2 -- the display is the image's top left quarter
+local full_image -- the image's width over height when the whole image is the display (a render target), else nil
 local moved_right, moved_up, size, adjusting, centre = 0.0, 0.0, 1.0, false, nil
 local surface
 
 -- Where the surface goes and how big: the window's top left corner stays put as it's sized.
 local function surface_place()
+    if full_image then
+        -- The whole image is the display: its proportions are kept, within the window.
+        local tall = WINDOW_TALL * size
+        local wide = math.min(WINDOW_WIDE * size, tall * full_image)
+        local right, down = moved_right, -moved_up
+        return Vector3f.new(centre.x + right, centre.y + down * math.sin(math.rad(SLOPE)), centre.z - down),
+            Vector3f.new(wide / 100.0, tall / 100.0, 1.0)
+    end
     local wide, tall = WINDOW_WIDE * size, WINDOW_TALL * size
     local right = moved_right - WINDOW_WIDE / 2 + wide * TIMES / 2
     local down = -moved_up - WINDOW_TALL / 2 + tall * TIMES / 2
@@ -942,8 +987,14 @@ function score_image()
         if name:find("^WBP_RenderTarget_C /Engine/Transient") then
             local image = try(function() return widget.ImageWidget.Brush.ResourceObject end)
             if image then
-                local wide = try(function() return image:Blueprint_GetSizeX() end) or 4
-                local tall = try(function() return image:Blueprint_GetSizeY() end) or 1
+                -- A render target has no Blueprint_GetSize: its own size, or the brush's.
+                local brush = try(function() return widget.ImageWidget.Brush end)
+                local drawn = brush and try(function() return brush.ImageSize end)
+                local function axis(low, up) return drawn and (try(function() return drawn[low] end) or try(function() return drawn[up] end)) end
+                local wide = try(function() return image:Blueprint_GetSizeX() end) or try(function() return image.SizeX end)
+                    or axis("x", "X") or 4
+                local tall = try(function() return image:Blueprint_GetSizeY() end) or try(function() return image.SizeY end)
+                    or axis("y", "Y") or 1
                 log(string.format("VRTM dmd: image %s %sx%s", full_name(image):gsub("%%", ""), wide, tall))
                 local shape = wide / math.max(tall, 1)
                 if wide < 64 then
@@ -960,7 +1011,8 @@ function score_image()
 end
 
 local function score_display(at)
-    local image = score_image()
+    local image, shape = score_image()
+    full_image = image and full_name(image):find("CanvasRenderTarget", 1, true) and shape or nil
     local surface_mesh = load("StaticMesh", "/Engine/BasicShapes/Plane")
     if not (image and surface_mesh) then
         log("VRTM dmd: nothing to show it with")
