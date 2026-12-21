@@ -22,8 +22,8 @@
 --   B                          change how the camera behaves
 --   click the right stick      undo your height, turn and move
 --
--- With the keyboard turned on in Setup (Num Lock on): keypad 7 / 1 raise and lower, 4 / 6 move left and right,
--- 8 / 2 move forward and back, 9 / 3 tilt up and down, 5 recenters, 0 undoes, . changes the mode.
+-- With the keyboard turned on in Setup (Num Lock on): keypad 8 / 2 raise and lower, 4 / 6 move left and right,
+-- 7 / 1 move forward and back, 9 / 3 tilt up and down, 5 recenters, 0 undoes, . changes the mode.
 --
 --   cuts    hold the view while the game's camera is moving, then jump to where it stops. A slow
 --           drift isn't followed. One view is then kept for as long as you stay on a table; Back + X
@@ -428,12 +428,12 @@ end)
 -- The keyboard, when turned on in Setup. UEVR 1.05 has no key events for scripts, so this asks the
 -- game's player controller which keys are down. The game still sees them too.
 local KEYS = {
-    { "NumPadEight", RB },
-    { "NumPadTwo", LB },
+    { "NumPadEight", UP },
+    { "NumPadTwo", DOWN },
     { "NumPadFour", LT },
     { "NumPadSix", RT },
-    { "NumPadSeven", UP },
-    { "NumPadOne", DOWN },
+    { "NumPadSeven", RB },
+    { "NumPadOne", LB },
     { "NumPadNine", TILT_UP },
     { "NumPadThree", TILT_DOWN },
     { "NumPadFive", X },
