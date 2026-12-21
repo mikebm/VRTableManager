@@ -37,6 +37,11 @@ local function log(text)
     uevr.params.functions.log_info((tostring(text)):gsub("%%", "%%%%"))
 end
 
+-- Set by vrtm_inventory.lua when "Diagnostics" is ticked on Setup; it turns on the extra "dump" logging.
+local function diagnostics()
+    return VRTM_diagnostics == true
+end
+
 local function say(text)
     log("VRTM cabinet: " .. tostring(text))
 end
@@ -247,8 +252,10 @@ local function surface_y(component, at)
     local blocked = try(function() return hit.bBlockingHit end)
     local place = try(function() return hit.Location end)
     local y = place and (try(function() return place.y end) or try(function() return place.Y end))
-    say("traced the backbox: hit " .. tostring(blocked) .. " at y " .. tostring(y) .. ", the DMD was to be at " ..
+    if diagnostics() then
+        say("traced the backbox: hit " .. tostring(blocked) .. " at y " .. tostring(y) .. ", the DMD was to be at " ..
         string.format("%.1f", at.y))
+    end
     return blocked and y or nil
 end
 
@@ -559,6 +566,7 @@ local function ask_manager(table_id)
     out_of_sight(manager)
 
     -- What the function takes, in case it isn't just the table's number.
+    if diagnostics() then
     local takes = try(function()
         local property = manager:get_class():find_function("SetCabinetByTableID"):get_child_properties()
         local all = {}
@@ -569,6 +577,7 @@ local function ask_manager(table_id)
         return table.concat(all, ", ")
     end)
     say("the manager's SetCabinetByTableID takes " .. tostring(takes))
+    end
     -- true: don't save it as the player's choice. Pinball M has no such function: the manager is removed again.
     if not pcall(function() manager:SetCabinetByTableID(table_id, true) end) then
         say("this game's cabinet manager has no SetCabinetByTableID")
@@ -675,10 +684,13 @@ local function dressed()
         return nil
     end
     say("the manager made " .. full_name(actor) .. (artwork and ", with artwork" or ", no artwork seen"))
+    if diagnostics() then
     try(function() dump_properties(try(function() return asking.manager.CabinetActorData end), "the manager's data") end)
     try(function() dump_properties(try(function() return actor.CabinetActorData end), "the cabinet's data") end)
     try(function() dump_parts(actor) end)
     try(function() dump_parts(plain) end)
+    end
+    if diagnostics() then
     for _, line in ipairs(listed) do
         say("  part " .. line)
     end
@@ -686,6 +698,7 @@ local function dressed()
         for index, line in ipairs(select(2, materials_of(component))) do
             say("  dressed material " .. index .. " " .. line)
         end
+    end
     end
     return component or false
 end
@@ -921,7 +934,7 @@ local function trim_front(map, limit, floor_z)
             box = nil
         end
         -- For finding what sticks up behind the cabinet (Trolls).
-        if box and box.z + box.ez > floor_z + 35 and box.ez < 80 and math.abs(box.x) < 60 and listed < 40 then
+        if box and box.z + box.ez > floor_z + 35 and box.ez < 80 and math.abs(box.x) < 60 and listed < 40 and diagnostics() then
             listed = listed + 1
             say(string.format("tall part: %s at %.0f, %.0f, %.0f half %.0f, %.0f, %.0f", part, box.x, box.y, box.z, box.ex, box.ey, box.ez))
         end
@@ -972,7 +985,9 @@ local function build(map)
         playfield = { x = shell.x, y = shell.y, z = shell.z - shell.ez }
     end
     VRTM_stand = { playfield.x, playfield.y + 129.0, playfield.z + 58.0 }
-    try(function() list_long_parts(map) end)
+    if diagnostics() then
+        try(function() list_long_parts(map) end)
+    end
     local head = parts.backbox and world_box(parts.backbox)
     say(string.format("playfield middle %.0f, %.0f, %.0f", playfield.x, playfield.y, playfield.z))
 
@@ -1107,7 +1122,9 @@ function score_image()
                     or axis("x", "X") or 4
                 local tall = try(function() return image:Blueprint_GetSizeY() end) or try(function() return image.SizeY end)
                     or axis("y", "Y") or 1
-                log(string.format("VRTM dmd: image %s %sx%s", full_name(image):gsub("%%", ""), wide, tall))
+                if diagnostics() then
+                    log(string.format("VRTM dmd: image %s %sx%s", full_name(image):gsub("%%", ""), wide, tall))
+                end
                 local shape = wide / math.max(tall, 1)
                 if wide < 64 then
                     strips = strips + 1
@@ -1125,7 +1142,7 @@ end
 local function score_display(at)
     local image, shape = score_image()
     full_image = image and full_name(image):find("CanvasRenderTarget", 1, true) and shape or nil
-    if full_image then
+    if full_image and diagnostics() then
         log(string.format("VRTM dmd: the render target is %s x %s pixels", tostring(try(function() return image.SizeX end)),
             tostring(try(function() return image.SizeY end))))
     end
@@ -1235,9 +1252,11 @@ uevr.sdk.callbacks.on_pre_engine_tick(function()
         say("no cabinet or playfield part in " .. map)
         try(function() list_long_parts(map) end)
     end
-    ok, problem = pcall(displays)
-    if not ok then
-        log("VRTM display: failed: " .. tostring(problem))
+    if diagnostics() then
+        ok, problem = pcall(displays)
+        if not ok then
+            log("VRTM display: failed: " .. tostring(problem))
+        end
     end
 end)
 

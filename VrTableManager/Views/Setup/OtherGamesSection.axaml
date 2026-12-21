@@ -104,7 +104,7 @@
                 <TextBlock Classes="muted" TextWrapping="Wrap"
                            Text="For a VR launch, turns on the game's cabinet mode so it draws them in their own windows, and shows those in the headset. The backglass needs a picture such as PFX.png in the game's Mods\Cabinet folder; without one you get the DMD only. Your cabinet settings are put back when you quit." />
                 <TextBlock Classes="body" Foreground="{StaticResource Lamp}" TextWrapping="Wrap" Text="{Binding ZenVrPanelsProblem}" IsVisible="{Binding ZenVrPanelsProblem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                <CheckBox Content="Diagnostics: list what the game has loaded, to look for missing cabinet parts" IsChecked="{Binding ZenTableInventory}" />
+                <CheckBox Content="Diagnostics: list what the game has loaded, and write extra detail about cabinets and displays to the log" IsChecked="{Binding ZenTableInventory}" />
                 <TextBlock Classes="muted" TextWrapping="Wrap"
                            Text="The app detects which table is loaded. The view is kept still for as long as you stay on a table (Back + X takes it again), and what you change with Back held on a table is saved for that table. The main menu is always seen from the same place. With diagnostics on, hold Back and press Start to write the list to UEVR's log, click the right stick to show the next hidden part, or the left stick to show them all." />
                 <CheckBox Content="Close SteamVR when the game exits, if this app started it" IsChecked="{Binding CloseSteamVrOnZenExit}" />

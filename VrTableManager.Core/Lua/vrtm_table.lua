@@ -12,6 +12,11 @@
 local INTERVAL = 0.2 -- seconds between looks: the cabinet waits on this
 local MOST_TABLES = 500
 
+-- Set by vrtm_inventory.lua when "Diagnostics" is ticked on Setup.
+local function diagnostics()
+    return VRTM_diagnostics == true
+end
+
 local function log(text)
     -- UEVR treats the text as a format string.
     text = tostring(text):gsub("[\r\n]+", " "):gsub("%%", "%%%%")
@@ -176,7 +181,9 @@ local function pause_look()
                 local shown = try(function() return widget:GetVisibility() end)
                 if pause_closed == nil then
                     pause_closed = shown
-                    log("VRTM pause: the pause screen is " .. tostring(shown) .. " when closed")
+                    if diagnostics() then
+                        log("VRTM pause: the pause screen is " .. tostring(shown) .. " when closed")
+                    end
                 elseif shown ~= pause_closed then
                     paused, why = true, name .. " " .. tostring(shown)
                 end
@@ -184,7 +191,7 @@ local function pause_look()
             end
         end
     end
-    if paused and why and not pause_seen[why] then
+    if paused and why and diagnostics() and not pause_seen[why] then
         pause_seen[why] = true
         log("VRTM pause: seen " .. why)
     end

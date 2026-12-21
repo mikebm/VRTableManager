@@ -7,6 +7,9 @@
 --   left stick click    show every hidden part, or hide them all again
 -- Showing a part only changes whether it is drawn, and is undone the same way.
 
+-- Tells the other scripts to write their extra diagnostic lines to the log.
+VRTM_diagnostics = true
+
 local PER_TICK = 3000 -- objects looked at each frame, so the game doesn't stall
 local LINES_PER_TICK = 100
 local MOST_LINES = 6000
