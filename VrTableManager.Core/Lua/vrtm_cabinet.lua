@@ -1,5 +1,4 @@
--- VR Table Manager: gives a Pinball FX table a cabinet in a headset. Installed with the diagnostics while it is
--- being tried out.
+-- VR Table Manager: gives a Pinball FX table a cabinet in a headset. Installed by the app before each VR launch.
 --
 -- First choice is the game's own intro room cabinet, with the table's artwork: its mesh and materials are loaded
 -- through the game's asset loader and put on new objects round the table. If that fails, a frame is built to the
@@ -694,7 +693,7 @@ end
 -- A table's own top rails stick out of the front of the cabinet: "cabinet_frame" on Epic Quest,
 -- "metal_sidewall_top_5" on Star Wars.
 local function own_body(name)
-    if name:find("topper", 1, true) then
+    if name:find("topper", 1, true) or name:find("inside", 1, true) or name:find("lamp", 1, true) then
         return false
     end
     -- The rails, and the cabinet body some tables carry ("pinball_cab", "S_Taxi_Cabinet"), which the intro cabinet

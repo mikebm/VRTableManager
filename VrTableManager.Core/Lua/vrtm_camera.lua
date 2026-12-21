@@ -26,16 +26,15 @@
 -- 9 / 3 move forward and back, keypad / and * move left and right, 5 recenters, 0 undoes, 7 changes the mode.
 --
 --   cuts    hold the view while the game's camera is moving, then jump to where it stops. A slow
---           drift isn't followed. With table detection on, one view is then kept for as long as
---           you stay in the menus, or on a table; Back + X takes the game's current view again.
---           On a table that view is the first one the camera rests on. The first menu view of a map is
---           saved as its spot, and used from then on whatever the game's camera does; Back + X on a
---           better view replaces it.
+--           drift isn't followed. One view is then kept for as long as you stay on a table; Back + X
+--           takes the game's current view again. On a table that view is the first one the camera
+--           rests on, unless the cabinet script has set a standing place. A menu map with a spot
+--           (MENU_SPOTS) is always seen from it, and nothing moves it but recentering.
 --   locked  hold the view as it is now
 --   off     the game's own camera
 -- This runs before UEVR adds your head movement, so looking around always works.
 --
--- With table detection turned on in Setup (vrtm_table.lua), each table keeps its own position: what
+-- With the table script (vrtm_table.lua), each table keeps its own position: what
 -- you change while a table is loaded is that table's. The main menu's view is fixed: only recentering works there.
 
 local MODES = { "cuts", "locked", "off" }

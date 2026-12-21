@@ -1,5 +1,5 @@
 -- VR Table Manager: which table is loaded in Pinball FX / Pinball M.
--- Installed by the app before each VR launch when "detect the table" is ticked on Setup.
+-- Installed by the app before each VR launch.
 --
 -- A few times a second this asks the game which table is active and writes it to UEVR's log when it changes:
 --   VRTM table: <id> <short name> | has=<a table is loaded> ctx=<active id> level=<map> name=<name>
