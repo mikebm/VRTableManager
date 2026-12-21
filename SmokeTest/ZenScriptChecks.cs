@@ -8,7 +8,7 @@ static class ZenScriptChecks
 {
     // A pretend game: a table list, a running game, a few mesh components, and the callbacks UEVR calls.
     const string FakeUevr = """
-        T, LOG, CALLBACKS = 0, {}, { view = {}, pad = {}, tick = {} }
+        T, LOG, CALLBACKS, RECENTERED = 0, {}, { view = {}, pad = {}, tick = {} }, 0
         os = { clock = function() return T end }
         function check(ok, what) if not ok then error(what, 2) end end
 
@@ -84,7 +84,7 @@ static class ZenScriptChecks
                     check(not text:gsub("%%%%", ""):find("%%"), "unescaped % in: " .. text)
                     LOG[#LOG + 1] = text:gsub("%%%%", "%%")
                 end },
-                vr = { recenter_view = function() end },
+                vr = { recenter_view = function() RECENTERED = RECENTERED + 1 end },
             },
             sdk = { callbacks = {
                 on_early_calculate_stereo_view_offset = add(CALLBACKS.view),
@@ -112,11 +112,12 @@ static class ZenScriptChecks
             for _, fn in ipairs(CALLBACKS.tick) do fn() end
         end
 
-        -- The view the headset would get when the game's camera is at height 500.
+        -- The view the headset would get when the game's camera is at height 500. view(0) is a camera at the
+        -- middle of the world.
         function view(z)
             T = T + 1
             local position, rotation = { x = 0, y = 0, z = z or 500 }, { x = 0, y = 0, z = 0 }
-            LAST = position
+            LAST, LAST_TURN = position, rotation
             for _, fn in ipairs(CALLBACKS.view) do fn(nil, 0, 100, position, rotation, false) end
             return position.z
         end
@@ -220,8 +221,10 @@ static class ZenScriptChecks
         }
     }
 
+    // A table's parts for the cabinet script. part.shown is what SetVisibility last made it. WIDGETS are the
+    // game's score display images; INTRO_BOUNDS the intro cabinet mesh's size, when it can be read.
     private const string CabinetGame = """
-        SPAWNED, LOADED, HIDDEN = {}, {}, false
+        SPAWNED, LOADED, WIDGETS = {}, {}, {}
         Vector3f = { new = function(x, y, z) return { x = x, y = y, z = z } end }
         StructObject = { new = function() return { Rotation = {} } end }
         local none = { x = 0, y = 0, z = 0 }
@@ -233,7 +236,7 @@ static class ZenScriptChecks
                 K2_GetComponentLocation = function() return at end,
                 K2_GetComponentRotation = function() return none end,
                 GetMaterial = function() return nil end,
-                SetVisibility = function() HIDDEN = true end,
+                SetVisibility = function(self, shown) self.shown = shown end,
                 StaticMesh = { name = name, GetBounds = function() return { Origin = origin, BoxExtent = extent } end },
             }
         end
@@ -244,12 +247,17 @@ static class ZenScriptChecks
             part("backbox", { x = 0, y = -56, z = 40 }, none, { x = 38, y = 1, z = 9 }),
             part("cabinet", { x = 1, y = 10, z = 16 }, none, { x = 34, y = 70, z = 16 }),
         }
+        -- Swaps the table's parts for others.
+        local function only(...)
+            for i = #parts, 1, -1 do parts[i] = nil end
+            for i, each in ipairs({ ... }) do parts[i] = each end
+        end
         -- The intro room blueprint's parts, there once it has been loaded.
         local blueprint = {
             get_full_name = function()
                 return "StaticMeshComponent /Game/Tables/T/Cabinet/BP_Cabinet_T.BP_Cabinet_T_C.Cabinet_GEN_VARIABLE"
             end,
-            StaticMesh = { name = "intro" },
+            StaticMesh = { name = "intro", GetBounds = function() return INTRO_BOUNDS end },
             GetNumMaterials = function() return 1 end,
             GetMaterial = function() return "art" end,
         }
@@ -258,11 +266,22 @@ static class ZenScriptChecks
                 if MANAGER and class == MANAGER.class then return MANAGER end
                 local made = { at = transform.Translation, turn = transform.Rotation, size = transform.Scale3D }
                 SPAWNED[#SPAWNED + 1] = made
-                return { StaticMeshComponent = {
-                    SetMobility = function() end,
-                    SetStaticMesh = function(_, mesh) made.mesh = mesh end,
-                    SetMaterial = function(_, _, material) made.material = material end,
-                } }
+                return {
+                    K2_SetActorLocation = function(_, at) made.at = at end,
+                    SetActorScale3D = function(_, size) made.size = size end,
+                    StaticMeshComponent = {
+                        SetMobility = function() end,
+                        SetStaticMesh = function(_, mesh) made.mesh = mesh end,
+                        SetMaterial = function(_, _, material) made.material = material end,
+                        CreateDynamicMaterialInstance = function()
+                            return {
+                                SetTextureParameterValue = function(_, _, picture) made.picture = picture end,
+                                SetVectorParameterValue = function() end,
+                                SetScalarParameterValue = function() end,
+                            }
+                        end,
+                    },
+                }
             end,
             FinishSpawningActor = function() end,
         }
@@ -274,7 +293,7 @@ static class ZenScriptChecks
             return { name = data.AssetName, get_class = function() return {} end }
         end }
         local function cdo(object) return { get_class_default_object = function() return object end } end
-        
+
         uevr.api = {
             get_engine = function() return { GameViewport = { World = {} } } end,
             find_uobject = function(_, name)
@@ -283,7 +302,10 @@ static class ZenScriptChecks
                 end
                 if name == "Class /Script/Engine.GameplayStatics" then return cdo(statics) end
                 if name == "Class /Script/AssetRegistry.AssetRegistryHelpers" then return cdo(loader) end
-                if name == "Class /Script/UMG.UserWidget" or name == "Class /Script/Engine.TextureRenderTarget2D" then
+                if name == "Class /Script/UMG.UserWidget" then
+                    return { get_objects_matching = function() return WIDGETS end }
+                end
+                if name == "Class /Script/Engine.TextureRenderTarget2D" then
                     return { get_objects_matching = function() return {} end }
                 end
                 if name:find("^StaticMesh ") or name:find("^BlueprintGeneratedClass ") or name:find("^PFXPlayRoom") then return nil end
@@ -322,8 +344,11 @@ static class ZenScriptChecks
                     tick(2)
                     check(logged("VRTM table: none | has=false ctx=53 level=PlayRoom"), "menu")
                     check(VRTM_table_id == nil, "id kept in the menu")
+                    -- Reported once it has looked 150 times, about 30 seconds.
                     ENGINE = nil
-                    for i = 1, 40 do tick(2) end
+                    for i = 1, 149 do tick(2) end
+                    check(not logged("no table list found"), "missing game objects reported at once")
+                    tick(2)
                     check(logged("no table list found"), "missing game objects aren't reported")
                     """
                 );
@@ -340,25 +365,27 @@ static class ZenScriptChecks
                 Do(
                     lua,
                     """
+                    -- The menus are in the PlayRoom map. Their view is fixed once kept (after 3 seconds), so the
+                    -- presses there come before that.
                     check(view() == 510, "menu height")
                     tick(2)
                     check(view() == 600, "table 53's height")
                     press(0x0001) -- up
                     check(view() == 610, "moved on the table")
                     press(0x4000) -- X only recenters
-                    HAS_TABLE = false tick(2)
+                    HAS_TABLE, LEVEL = false, "PlayRoom" tick(2)
                     check(view() == 510, "back to the menu height")
                     press(0x0002) -- down
                     check(view() == 500, "moved in the menu")
-                    HAS_TABLE = true tick(2)
+                    HAS_TABLE, LEVEL = true, "DinoMap" tick(2)
                     check(view() == 610, "the table kept its change")
                     ACTIVE = { PITId = 7, ShortName = ACTIVE.ShortName, Name = ACTIVE.Name } tick(2)
                     check(view() == 500, "a table without its own uses the game's")
-                    HAS_TABLE = false tick(2)
+                    HAS_TABLE, LEVEL = false, "PlayRoom" tick(2)
                     press(0x0001)
-                    HAS_TABLE = true tick(2)
+                    HAS_TABLE, LEVEL = true, "DinoMap" tick(2)
                     check(view() == 510, "a table only visited keeps following the game's")
-                    press(0x0002) HAS_TABLE = false tick(2)
+                    press(0x0002) HAS_TABLE, LEVEL = false, "PlayRoom" tick(2)
                     check(view() == 510, "a table's change leaked into the menus")
                     press(0x0002)
                     """
@@ -440,7 +467,7 @@ static class ZenScriptChecks
         );
 
         yield return Scenario(
-            "every menu in a map is seen from its spot, which is saved and can be taken again",
+            "every menu in a map is seen from its spot, which is saved; presses there only recenter",
             () =>
             {
                 using var lua = Start(ZenScripts.CameraScriptText(new ZenCamera(), false));
@@ -455,10 +482,13 @@ static class ZenScriptChecks
                     view(40) view(40) view(40)
                     VRTM_in_menu, VRTM_table_id, VRTM_level = true, nil, "PlayRoom"
                     check(view(900) == 300, "not back at the spot after a table")
+                    local lines = #LOG
+                    press(0x0001) press(0x0008) press(0x2000) -- up, turn, undo
                     press(0x4000)
+                    check(RECENTERED == 1, "X didn't recenter")
                     for i = 1, 3 do view(700) end
-                    view(100) view(100)
-                    check(view(100) == 700, "X didn't move the spot")
+                    check(view(700) == 300 and LAST_TURN.y == 0, "a press moved the menu's view")
+                    check(#LOG == lines, "a press in the menu was saved")
                     """
                 );
                 var spot = ZenCamera.SpotsFromLog(Log(lua))["PlayRoom"];
@@ -471,9 +501,61 @@ static class ZenScriptChecks
                 using var again = Start(next);
                 Do(
                     again,
-                    "VRTM_in_menu, VRTM_level = true, 'PlayRoom' check(view(20) == 700, 'the saved spot isnt used')"
+                    "VRTM_in_menu, VRTM_level = true, 'PlayRoom' check(view(20) == 300, 'the saved spot isnt used')"
                 );
-                return spot.Z == 700;
+                return spot.Z == 300;
+            }
+        );
+
+        yield return Scenario(
+            "Pinball FX's main menu is always seen from a fixed spot; a spot at the middle of the world is dropped",
+            () =>
+            {
+                var spots = new Dictionary<string, ZenSpot>(
+                    ZenCameraStore.Spots(new AppSettings(), ZenGames.PinballFx)
+                )
+                {
+                    ["Floor"] = new(0, 0, 0, 90),
+                };
+                var text = ZenScripts.CameraScriptText(new ZenCamera(), false, null, spots);
+                using var lua = Start(text);
+                Do(
+                    lua,
+                    """
+                    VRTM_in_menu, VRTM_level = true, "PlayRoom"
+                    check(view(20) == 193 and LAST.x == 104 and LAST.y == 328, "not at the main menu's spot")
+                    check(LAST_TURN.y == -105 and LAST_TURN.x == 0, "not facing the main menu")
+                    VRTM_level = "Floor"
+                    check(view(20) == 20, "used a spot at the middle of the world")
+                    """
+                );
+                return text.Contains("[\"PlayRoom\"] = { 104, 328, 193, -105 }")
+                    && !text.Contains("Floor")
+                    && !ZenCameraStore
+                        .Spots(new AppSettings(), ZenGames.PinballM)
+                        .ContainsKey("PlayRoom");
+            }
+        );
+
+        yield return Scenario(
+            "a camera at the middle of the world is never held or kept",
+            () =>
+            {
+                using var lua = Start(ZenScripts.CameraScriptText(new ZenCamera(), false));
+                Do(
+                    lua,
+                    """
+                    VRTM_in_menu, VRTM_level = true, "PlayRoom"
+                    for i = 1, 5 do check(view(0) == 0, "moved a camera the game hasn't placed") end
+                    check(view(300) == 300, "held the middle of the world")
+                    for i = 1, 5 do view(300) end
+                    check(view(0) == 300, "went to the middle of the world")
+                    VRTM_in_menu, VRTM_table_id, VRTM_level = false, 3, "Map"
+                    for i = 1, 5 do view(0) end
+                    """
+                );
+                var spots = ZenCamera.SpotsFromLog(Log(lua));
+                return spots["PlayRoom"].Z == 300 && spots.Values.All(s => s.Z != 0);
             }
         );
 
@@ -484,23 +566,64 @@ static class ZenScriptChecks
                 using var lua = Start(ZenScripts.ScriptText(ZenScripts.CabinetScript));
                 Do(
                     lua,
-                    "CAN_LOAD = true\n" + CabinetGame + """
+                    "CAN_LOAD = true\n"
+                        + CabinetGame
+                        + """
 
-                    tick(0) tick(5) tick(5)
-                    check(#SPAWNED == 1, "made " .. #SPAWNED)
-                    local made = SPAWNED[1]
-                    check(made.mesh.name == "intro" and made.material == "art", "not the table's cabinet")
-                    check(made.turn.X > 0, "the slope isn't levelled")
-                    check(made.size.y > 1.05, "not stretched to the table's length")
-                    check(made.size.x < 1.05, "wider than the table's side walls call for")
-                    check(made.at.z < -80 and made.at.y > 10, "not lined up on the playfield")
-                    check(HIDDEN, "the table's speaker panel is still floating there")
-                    VRTM_table_id = nil tick(1)
-                    VRTM_table_id = 59 tick(1) tick(5)
-                    check(#SPAWNED == 2, "a second visit got no cabinet")
-                    """
+                        tick(0) tick(5) tick(5)
+                        check(#SPAWNED == 1, "made " .. #SPAWNED)
+                        local made = SPAWNED[1]
+                        check(made.mesh.name == "intro" and made.material == "art", "not the table's cabinet")
+                        check(made.turn.X > 0, "the slope isn't levelled")
+                        check(made.size.y > 1.05, "not stretched to the table's length")
+                        check(made.size.x < 1.05, "wider than the table's side walls call for")
+                        check(made.at.z < -80 and made.at.y > 10, "not lined up on the playfield")
+                        check(parts[4].shown == false, "the table's speaker panel is still floating there")
+                        -- The standing view: above the playfield and back from it.
+                        check(VRTM_stand and VRTM_stand[1] == 1 and VRTM_stand[2] == 135 and VRTM_stand[3] == 58,
+                            "no standing view")
+
+                        -- Losing the table for a moment isn't leaving it.
+                        VRTM_table_id = nil tick(1) tick(1)
+                        VRTM_table_id = 59 tick(1) tick(5)
+                        check(#SPAWNED == 1 and VRTM_stand, "a short loss of the table made it again")
+                        VRTM_table_id = nil tick(1) tick(3)
+                        check(VRTM_stand == nil, "the standing view outlived the table")
+                        VRTM_table_id = 59 tick(1) tick(5)
+                        check(#SPAWNED == 2, "a second visit got no cabinet")
+                        """
                 );
-                return Log(lua).Contains("VRTM cabinet: placed") && !Log(lua).Contains("VRTM art: failed");
+                return Log(lua).Contains("VRTM cabinet: placed")
+                    && !Log(lua).Contains("VRTM art: failed");
+            }
+        );
+
+        yield return Scenario(
+            "on a table with a found playfield the camera shows the standing view",
+            () =>
+            {
+                using var lua = Start(
+                    ZenScripts.CameraScriptText(new ZenCamera { Height = 10 }, false),
+                    ZenScripts.ScriptText(ZenScripts.CabinetScript)
+                );
+                Do(
+                    lua,
+                    "CAN_LOAD = true\n"
+                        + CabinetGame
+                        + """
+
+                        VRTM_in_menu = false
+                        check(view(500) == 510, "not the game's view before the playfield is found")
+                        tick(0) tick(5)
+                        view(500)
+                        check(math.abs(LAST.x - 1) < 0.01 and math.abs(LAST.y - 135) < 0.01 and LAST.z == 68,
+                            "not the standing view")
+                        check(LAST_TURN.y == -90, "not facing the table")
+                        press(0x0001) -- up
+                        check(view(500) == 78, "the standing view can't be raised")
+                        """
+                );
+                return true;
             }
         );
 
@@ -511,51 +634,101 @@ static class ZenScriptChecks
                 using var lua = Start(ZenScripts.ScriptText(ZenScripts.CabinetScript));
                 Do(
                     lua,
-                    "CAN_LOAD = true\n" + CabinetGame + """
+                    "CAN_LOAD = true\n"
+                        + CabinetGame
+                        + """
 
-                    MANAGER = { class = { name = "manager" } }
-                    function MANAGER:SetCabinetByTableID(id, skip_save)
-                        ASKED, SKIPPED = id, skip_save
-                        local actor = { get_full_name = function() return "BP_Cabinet_T_C /Game/Map.Map.Level.Custom_1" end }
-                        self.CustomCabinet = actor
-                        -- A cabinet whose outer mesh isn't in the CabinetMesh property.
-                        parts[#parts + 1] = {
-                            get_full_name = function() return "StaticMeshComponent /Game/Map.Map.Level.Custom_1.Cabinet" end,
-                            get_fname = function() return { to_string = function() return "Cabinet" end } end,
-                            get_outer = function() return actor end,
-                            StaticMesh = { name = "dressed" },
-                            GetNumMaterials = function() return 1 end,
-                            GetMaterial = function()
-                                return { name = "x-men art",
-                                    get_full_name = function() return "MaterialInstanceDynamic /Engine/Art_0" end }
-                            end,
-                        }
-                    end
-                    tick(0) tick(5) tick(0.1)
-                    check(ASKED == 59 and SKIPPED == true, "asked wrongly")
-                    tick(2) tick(2)
-                    check(#SPAWNED == 1 and SPAWNED[1].mesh.name == "dressed", "not the dressed cabinet")
-                    check(SPAWNED[1].material.name == "x-men art", "not its art")
-
-                    local seen = {}
-                    for _, part in ipairs(parts) do
-                        part.SetVisibility = function(self, shown) seen[self] = shown end
-                    end
-                    local function y()
-                        local state = { Gamepad = { wButtons = 0x8000 } }
-                        for _, callback in ipairs(CALLBACKS.pad) do callback(0, 0, state) end
-                        check(state.Gamepad.wButtons == 0, "the game saw Y")
-                        for _, callback in ipairs(CALLBACKS.pad) do callback(0, 0, { Gamepad = { wButtons = 0 } }) end
-                    end
-                    check(seen[parts[5]] == nil, "set up before the test could see")
-                    y()
-                    check(seen[parts[5]] == false and seen[parts[2]] == false, "the next choice after the start is neither")
-                    y() y() y()
-                    check(seen[parts[5]] == false and seen[parts[2]] == true and seen[parts[3]] == true,
-                        "the starting choice should hide only the outer walls")
-                    """
+                        MANAGER = { class = { name = "manager",
+                            find_function = function(_, name) return name == "SetCabinetByTableID" or nil end } }
+                        function MANAGER:SetCabinetByTableID(id, skip_save)
+                            ASKED, SKIPPED = id, skip_save
+                            local actor = { get_full_name = function() return "BP_Cabinet_T_C /Game/Map.Map.Level.Custom_1" end }
+                            self.CustomCabinet = actor
+                            -- A cabinet whose outer mesh isn't in the CabinetMesh property.
+                            parts[#parts + 1] = {
+                                get_full_name = function() return "StaticMeshComponent /Game/Map.Map.Level.Custom_1.Cabinet" end,
+                                get_fname = function() return { to_string = function() return "Cabinet" end } end,
+                                get_outer = function() return actor end,
+                                StaticMesh = { name = "dressed" },
+                                GetNumMaterials = function() return 1 end,
+                                GetMaterial = function()
+                                    return { name = "x-men art",
+                                        get_full_name = function() return "MaterialInstanceDynamic /Engine/Art_0" end }
+                                end,
+                            }
+                        end
+                        tick(0) tick(5) tick(0.1)
+                        check(ASKED == 59 and SKIPPED == true, "asked wrongly")
+                        tick(2) tick(2)
+                        check(#SPAWNED == 1 and SPAWNED[1].mesh.name == "dressed", "not the dressed cabinet")
+                        check(SPAWNED[1].material.name == "x-men art", "not its art")
+                        check(parts[5].shown == false and parts[2].shown == true and parts[3].shown == true,
+                            "not only the outer walls hidden")
+                        """
                 );
-return Log(lua).Contains("VRTM cabinet: placed the dressed");
+                return Log(lua).Contains("VRTM cabinet: placed the dressed");
+            }
+        );
+
+        yield return Scenario(
+            "a cabinet manager without SetCabinetByTableID (Pinball M) isn't made; the intro cabinet is used",
+            () =>
+            {
+                using var lua = Start(ZenScripts.ScriptText(ZenScripts.CabinetScript));
+                Do(
+                    lua,
+                    "CAN_LOAD = true\n"
+                        + CabinetGame
+                        + """
+
+                        MANAGER = { class = { name = "manager", find_function = function() return nil end } }
+                        tick(0) tick(5)
+                        check(#SPAWNED == 1 and SPAWNED[1].mesh.name == "intro", "not the intro cabinet")
+                        """
+                );
+                return Log(lua).Contains("has no SetCabinetByTableID");
+            }
+        );
+
+        yield return Scenario(
+            "Y on a table moves and sizes the score display with the sticks, but not while Back is held",
+            () =>
+            {
+                using var lua = Start(ZenScripts.ScriptText(ZenScripts.CabinetScript));
+                Do(
+                    lua,
+                    "CAN_LOAD = true\n"
+                        + CabinetGame
+                        + """
+
+                        local score = { get_full_name = function() return "TextureRenderTarget2D /Engine/Transient.Score" end,
+                            Blueprint_GetSizeX = function() return 512 end, Blueprint_GetSizeY = function() return 128 end }
+                        WIDGETS[1] = { get_full_name = function() return "WBP_RenderTarget_C /Engine/Transient.Display" end,
+                            ImageWidget = { Brush = { ResourceObject = score } } }
+                        local function pad(buttons, rx, ly)
+                            local state = { Gamepad = { wButtons = buttons, sThumbRX = rx or 0, sThumbRY = 0, sThumbLX = 0,
+                                sThumbLY = ly or 0 } }
+                            for _, callback in ipairs(CALLBACKS.pad) do callback(0, 0, state) end
+                            return state.Gamepad
+                        end
+                        tick(0) tick(5) tick(0.1) tick(0.1)
+                        check(#SPAWNED == 2 and SPAWNED[2].picture == score, "the score display isn't in the backbox")
+                        local display = SPAWNED[2]
+                        local x, wide = display.at.x, display.size.x
+
+                        check(pad(0x8020).wButtons == 0x8020, "took Y from the camera script with Back held")
+                        check(not logged("VRTM dmd: adjusting"), "adjusting with Back held")
+                        check(pad(0x8000).wButtons == 0, "the game saw Y")
+                        check(logged("VRTM dmd: adjusting"), "Y didn't start adjusting")
+                        local seen = pad(0x1000, 32767, 32767)
+                        check(seen.wButtons == 0 and seen.sThumbRX == 0, "the game saw the sticks while adjusting")
+                        tick(0.1)
+                        check(display.at.x > x and display.size.x > wide, "the sticks didn't move and size it")
+                        pad(0) pad(0x8000)
+                        check(logged("VRTM dmd: kept, right 0.8"), "Y didn't keep it")
+                        """
+                );
+                return true;
             }
         );
 
@@ -566,20 +739,132 @@ return Log(lua).Contains("VRTM cabinet: placed the dressed");
                 using var lua = Start(ZenScripts.ScriptText(ZenScripts.CabinetScript));
                 Do(
                     lua,
-                    "CAN_LOAD = false\n" + CabinetGame + """
+                    "CAN_LOAD = false\n"
+                        + CabinetGame
+                        + """
 
-                    -- The shapes are already loaded; the table's cabinet is not.
-                    local all = uevr.api.find_uobject
-                    uevr.api.find_uobject = function(self, name)
-                        if name:find("BasicShapes") then return { name = "shape" } end
-                        return all(self, name)
-                    end
-                    tick(0) tick(5)
-                    check(#LOADED == 3, "tried to load " .. #LOADED) -- cabinet data, blueprint, mesh
-                    check(#SPAWNED == 9, "made " .. #SPAWNED)
-                    """
+                        -- The shapes are already loaded; the table's cabinet is not.
+                        local all = uevr.api.find_uobject
+                        uevr.api.find_uobject = function(self, name)
+                            if name:find("BasicShapes") then return { name = "shape" } end
+                            return all(self, name)
+                        end
+                        tick(0) tick(5)
+                        -- The game is asked for each: the cabinet manager, the table's cabinet, the plain cabinet,
+                        -- and the two shapes.
+                        check(#LOADED == 5, "tried to load " .. #LOADED)
+                        check(#SPAWNED == 9, "made " .. #SPAWNED)
+                        """
                 );
                 return Log(lua).Contains("VRTM cabinet: built a frame, 9 of 9 parts");
+            }
+        );
+
+        yield return Scenario(
+            "an unfamiliar table's playfield and side walls are found by their shape, the visible playfield first",
+            () =>
+            {
+                using var lua = Start(ZenScripts.ScriptText(ZenScripts.CabinetScript));
+                Do(
+                    lua,
+                    "CAN_LOAD = true\n"
+                        + CabinetGame
+                        + """
+
+                        local thin, wall = { x = 32, y = 63, z = 1 }, { x = 1, y = 60, z = 10 }
+                        only(
+                            part("coll_playfield_doom", { x = 1, y = 300, z = 0 }, none, thin),
+                            part("SM_Doom_Playfield", { x = 1, y = 6, z = 0 }, none, thin),
+                            part("Doom_SideWall_L", { x = -33, y = 6, z = 10 }, none, wall),
+                            part("Doom_SideWall_R", { x = 35, y = 6, z = 10 }, none, wall),
+                            part("Doom_SideWall_Top", { x = 60, y = 6, z = 30 }, none, wall))
+                        tick(0) tick(5)
+                        check(#SPAWNED == 1, "made " .. #SPAWNED)
+                        check(VRTM_stand and VRTM_stand[2] == 135, "not stood at the visible playfield")
+                        check(SPAWNED[1].at.x == 1, "not between the side walls")
+                        """
+                );
+                return Log(lua).Contains("VRTM cabinet: playfield middle 1, 6, 0");
+            }
+        );
+
+        yield return Scenario(
+            "a table's own rails and cabinet body are hidden, not its side panels, inside, toppers or scenery",
+            () =>
+            {
+                using var lua = Start(ZenScripts.ScriptText(ZenScripts.CabinetScript));
+                Do(
+                    lua,
+                    "CAN_LOAD = true\n"
+                        + CabinetGame
+                        + """
+
+                        local small = { x = 2, y = 2, z = 2 }
+                        local hidden, kept = {}, {}
+                        for _, name in ipairs({ "cabinet_frame", "metal_sidewall_top_5", "pinball_cab", "S_Taxi_Cabinet",
+                            "obj_cabinet", "cabinet_metal_rail" }) do
+                            hidden[name] = part(name, none, none, small)
+                            parts[#parts + 1] = hidden[name]
+                        end
+                        for _, name in ipairs({ "S_Taxi_Cabinet_Topper", "topper_cabinet_frame", "obj_cabinet_inside",
+                            "cabinet_lamps", "coll_cabinet_wall", "street_building" }) do
+                            kept[name] = part(name, none, none, small)
+                            parts[#parts + 1] = kept[name]
+                        end
+                        tick(0) tick(5)
+                        for name, each in pairs(hidden) do check(each.shown == false, name .. " still shows") end
+                        for name, each in pairs(kept) do check(each.shown == nil, name .. " was hidden") end
+                        check(parts[2].shown == true and parts[3].shown == true, "the side panels were hidden")
+                        """
+                );
+                return true;
+            }
+        );
+
+        yield return Scenario(
+            "the cabinet is fitted to an older Williams playfield, and to a cabinet mesh of another size",
+            () =>
+            {
+                // Only a playfield, so the fit comes from it alone.
+                const string fit = """
+
+                    only(part("playfield_obj", { x = 0, y = 0, z = 0 }, none, PLAYFIELD_HALF))
+                    tick(0) tick(5)
+                    check(#SPAWNED == 1, "made " .. #SPAWNED)
+                    WIDE, LONG = SPAWNED[1].size.x, SPAWNED[1].size.y
+                    """;
+                (double, double) Fitted(string setup)
+                {
+                    using var lua = Start(ZenScripts.ScriptText(ZenScripts.CabinetScript));
+                    Do(lua, "CAN_LOAD = true\n" + CabinetGame + setup + fit);
+                    lua.GetGlobal("WIDE");
+                    var wide = lua.ToNumber(-1);
+                    lua.GetGlobal("LONG");
+                    var length = lua.ToNumber(-1);
+                    lua.Pop(2);
+                    return (wide, length);
+                }
+
+                const string modern = "\nPLAYFIELD_HALF = { x = 32, y = 63, z = 0 }";
+                var (modernWide, modernLong) = Fitted(modern);
+                // About 52 x 106 cm, not 64 x 126.
+                var (oldWide, oldLong) = Fitted("\nPLAYFIELD_HALF = { x = 26, y = 53, z = 0 }");
+                var (sameWide, _) = Fitted(
+                    modern
+                        + "\nINTRO_BOUNDS = { Origin = { x = 0, y = 4, z = 96 }, BoxExtent = { x = 38, y = 75, z = 96 } }"
+                );
+                // A mesh a fifth wider than the intro cabinet's has more room inside.
+                var (widerWide, widerLong) = Fitted(
+                    modern
+                        + "\nINTRO_BOUNDS = { Origin = { x = 0, y = 4, z = 96 }, BoxExtent = { x = 45.6, y = 75, z = 96 } }"
+                );
+                return Math.Abs(modernWide - 1) < 0.01
+                    && Math.Abs(modernLong - 1) < 0.01
+                    && Math.Abs(oldWide - 54.0 / 66) < 0.01
+                    && Math.Abs(oldLong - 106.0 / 126) < 0.01
+                    && Math.Abs(sameWide - modernWide) < 0.001
+                    && Math.Abs(widerWide - 66 / (66 * 1.2)) < 0.01
+                    && Math.Abs(widerLong - 1) < 0.01;
             }
         );
 
@@ -707,7 +992,13 @@ return Log(lua).Contains("VRTM cabinet: placed the dressed");
 
         var quest = ZenScripts.ScriptText(ZenScripts.QuestScript);
         // In either order: UEVR doesn't promise which script's callback runs first.
-        foreach (var (first, second, order) in new[] { (camera, quest, "camera first"), (quest, camera, "Quest first") })
+        foreach (
+            var (first, second, order) in new[]
+            {
+                (camera, quest, "camera first"),
+                (quest, camera, "Quest first"),
+            }
+        )
         {
             yield return Scenario(
                 $"Quest controllers: triggers flip, and the camera moves with Menu or the left stick held ({order})",
@@ -741,6 +1032,14 @@ return Log(lua).Contains("VRTM cabinet: placed the dressed");
                         s = quest({ "left JoystickClick", "right Trigger", "left Trigger", "right Grip" })
                         check(s.wButtons == 0 and s.bLeftTrigger == 0 and s.bRightTrigger == 0, "flipped while moving")
                         quest({})
+                        -- Placing stays on after letting go, until the stick is held in again.
+                        s = quest({ "right AButtonRight" }) -- A recenters while placing
+                        check(s.wButtons == 0, "placing ended on letting go")
+                        quest({ "left JoystickClick" })
+                        T = T + 0.6
+                        quest({ "left JoystickClick" })
+                        quest({})
+                        check(logged("VRTM camera: done placing"), "placing didn't end")
 
                         -- Menu: a tap is Start, which UEVR sends after letting go.
                         check(quest({}, { buttons = 0x0010 }).wButtons == 0x0010, "no pause")
@@ -796,8 +1095,53 @@ return Log(lua).Contains("VRTM cabinet: placed the dressed");
                 && on.Contains("VR_DPadShifting=false")
                 && on.Count(l => l.StartsWith("VR_ControllersAllowed=")) == 1
                 && off.Contains("VR_ControllersAllowed=false")
-                && !new AppSettings().ZenQuestControllers,
-            "Quest controllers are opt-in, and turning them off again turns them off in UEVR"
+                && on.Contains("FrameworkConfig_MenuOpen=false")
+                && on.Contains("FrameworkConfig_RememberMenuState=true")
+                && off.Contains("FrameworkConfig_RememberMenuState=true"),
+            "Quest controllers can be turned off again in UEVR, and UEVR's menu starts closed either way"
+        );
+
+        var defaults = new AppSettings();
+        var cabinetProfile = Path.Combine(root, "zen-cabinet");
+        ZenScripts.ApplyFixed(cabinetProfile, ZenScripts.CabinetScript, true);
+        yield return (
+            typeof(AppSettings).GetProperty("ZenTableDetection") == null
+                && defaults.ZenQuestControllers
+                && defaults.ZenCameraKeys
+                && defaults.ZenVrPanels
+                && !defaults.ZenTableInventory
+                && File.ReadAllText(
+                    Path.Combine(cabinetProfile, "scripts", ZenScripts.CabinetScript)
+                ) == ZenScripts.ScriptText(ZenScripts.CabinetScript),
+            "Quest controllers, the keyboard and the DMD are on by default, the diagnostics off; the cabinet script installs"
+        );
+
+        var graphics = Path.Combine(root, "zen-graphics");
+        var graphicsConfig = Path.Combine(graphics, "config.txt");
+        var userScript = Path.Combine(graphics, "user_script.txt");
+        Directory.CreateDirectory(graphics);
+        File.WriteAllLines(
+            graphicsConfig,
+            ["OpenXR_ResolutionScale=1.000000", "VR_EnableGUI=true"]
+        );
+        ZenGraphics.ApplyTo(graphics, 120, "dlaa", "0.5");
+        var withScale = File.ReadAllLines(graphicsConfig);
+        var commands = File.ReadAllLines(userScript);
+        ZenGraphics.ApplyTo(graphics, 0, "", "");
+        var leftAsIs = File.ReadAllLines(graphicsConfig).SequenceEqual(withScale);
+        var removed = !File.Exists(userScript);
+        File.WriteAllText(userScript, "r.Mine 1");
+        ZenGraphics.ApplyTo(graphics, 0, "off", "");
+        yield return (
+            withScale.SequenceEqual(["OpenXR_ResolutionScale=1.200000", "VR_EnableGUI=true"])
+                && commands[0].StartsWith("# Written by VR Table Manager")
+                && commands.Contains("r.NGX.DLAA.Enable 1")
+                && commands.Contains("r.ScreenPercentage 100")
+                && commands.Contains("r.Tonemapper.Sharpen 0.5")
+                && leftAsIs
+                && removed
+                && File.ReadAllText(userScript) == "r.Mine 1",
+            "picture settings go into UEVR's config.txt and user_script.txt; a hand-written user_script.txt stays"
         );
 
         var profile = Path.Combine(root, "zen-table-scripts");
@@ -839,10 +1183,8 @@ return Log(lua).Contains("VRTM cabinet: placed the dressed");
                 && ZenCameraStore.Tables(settings, ZenGames.PinballFx).Count == 0
                 && ZenCameraStore
                     .Tables(AppSettings.LoadFrom(settingsPath), ZenGames.PinballFx)
-                    .Count == 0
-
-                && !settings.ZenTableInventory,
-            "table positions are saved from the log, forgotten for good, and detection is off by default"
+                    .Count == 0,
+            "table positions are saved from the log, and forgotten for good"
         );
     }
 }
