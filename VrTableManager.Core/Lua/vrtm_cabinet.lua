@@ -295,7 +295,8 @@ end
 -- coordinates. Nil when there is none.
 local function inside_box(live)
     local owner = live and try(function() return live:GetOwner() end)
-    local prefix = owner and full_name(owner)
+    -- The name without its class in front.
+    local prefix = owner and full_name(owner):match("^%S+ (.+)$")
     if not prefix or prefix == "" then
         return nil
     end
@@ -833,7 +834,7 @@ local function own_body(name)
     -- The rails, and the cabinet body some tables carry ("pinball_cab", "S_Taxi_Cabinet"), which the intro cabinet
     -- takes the place of. Side panels, the inside, lamps, collision and scenery stay.
     for _, pattern in ipairs({ "cabinet_frame", "sidewall_top", "^cabinet_metal", "^pinball_cab", "^aapinball_cab",
-        "^obj_cabinet$", "^obj_cabinet_metal", "^whitewcabinet", "^sm_merged_cabinet", "^s_%w+_cabinet", "^s_cabinetmanor_" }) do
+        "^obj_cabinet$", "^obj_cabinet_metal", "^whitewcabinet", "^sm_merged_cabinet", "^s_%w+_cabinet", "^s_cabinetmanor_", "backbox", "back_box", "backglass" }) do
         if name:find(pattern) then
             return true
         end
@@ -873,6 +874,7 @@ local TRIM_SKIP = { "coll", "env", "sensor", "aura", "sky", "capture", "backwall
 
 local function trim_front(map, limit, floor_z)
     local blank = StructObject.new(find("ScriptStruct /Script/Engine.HitResult"))
+    local listed = 0
     for _, component in ipairs(objects_of("Class /Script/Engine.StaticMeshComponent")) do
         local name = full_name(component)
         local part = name:find(map, 1, true) and name:match("%.PersistentLevel%.([^%.]+)%.")
@@ -882,6 +884,18 @@ local function trim_front(map, limit, floor_z)
             skip = skip or lower:find(word, 1, true) ~= nil
         end
         local box = not skip and try(function() return world_box(component) end)
+        -- Small decorations past the cabinet's front (the flowers on My Little Pony) are hidden.
+        if box and box.y - box.ey > limit + 1 and box.y - box.ey < limit + 25 and math.abs(box.x) < 45
+            and box.z > floor_z - 10 and box.z < floor_z + 40 and box.ey < 20 and not lower:find("cabinet", 1, true) then
+            pcall(function() component:SetVisibility(false, false) end)
+            say(string.format("hid %s past the front (%.0f, %.0f, %.0f)", part, box.x, box.y, box.z))
+            box = nil
+        end
+        -- For finding what sticks up behind the cabinet (Trolls).
+        if box and box.z + box.ez > floor_z + 35 and box.ez < 80 and math.abs(box.x) < 60 and listed < 40 then
+            listed = listed + 1
+            say(string.format("tall part: %s at %.0f, %.0f, %.0f half %.0f, %.0f, %.0f", part, box.x, box.y, box.z, box.ex, box.ey, box.ez))
+        end
         local tall = rail_top and box and rail_top - floor_z > 5 and rail_top - floor_z < 40 and box.z + box.ez > rail_top + 1
         if box and box.ey > 20 and box.ez < 20 and (box.y + box.ey > limit + 3 or tall) then
             local back = box.y - box.ey
