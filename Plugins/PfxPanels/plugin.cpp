@@ -44,14 +44,15 @@ std::atomic<ULONGLONG> g_aimedAt{0};
 // Set while the cabinet script shows the DMD in the table's backbox: the floating one isn't needed then.
 std::atomic<bool> g_dmdInBackbox{false};
 
-// The cabinet script says when it has the DMD in the backbox; that lasts until the table changes.
+// The cabinet script says when the DMD is in the backbox (or the table draws its own); that lasts until the table changes.
 void FollowDmd(const std::string& lines) {
     size_t from = 0;
     while (from < lines.size()) {
         auto end = lines.find('\n', from);
         end = end == std::string::npos ? lines.size() : end;
         const auto line = lines.substr(from, end - from);
-        if (line.find("VRTM dmd: placed") != std::string::npos) {
+        if (line.find("VRTM dmd: placed") != std::string::npos ||
+            line.find("own DMD is used") != std::string::npos || line.find("no DMD image to move") != std::string::npos) {
             g_dmdInBackbox = true;
         } else if (line.find("VRTM table: none") != std::string::npos) {
             g_dmdInBackbox = false;

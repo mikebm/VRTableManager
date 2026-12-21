@@ -311,7 +311,10 @@ local origin, extent = mesh_bounds(mesh)
             inside_y, inside_z = INSIDE_Y + (origin.y - 4.0), INSIDE_Z + (origin.z - 96.0)
             inside_wide, inside_long = INSIDE_WIDE * across, INSIDE_LONG * lengthwise
             window_along, window_up = 49.4 * lengthwise, 130.0 + (origin.z - 96.0)
-            nudge = 3.0
+            -- Only a clearly wider cabinet (Doom's): on the others the DMD is already where the window is.
+            if across > 1.06 then
+                nudge = 5.5
+            end
         end
     end
     -- Stretched to take the table's own walls, which are a little wider and longer than the intro cabinet's.
@@ -366,6 +369,7 @@ local origin, extent = mesh_bounds(mesh)
     -- Such a table draws its own DMD in its backbox: a second one would double it.
     if native then
         window = nil
+        say("the table's own DMD is used")
     end
     say(string.format("placed %s at %.0f, %.0f, %.0f, stretched %.2f x %.2f", from, at[1], at[2], at[3], wide, long))
     return true
@@ -793,6 +797,7 @@ local function build(map)
         local image, _, strips = score_image()
         if not image and strips > 0 then
             say("no DMD image to move to a cabinet: the table is left as the game has it")
+            VRTM_stand = nil -- the cabinet's standing place is of no use without it
             return
         end
         local ok, placed = pcall(intro_cabinet, game_folder, playfield, walls, live, try(function() return body_boxes(map) end))
