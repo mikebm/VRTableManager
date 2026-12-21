@@ -1093,64 +1093,6 @@ public class PupPackTests
                 ) == false,
             "screens.pup: quoted commas and audio-only screens are read right"
         );
-        // The Munsters' two-screen layout draws the DMD (screen 1) onto the backglass, with screen 5 off.
-        const string munsters =
-            "ScreenNum,ScreenDes,PlayList,PlayFile,Loopit,Active,Priority,CustomPos\r\n"
-            + "1,DMD,,,0,ForceOn,,\"2,22.5,45.3,54.9,54.7\"\r\n"
-            + "2,Backglass,,,0,ForceBack,,\r\n"
-            + "5,Music2,,,0,off,,\r\n";
-        const string munstersMoved =
-            "ScreenNum,ScreenDes,PlayList,PlayFile,Loopit,Active,Priority,CustomPos\r\n"
-            + "1,DMD,,,0,ForceOn,,\"5,0,0,100,100\"\r\n"
-            + "2,Backglass,,,0,ForceBack,,\r\n"
-            + "5,FullDMD,,,0,ForceBack,,\r\n";
-        const string triggers =
-            "ID,Active,Descript,Trigger,ScreenNum,PlayList,PlayFile\r\n3,1,DMD,D0,1,videobackground,a.mp4\r\n";
-        var dmdPup = Path.Combine(root, "dmd-pup");
-        var munstersPack = Dir(
-            dmdPup,
-            "mmunsters",
-            ("screens.pup", munsters),
-            ("triggers.pup", triggers)
-        );
-        var fivePup = Path.Combine(root, "dmd-five-pup");
-        var usesFive = Dir(
-            fivePup,
-            "five",
-            ("screens.pup", munsters),
-            ("triggers.pup", triggers.Replace("D0,1,", "D0,5,"))
-        );
-        yield return (
-            PupPackOptions.WithDmdOnFullDmd(munsters) == munstersMoved
-                && PupPackOptions.WithDmdOnFullDmd(munstersMoved) == null
-                && PupPackOptions.WithDmdOnFullDmd(
-                    munsters.Replace("5,Music2,,,0,off", "5,FullDMD,,,0,ForceBack")
-                ) == null
-                && PupPackOptions.WithDmdOnFullDmd("2,Backglass,,,0,ForceBack,,\r\n") == null
-                && PupPackOptions.DropCabinetFrames(fivePup, () => true).Count == 0
-                && File.ReadAllText(Path.Combine(usesFive, "screens.pup")) == munsters,
-            "VR: a DMD drawn onto the backglass moves to screen 5 as the FullDMD when screen 5 is free; not when the pack uses screen 5"
-        );
-        // Moved only once the table's DMD display shows Score View, and the original is kept.
-        // A frame dropped by an earlier launch (its marker is there) doesn't stop the move.
-        File.WriteAllText(Path.Combine(munstersPack, PupPackOptions.FrameMarker), "earlier");
-        var notYet = PupPackOptions.DropCabinetFrames(dmdPup, () => false);
-        var notYetClean =
-            File.ReadAllText(Path.Combine(munstersPack, "screens.pup")) == munsters
-            && !File.Exists(Path.Combine(munstersPack, PupPackOptions.DmdMarker));
-        var movedPacks = PupPackOptions.DropCabinetFrames(dmdPup, () => true);
-        yield return (
-            notYet.Count == 0
-                && notYetClean
-                && movedPacks.SequenceEqual(["mmunsters"])
-                && File.ReadAllText(Path.Combine(munstersPack, "screens.pup")) == munstersMoved
-                && File.ReadAllText(Path.Combine(munstersPack, PupPackOptions.DmdMarker))
-                    == munsters
-                && File.ReadAllText(Path.Combine(munstersPack, PupPackOptions.FrameMarker))
-                    == "earlier"
-                && PupPackOptions.DropCabinetFrames(dmdPup, () => true).Count == 0,
-            "VR: the DMD moves to the FullDMD once, only after the table's DMD display is set to Score View; the original is kept"
-        );
         // No VR layout (the .bat names a folder that differs from its own name): the default stays and the user is told how to switch.
         var noVr = PupPackOptions.SetUpForVr(
             Dir(

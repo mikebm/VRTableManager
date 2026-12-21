@@ -332,47 +332,6 @@ public static class VrDmdFix
         return dmd && !modern;
     }
 
-    /// <summary>Whether a flasher of the table shows Score View through an External Renderer: what the fix sets up.</summary>
-    public static bool HasScoreViewDmd(string vpx)
-    {
-        try
-        {
-            using var root = RootStorage.OpenRead(vpx);
-            var game = root.OpenStorage("GameStg");
-            for (int i = 0; game.TryOpenStream("GameItem" + i, out var s) && s != null; i++)
-            {
-                using (s)
-                {
-                    var d = ReadAll(s);
-                    if (d.Length < 4 || BitConverter.ToInt32(d, 0) != FlasherType)
-                    {
-                        continue;
-                    }
-
-                    int mode = -1,
-                        window = -1;
-                    foreach (var r in TopRecords(d).Where(r => r.Size == 12))
-                    {
-                        if (r.Tag == "RDMD")
-                        {
-                            mode = BitConverter.ToInt32(d, r.Offset + 8);
-                        }
-                        else if (r.Tag == "RSTL")
-                        {
-                            window = BitConverter.ToInt32(d, r.Offset + 8);
-                        }
-                    }
-                    if (mode == ExtRender && window == ScoreView)
-                    {
-                        return true;
-                    }
-                }
-            }
-        }
-        catch (Exception) { }
-        return false;
-    }
-
     /// <summary>IDMD → RDMD = External Renderer, RSTL = Score View, plus the depth bias that draws it in front (what earlier versions left out: <paramref name="inFront"/> false); everything else byte for byte.</summary>
     static byte[] Patch(byte[] d, bool inFront = true)
     {
