@@ -72,14 +72,14 @@ public sealed partial class OtherGamesViewModel(MainViewModel app) : ChildViewMo
     {
         SaveSetting(s => s.FpDir = value);
         App.RefreshSetupStatus();
-        _ = App.Library.RefreshInstalled();
+        App.Library.RefreshInstalled();
     }
 
     partial void OnUevrDirChanged(string value)
     {
         SaveSetting(s => s.UevrDir = value);
         App.RefreshSetupStatus();
-        _ = App.Library.RefreshInstalled();
+        App.Library.RefreshInstalled();
     }
 
     partial void OnFpRunAsAdminChanged(bool value) => SaveSetting(s => s.FpRunAsAdmin = value);
@@ -98,7 +98,7 @@ public sealed partial class OtherGamesViewModel(MainViewModel app) : ChildViewMo
     {
         SaveSetting(s => s.FpPupVideosDir = value);
         App.RefreshSetupStatus();
-        _ = App.Library.RefreshInstalled();
+        App.Library.RefreshInstalled();
     }
 
     partial void OnZenQuestControllersChanged(bool value)
@@ -574,7 +574,7 @@ public sealed partial class OtherGamesViewModel(MainViewModel app) : ChildViewMo
         {
             IsInstallingFp = false;
             App.RefreshSetupStatus();
-            _ = App.Library.RefreshInstalled();
+            App.Library.RefreshInstalled();
         }
     }
 
@@ -669,7 +669,7 @@ public sealed partial class OtherGamesViewModel(MainViewModel app) : ChildViewMo
         {
             IsInstallingFp = false;
             App.RefreshSetupStatus();
-            _ = App.Library.RefreshInstalled();
+            App.Library.RefreshInstalled();
         }
     }
 
