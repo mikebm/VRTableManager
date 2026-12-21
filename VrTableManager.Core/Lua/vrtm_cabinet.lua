@@ -24,7 +24,7 @@ local lost_at -- since when the table script has said there is no table
 local score_image -- the display image, found further down
 -- Tables whose side panels stand up through the cabinet's rails: the height the panels are cut to, in cm above the
 -- playfield. The liner measures 35 cm, which is no use for these.
-local RAIL_HEIGHT = { HASBRO_My_Little_Pony = 14 }
+local RAIL_HEIGHT = { HASBRO_My_Little_Pony = 26 }
 -- Tables whose thin side wall panels are hidden altogether (none: the cabinet's lining is plain).
 local HIDE_SIDE_PANELS = {}
 local hide_panels = false
