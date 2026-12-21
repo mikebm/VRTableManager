@@ -364,7 +364,7 @@ local origin, extent = mesh_bounds(mesh)
             own_shape = true
             window_along, window_up = 49.4 * lengthwise, 130.0 + (origin.z - 96.0)
             -- Only a clearly wider cabinet (Doom's): on the others the DMD is already where the window is.
-            if across > 1.06 then
+            if across > 1.06 or extent.y * 2 > 155 then
                 -- Doom, Skyrim and Fallout come in one pack: the same panel depth.
                 nudge = 5.5
             end
@@ -677,6 +677,7 @@ local SIDES = {
 }
 local WINDOW_WIDE, WINDOW_TALL = 33.0, 8.3 -- cm
 local TIMES = 2 -- the display is the image's top left quarter
+local tall_times = 1 -- a table whose display window is taller than the usual one: Skyrim's is twice as tall
 local full_image -- the image's width over height when the whole image is the display (a render target), else nil
 local moved_right, moved_up, size, adjusting, centre = 0.0, 0.0, 1.0, false, nil
 local surface
@@ -684,14 +685,13 @@ local surface
 -- Where the surface goes and how big: the window's top left corner stays put as it's sized.
 local function surface_place()
     if full_image then
-        -- The whole image is the display: its proportions are kept, within the window.
-        local tall = WINDOW_TALL * size
-        local wide = math.min(WINDOW_WIDE * size, tall * full_image)
+        -- The whole image is the display: it fills the window.
+        local tall, wide = WINDOW_TALL * size * tall_times, WINDOW_WIDE * size
         local right, down = moved_right, -moved_up
         return Vector3f.new(centre.x + right, centre.y + down * math.sin(math.rad(SLOPE)), centre.z - down),
             Vector3f.new(wide / 100.0, tall / 100.0, 1.0)
     end
-    local wide, tall = WINDOW_WIDE * size, WINDOW_TALL * size
+    local wide, tall = WINDOW_WIDE * size, WINDOW_TALL * size * tall_times
     local right = moved_right - WINDOW_WIDE / 2 + wide * TIMES / 2
     local down = -moved_up - WINDOW_TALL / 2 + tall * TIMES / 2
     return Vector3f.new(centre.x + right, centre.y + down * math.sin(math.rad(SLOPE)), centre.z - down),
@@ -874,6 +874,7 @@ local function build(map)
     say(string.format("playfield middle %.0f, %.0f, %.0f", playfield.x, playfield.y, playfield.z))
 
     local game_folder = full_name(parts.playfield_obj or parts.outline):match("/Game/Tables/([^/]+)/")
+    tall_times = game_folder == "BETHESDA_Skyrim" and 2 or 1
     local shell = parts.outline and world_box(parts.outline)
     local walls = shell and { y = shell.y, ey = shell.ey }
     local first = parts.cabinet_sidewall_left and world_box(parts.cabinet_sidewall_left)
