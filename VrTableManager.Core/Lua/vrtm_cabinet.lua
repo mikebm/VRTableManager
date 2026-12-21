@@ -411,6 +411,11 @@ local function ask_manager(table_id)
     if not class then
         return nil
     end
+    -- Pinball M has no such function (it sets cabinets up another way): nothing is spawned for it.
+    if not try(function() return class:find_function("SetCabinetByTableID") end) then
+        say("this game's cabinet manager has no SetCabinetByTableID")
+        return nil
+    end
     local statics = find("Class /Script/Engine.GameplayStatics"):get_class_default_object()
     local transform = StructObject.new(find("ScriptStruct /Script/CoreUObject.Transform"))
     transform.Translation = Vector3f.new(0, 0, -5000)
