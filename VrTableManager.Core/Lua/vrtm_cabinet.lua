@@ -300,7 +300,8 @@ local function intro_cabinet(game_folder, playfield, walls, live, bodies)
     -- A table with a cabinet shape of its own: where the inside of the intro cabinet is, scaled to this one's size.
     local inside_y, inside_z, inside_wide, inside_long, window_along, window_up = INSIDE_Y, INSIDE_Z, INSIDE_WIDE,
         INSIDE_LONG, 49.4, 130.0
-    local origin, extent = mesh_bounds(mesh)
+    local nudge = 0 -- a different cabinet shape may hide the DMD inside its backbox: it is brought this far forward
+local origin, extent = mesh_bounds(mesh)
     if extent and origin then
         say(string.format("the cabinet mesh is %.0f x %.0f x %.0f, middle at %.0f, %.0f, %.0f", extent.x * 2,
             extent.y * 2, extent.z * 2, origin.x, origin.y, origin.z))
@@ -309,6 +310,7 @@ local function intro_cabinet(game_folder, playfield, walls, live, bodies)
             inside_y, inside_z = INSIDE_Y + (origin.y - 4.0), INSIDE_Z + (origin.z - 96.0)
             inside_wide, inside_long = INSIDE_WIDE * across, INSIDE_LONG * lengthwise
             window_along, window_up = 49.4 * lengthwise, 130.0 + (origin.z - 96.0)
+            nudge = 8.0
         end
     end
     -- Stretched to take the table's own walls, which are a little wider and longer than the intro cabinet's.
@@ -357,7 +359,7 @@ local function intro_cabinet(game_folder, playfield, walls, live, bodies)
     local along, up = -window_along * long, window_up
     window = {
         x = at[1] - 0.1,
-        y = at[2] + along * math.cos(turn) - up * math.sin(turn),
+        y = at[2] + along * math.cos(turn) - up * math.sin(turn) + nudge,
         z = at[3] + up * math.cos(turn) + along * math.sin(turn),
     }
     -- Such a table draws its own DMD in its backbox: a second one would double it.
@@ -458,7 +460,7 @@ local function ask_manager(table_id)
     if not pcall(function() manager:SetCabinetByTableID(table_id, true) end) then
         say("this game's cabinet manager has no SetCabinetByTableID")
         try(function() manager:K2_DestroyActor() end)
-        return nil
+        return false
     end
     return manager
 end
@@ -807,6 +809,11 @@ local function build(map)
     local ok, manager = pcall(ask_manager, VRTM_table_id)
     if not ok then
         say("asking the manager failed: " .. tostring(manager))
+    end
+    -- Pinball M: the table stays as the game shows it, with no cabinet or DMD of ours.
+    if ok and manager == false then
+        say("no cabinet added in this game")
+        return
     end
     if ok and manager then
         asking = { manager = manager, deadline = os.clock() + 8.0, place = place }

@@ -8,6 +8,7 @@
 
 #include "panels.h"
 
+#include <cmath>
 #include <dxgi.h>
 #include <xinput.h>
 
@@ -442,6 +443,21 @@ panels::Screen MenuScreen() {
     return screen;
 }
 
+// The right stick scrolls what the pointer is over: a mouse wheel turn per tilt, a little each time it is read.
+void MouseWheel(float tilt) {
+    static float carried = 0;
+    carried += tilt * (WHEEL_DELTA / 12.0f);
+    if (std::fabs(carried) < 30.0f) {
+        return;
+    }
+    INPUT input{};
+    input.type = INPUT_MOUSE;
+    input.mi.dwFlags = MOUSEEVENTF_WHEEL;
+    input.mi.mouseData = static_cast<DWORD>(static_cast<int>(carried));
+    SendInput(1, &input, sizeof(input));
+    carried = 0;
+}
+
 void MouseButton(bool press) {
     INPUT input{};
     input.type = INPUT_MOUSE;
@@ -504,6 +520,13 @@ void OnXInput(unsigned int*, unsigned int user, void* data) {
     }
     if (step.press || step.release) {
         MouseButton(step.press);
+    }
+    if (hit) {
+        const auto& pad = static_cast<XINPUT_STATE*>(data)->Gamepad;
+        const float tilt = pad.sThumbRY / 32767.0f;
+        if (std::fabs(tilt) > 0.3f) {
+            MouseWheel(tilt);
+        }
     }
     if (step.takeTrigger) {
         auto& pad = static_cast<XINPUT_STATE*>(data)->Gamepad;
