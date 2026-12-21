@@ -117,9 +117,18 @@ public class LobbyVideoTests
         );
         yield return (
             LobbyVideo
-                .CaptureArgs(ini, @"C:\t\x.vpx")
-                .SequenceEqual(["-Ini", ini, "-CaptureAttract", "180", "15", @"C:\t\x.vpx"]),
-            "VPX is asked for 180 frames at 15 fps of the table"
+                .CaptureArgs(ini, @"C:\t\x.vpx", @"C:\t\empty.ini")
+                .SequenceEqual([
+                    "-Ini",
+                    ini,
+                    "-TableIni",
+                    @"C:\t\empty.ini",
+                    "-CaptureAttract",
+                    "180",
+                    "15",
+                    @"C:\t\x.vpx",
+                ]),
+            "VPX is asked for 180 frames at 15 fps of the table, with an empty table settings file in place of the table's own"
         );
 
         // QOI, as VPX writes its frames: a 2x1 image (one red pixel written in full, one repeated as a run).

@@ -443,7 +443,9 @@ public static class LobbyVideo
             WorkingDirectory = Path.GetDirectoryName(exe)!,
             UseShellExecute = false,
         };
-        foreach (var a in CaptureArgs(WriteCaptureIni(s), t.TablePath))
+        var emptyTableIni = Path.Combine(AppSettings.DataDir, "lobby-capture-table.ini");
+        File.WriteAllText(emptyTableIni, "");
+        foreach (var a in CaptureArgs(WriteCaptureIni(s), t.TablePath, emptyTableIni))
         {
             psi.ArgumentList.Add(a);
         }
@@ -473,6 +475,19 @@ public static class LobbyVideo
         return CapturedFrames(t);
     }
 
-    public static List<string> CaptureArgs(string iniPath, string tablePath) =>
-        ["-Ini", iniPath, "-CaptureAttract", MaxFrames.ToString(), Fps.ToString(), tablePath];
+    /// <summary>
+    /// <c>-TableIni</c> points VPX at an empty settings file instead of the table's own <c>.ini</c>, which is read on
+    /// top of <c>-Ini</c>: a table set to show its DMD inside the playfield would draw it into the recording.
+    /// </summary>
+    public static List<string> CaptureArgs(string iniPath, string tablePath, string tableIniPath) =>
+        [
+            "-Ini",
+            iniPath,
+            "-TableIni",
+            tableIniPath,
+            "-CaptureAttract",
+            MaxFrames.ToString(),
+            Fps.ToString(),
+            tablePath,
+        ];
 }
