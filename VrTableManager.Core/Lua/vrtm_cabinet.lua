@@ -22,6 +22,7 @@ local BOX_DEEP = 16.0
 local done, level, since, next_look = false, nil, 0, 0
 local lost_at -- since when the table script has said there is no table
 local score_image -- the display image, found further down
+local dmd_since, dmd_next -- when the display image was first looked for, and when to look again
 local window -- where the backbox's window is, once the cabinet is there
 
 local function log(text)
@@ -392,6 +393,9 @@ local origin, extent = mesh_bounds(mesh)
         y = at[2] + along * math.cos(turn) - up * math.sin(turn) + nudge,
         z = at[3] + up * math.cos(turn) + along * math.sin(turn),
     }
+    if nudge > 0 then
+        window.z = window.z + 4.0 -- the guessed height sat low on Doom's panel
+    end
     -- On a cabinet of another shape the DMD is put just in front of the backbox panel, where a trace finds it.
     if nudge > 0 and cabinet then
         local face = try(function() return surface_y(cabinet, window) end)
@@ -827,13 +831,6 @@ local function build(map)
     end
 
     local function place(live)
-        -- A table whose only display image is a strip (Sky Pirates) draws its DMD in its own backbox: it is left as it is.
-        local image, _, strips = score_image()
-        if not image and strips > 0 then
-            say("no DMD image to move to a cabinet: the table is left as the game has it")
-            VRTM_stand = nil -- the cabinet's standing place is of no use without it
-            return
-        end
         local ok, placed = pcall(intro_cabinet, game_folder, playfield, walls, live, try(function() return body_boxes(map) end))
         if not ok then
             say("intro cabinet failed: " .. tostring(placed))
@@ -1007,7 +1004,7 @@ uevr.sdk.callbacks.on_pre_engine_tick(function()
     if map ~= level then
         level, since, done, asking = map, os.clock(), false, nil
         next_look = since + WAIT
-        shown_parts, window = nil, nil
+        shown_parts, window, dmd_since = nil, nil, nil
         VRTM_stand, adjusting, surface = nil, false, nil
         return
     end
@@ -1023,12 +1020,19 @@ uevr.sdk.callbacks.on_pre_engine_tick(function()
         end
         return
     end
-    if window and done then
-        local head = window
-        window = nil
-        local ok, problem = pcall(score_display, head)
-        if not ok then
-            log("VRTM dmd: failed: " .. tostring(problem))
+    if window and done and os.clock() >= (dmd_next or 0) then
+        -- Some tables only have a small placeholder image at first: it is looked for again for a while.
+        local image = score_image()
+        dmd_since = dmd_since or os.clock()
+        if not image and os.clock() - dmd_since < 20 then
+            dmd_next = os.clock() + 1
+        else
+            local head = window
+            window, dmd_since = nil, nil
+            local ok, problem = pcall(score_display, head)
+            if not ok then
+                log("VRTM dmd: failed: " .. tostring(problem))
+            end
         end
     end
     local now = os.clock()

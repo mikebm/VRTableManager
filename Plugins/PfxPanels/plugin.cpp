@@ -52,7 +52,7 @@ void FollowDmd(const std::string& lines) {
         end = end == std::string::npos ? lines.size() : end;
         const auto line = lines.substr(from, end - from);
         if (line.find("VRTM dmd: placed") != std::string::npos ||
-            line.find("own DMD is used") != std::string::npos || line.find("no DMD image to move") != std::string::npos) {
+            line.find("own DMD is used") != std::string::npos || line.find("VRTM cabinet: placed") != std::string::npos) {
             g_dmdInBackbox = true;
         } else if (line.find("VRTM table: none") != std::string::npos) {
             g_dmdInBackbox = false;
