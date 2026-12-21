@@ -232,13 +232,29 @@ std::vector<CursorRow> CursorArrow(int x, int y, int textureWidth, int textureHe
 namespace panels {
 
 Scene SceneFromLog(const std::string& text, Scene before) {
-    const std::string mark = "VRTM table: ";
-    for (auto at = text.find(mark); at != std::string::npos; at = text.find(mark, at + mark.size())) {
-        const auto value = at + mark.size();
-        if (text.compare(value, 4, "none") == 0) {
-            before = Scene::Menu;
-        } else if (value < text.size() && text[value] >= '0' && text[value] <= '9') {
-            before = Scene::Table;
+    // In the order written. A pause menu on a table is handled like the menus: the controllers point at it.
+    const std::string table = "VRTM table: ", pause = "VRTM pause: ";
+    for (std::size_t line = 0; line < text.size();) {
+        auto end = text.find('\n', line);
+        if (end == std::string::npos) {
+            end = text.size();
+        }
+        const auto row = text.substr(line, end - line);
+        line = end + 1;
+        if (const auto at = row.find(table); at != std::string::npos) {
+            const auto value = at + table.size();
+            if (row.compare(value, 4, "none") == 0) {
+                before = Scene::Menu;
+            } else if (value < row.size() && row[value] >= '0' && row[value] <= '9') {
+                before = Scene::Table;
+            }
+        } else if (const auto at = row.find(pause); at != std::string::npos) {
+            const auto value = at + pause.size();
+            if (row.compare(value, 3, "yes") == 0) {
+                before = Scene::Menu;
+            } else if (row.compare(value, 2, "no") == 0 && before == Scene::Menu) {
+                before = Scene::Table;
+            }
         }
     }
     return before;

@@ -153,12 +153,51 @@ local function look()
     end
 end
 
+-- Whether the game is paused or shows a pause menu on a table: the plugin reads "VRTM pause: yes/no" to let the
+-- controllers point at that menu. Looked at once a second, and only on a table.
+local next_pause, was_paused, pause_seen = 0, nil, {}
+
+local function pause_look()
+    local paused, why = false, nil
+    local statics = try(function()
+        return uevr.api:find_uobject("Class /Script/Engine.GameplayStatics"):get_class_default_object()
+    end)
+    local world = try(function() return uevr.api:get_engine().GameViewport.World end)
+    if statics and world and try(function() return statics:IsGamePaused(world) end) then
+        paused, why = true, "the game is paused"
+    end
+    if not paused then
+        local class = try(function() return uevr.api:find_uobject("Class /Script/UMG.UserWidget") end)
+        for _, widget in ipairs(class and class:get_objects_matching(false) or {}) do
+            local name = try(function() return widget:get_full_name() end) or ""
+            if name:find("Transient", 1, true) and name:lower():find("pause", 1, true)
+                and try(function() return widget:IsVisible() end) then
+                paused, why = true, name
+                break
+            end
+        end
+    end
+    if paused and why and not pause_seen[why] then
+        pause_seen[why] = true
+        log("VRTM pause: seen " .. why)
+    end
+    return paused
+end
+
 uevr.sdk.callbacks.on_pre_engine_tick(function()
     local now = os.clock()
     if now < next_at then
         return
     end
     next_at = now + INTERVAL
+    if now >= next_pause then
+        next_pause = now + 1.0
+        local paused = VRTM_table_id ~= nil and (try(pause_look) or false)
+        if paused ~= was_paused then
+            was_paused = paused
+            log("VRTM pause: " .. (paused and "yes" or "no"))
+        end
+    end
 
     local ok, problem = pcall(look)
     if not ok then
