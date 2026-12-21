@@ -336,10 +336,12 @@ local origin, extent = mesh_bounds(mesh)
         if math.abs(across - 1) > 0.03 or math.abs(lengthwise - 1) > 0.03 then
             inside_y, inside_z = INSIDE_Y + (origin.y - 4.0), INSIDE_Z + (origin.z - 96.0)
             inside_wide, inside_long = INSIDE_WIDE * across, INSIDE_LONG * lengthwise
+            own_shape = true
             window_along, window_up = 49.4 * lengthwise, 130.0 + (origin.z - 96.0)
             -- Only a clearly wider cabinet (Doom's): on the others the DMD is already where the window is.
             if across > 1.06 then
-                nudge = 5.5
+                -- Doom's (157 cm) sat right at 5.5; Skyrim's shorter one needs more.
+                nudge = extent.y * 2 > 155 and 5.5 or 8.0
             end
         end
     end
@@ -359,6 +361,10 @@ local origin, extent = mesh_bounds(mesh)
             long = math.min(long, playfield.ey * 2 / inside_long * 1.2)
         end
         middle = { x = walls.x or playfield.x, y = walls.y }
+    end
+    -- A cabinet of its own shape was made for this table: it is not stretched (Skyrim's walls cut through it when it was).
+    if own_shape then
+        wide, long = 1.0, 1.0
     end
     local turn = math.rad(SLOPE)
     local at = {
@@ -562,7 +568,8 @@ local function dump_parts(actor)
     for _, component in ipairs(objects_of("Class /Script/Engine.StaticMeshComponent")) do
         if try(function() return full_name(component:get_outer()) end) == owner then
             local mesh = try(function() return component.StaticMesh end)
-            local origin, extent = mesh_bounds(mesh)
+            local own_shape = false -- a cabinet made for this table, not the intro room one
+    local origin, extent = mesh_bounds(mesh)
             log(string.format("VRTM cabinet data: part %s at %s scale %s mesh %s half %s",
                 try(function() return component:get_fname():to_string() end) or "?",
                 value_text(try(function() return component.RelativeLocation end)),
@@ -885,7 +892,16 @@ local function displays()
     for _, widget in ipairs(objects_of("Class /Script/UMG.UserWidget")) do
         local name = full_name(widget)
         -- The ones on screen, not the blueprints they were made from.
-        if seen < 6 and (name:find("^WBP_DotMatrix_C /Engine/Transient") or name:find("^WBP_RenderTarget_C /Engine/Transient")) then
+        local target = name:find("^WBP_RenderTarget_C /Engine/Transient") ~= nil
+        if target then
+            -- What the display window is drawn with: some tables only have a few-pixel strip here.
+            local brush = try(function() return widget.ImageWidget.Brush end)
+            local resource = brush and try(function() return brush.ResourceObject end)
+            local size = brush and try(function() return brush.ImageSize end)
+            log("VRTM display: render target " .. name .. " draws " .. (resource and full_name(resource) or "nothing") ..
+                " size " .. (size and value_text(size) or "?"))
+        end
+        if seen < 6 and (target or name:find("^WBP_DotMatrix_C /Engine/Transient")) then
             seen = seen + 1
             log("VRTM display: " .. name)
             local class, lines = try(function() return widget:get_class() end), 0
