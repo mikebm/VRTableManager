@@ -1139,7 +1139,46 @@ function score_image()
     return best, best_shape, strips
 end
 
+-- Diagnostics: every render target and every object whose class looks like a score display, with sizes and
+-- properties, to find where the game keeps a sharper picture ("VRTM dmd survey:").
+local function dmd_survey()
+    for _, target in ipairs(objects_of("Class /Script/Engine.CanvasRenderTarget2D")) do
+        local name = full_name(target)
+        if name:find("Transient", 1, true) then
+            log(string.format("VRTM dmd survey: render target %s %sx%s format %s", name,
+                tostring(try(function() return target.SizeX end)), tostring(try(function() return target.SizeY end)),
+                tostring(try(function() return target.RenderTargetFormat end))))
+        end
+    end
+    for _, texture in ipairs(objects_of("Class /Script/Engine.Texture2D")) do
+        local name = full_name(texture)
+        if name:find("Transient", 1, true) or name:lower():find("dot", 1, true) or name:lower():find("dmd", 1, true) then
+            log(string.format("VRTM dmd survey: texture %s %sx%s filter %s mips %s", name,
+                tostring(try(function() return texture:Blueprint_GetSizeX() end)),
+                tostring(try(function() return texture:Blueprint_GetSizeY() end)),
+                tostring(try(function() return texture.Filter end)),
+                tostring(try(function() return texture.MipGenSettings end))))
+        end
+    end
+    local seen, looked = {}, 0
+    for _, class_name in ipairs({ "Class /Script/CoreUObject.Object" }) do
+        for _, object in ipairs(objects_of(class_name)) do
+            local class = try(function() return object:get_class():get_fname():to_string() end) or ""
+            local lower = class:lower()
+            if (lower:find("dmd", 1, true) or lower:find("dotmatrix", 1, true) or lower:find("rendertarget", 1, true)
+                or lower:find("canvaspainter", 1, true)) and not seen[class] and looked < 12 then
+                seen[class] = true
+                looked = looked + 1
+                dump_properties(object, "survey " .. class)
+            end
+        end
+    end
+end
+
 local function score_display(at)
+    if diagnostics() then
+        try(dmd_survey)
+    end
     local image, shape = score_image()
     full_image = image and full_name(image):find("CanvasRenderTarget", 1, true) and shape or nil
     if full_image and diagnostics() then
