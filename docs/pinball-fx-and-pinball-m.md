@@ -46,7 +46,7 @@ The last column is what Zen's pinball games usually do with those buttons; it ha
 
 In the menus you can also point a controller at the game's screen and use it as a mouse: the cursor follows where you point, and the trigger clicks. Keep the trigger held and move to drag. It starts with the right controller; pull the left trigger to point with that one. Press any button or move a stick first, so UEVR knows the controllers are in use.
 
-- It needs **Detect the loaded table** ticked, which is how the app knows you are in the menus. It does nothing on a table, where the triggers stay flippers, and that includes the menu you open while playing.
+- It works in the menus only, which the app knows from detecting the loaded table. It does nothing on a table, where the triggers stay flippers, and that includes the menu you open while playing.
 - While you point off the screen, the trigger works as a flipper button (LB / RB) as before. The grips always do.
 - The game's window must be the active one on the PC.
 - It does nothing while you hold Menu or the left stick for the camera.
