@@ -1019,6 +1019,10 @@ end
 local function score_display(at)
     local image, shape = score_image()
     full_image = image and full_name(image):find("CanvasRenderTarget", 1, true) and shape or nil
+    if full_image then
+        log(string.format("VRTM dmd: the render target is %s x %s pixels", tostring(try(function() return image.SizeX end)),
+            tostring(try(function() return image.SizeY end))))
+    end
     local surface_mesh = load("StaticMesh", "/Engine/BasicShapes/Plane")
     if not (image and surface_mesh) then
         log("VRTM dmd: nothing to show it with")
