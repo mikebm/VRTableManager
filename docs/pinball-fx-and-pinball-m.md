@@ -77,9 +77,9 @@ Hold **Back** on a gamepad and press the buttons below. They are named as on an 
 
 | Button | Number pad | What it does |
 |---|---|---|
-| D-pad up / down | 8 / 2 | Raise / lower yourself |
+| D-pad up / down | 7 / 1 | Raise / lower yourself |
 | D-pad left / right | (none) | Turn |
-| LB / RB | 1 / 7 | Move back / forward |
+| LB / RB | 2 / 8 | Move back / forward |
 | LT / RT | 4 / 6 | Move left / right |
 | (number pad only) | 3 / 9 | Tilt down / up |
 | X | 5 | Recenter on where your head is facing |
@@ -98,7 +98,7 @@ Each game keeps its own camera setting, height, turn, forward and sideways offse
 
 ### Number pad
 
-On the number pad, 4 / 6 move left and right, 7 / 1 move forward and back, and 9 / 3 tilt the view up and down 2 degrees a press. There is no turning on the number pad, so you can centre yourself left to right. Tilt is kept for each table until the game closes, and 0 clears it.
+On the number pad, 4 / 6 move left and right, 8 / 2 move forward and back, 7 / 1 raise and lower, and 9 / 3 tilt the view up and down 2 degrees a press. There is no turning on the number pad, so you can centre yourself left to right. Tilt is kept for each table until the game closes, and 0 clears it.
 
 **Also place myself with the number pad** is on by default. It works without holding anything, with Num Lock on. A cabinet board in keyboard mode sends keys, so a button set to keypad 5 (VPX's **Align VR view**) should recenter here too. Boards in joystick mode aren't Xbox-style controllers, so their buttons should not count as the gamepad ones above.
 
