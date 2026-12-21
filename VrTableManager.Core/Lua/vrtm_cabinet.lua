@@ -23,6 +23,7 @@ local done, level, since, next_look = false, nil, 0, 0
 local lost_at -- since when the table script has said there is no table
 local score_image -- the display image, found further down
 local native_placed = false -- the last cabinet was put where the table's own body is (the Williams tables)
+local rail_top -- the height of the cabinet's side rails, in the world, when its inner part says
 local dmd_since, dmd_next -- when the display image was first looked for, and when to look again
 local window -- where the backbox's window is, once the cabinet is there
 
@@ -430,6 +431,14 @@ local origin, extent = mesh_bounds(mesh)
                 at = spot
                 say(string.format("lined the cabinet up with the walls: at %.1f, %.1f, stretched 1 x %.2f", x, y, lengthwise))
             end
+        end
+    end
+    rail_top = nil
+    do
+        local liner = live and try(function() return inside_box(live) end)
+        if liner then
+            rail_top = spot[3] + liner.origin.z + liner.extent.z
+            say(string.format("the cabinet's side rails are %.0f cm above the playfield", rail_top - playfield.z))
         end
     end
     local spawned, cabinet = spawn(mesh, materials, spot, size, 0, roll, glass)
@@ -862,7 +871,7 @@ end
 -- cut short at the front by scaling it along the table, its back end staying where it is.
 local TRIM_SKIP = { "coll", "env", "sensor", "aura", "sky", "capture", "backwall", "cabinet_metal" }
 
-local function trim_front(map, limit)
+local function trim_front(map, limit, floor_z)
     local blank = StructObject.new(find("ScriptStruct /Script/Engine.HitResult"))
     for _, component in ipairs(objects_of("Class /Script/Engine.StaticMeshComponent")) do
         local name = full_name(component)
@@ -873,19 +882,24 @@ local function trim_front(map, limit)
             skip = skip or lower:find(word, 1, true) ~= nil
         end
         local box = not skip and try(function() return world_box(component) end)
-        if box and box.ey > 20 and box.ez < 20 and box.y + box.ey > limit + 3 then
+        local tall = rail_top and box and rail_top - floor_z > 5 and rail_top - floor_z < 40 and box.z + box.ez > rail_top + 1
+        if box and box.ey > 20 and box.ez < 20 and (box.y + box.ey > limit + 3 or tall) then
             local back = box.y - box.ey
-            local keep = (limit - back) / (box.ey * 2)
-            if keep >= 0.7 and keep < 1 then
+            local keep = box.y + box.ey > limit + 3 and (limit - back) / (box.ey * 2) or 1
+            local keep_up = tall and (rail_top - (box.z - box.ez)) / (box.ez * 2) or 1
+            if keep >= 0.7 and keep_up >= 0.3 and (keep < 1 or keep_up < 1) then
                 local at = component:K2_GetComponentLocation()
                 local scale = component:K2_GetComponentScale()
                 local ok, problem = pcall(function()
                     component:SetMobility(2)
-                    component:SetWorldScale3D(Vector3f.new(scale.x, scale.y * keep, scale.z))
+                    component:SetWorldScale3D(Vector3f.new(scale.x, scale.y * keep, scale.z * keep_up))
                     local centre = back + box.ey * keep
-                    component:K2_SetWorldLocation(Vector3f.new(at.x, centre - (box.y - at.y) * keep, at.z), false, blank, true)
+                    local up = (box.z - box.ez) + box.ez * keep_up
+                    component:K2_SetWorldLocation(Vector3f.new(at.x, centre - (box.y - at.y) * keep,
+                        up - (box.z - at.z) * keep_up), false, blank, true)
                 end)
-                say(string.format("cut %s short at the front by %.0f cm%s", part, (1 - keep) * box.ey * 2,
+                say(string.format("cut %s: %.0f cm off the front, %.0f cm off the top%s", part, (1 - keep) * box.ey * 2,
+                    (1 - keep_up) * box.ez * 2,
                     ok and "" or (", failed: " .. tostring(problem))))
             end
         end
@@ -938,7 +952,7 @@ local function build(map)
             end
             try(function() hide_rails(map) end)
             if not native_placed then
-                try(function() trim_front(map, playfield.y + (playfield.ey or 63) + 3) end)
+                try(function() trim_front(map, playfield.y + (playfield.ey or 63) + 3, playfield.z) end)
             end
             shown_parts = parts
             show_sides()
