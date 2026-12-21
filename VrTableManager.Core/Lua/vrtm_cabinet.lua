@@ -340,8 +340,8 @@ local origin, extent = mesh_bounds(mesh)
             window_along, window_up = 49.4 * lengthwise, 130.0 + (origin.z - 96.0)
             -- Only a clearly wider cabinet (Doom's): on the others the DMD is already where the window is.
             if across > 1.06 then
-                -- Doom's (157 cm) sat right at 5.5; Skyrim's shorter one needs more.
-                nudge = extent.y * 2 > 155 and 5.5 or 8.0
+                -- Doom, Skyrim and Fallout come in one pack: the same panel depth.
+                nudge = 5.5
             end
         end
     end
@@ -364,7 +364,7 @@ local origin, extent = mesh_bounds(mesh)
     end
     -- A cabinet of its own shape was made for this table: it is not stretched (Skyrim's walls cut through it when it was).
     if own_shape then
-        wide, long = 1.0, 1.0
+        wide, long = 0.98, 1.03 -- as Doom's fitted (0.97 x 1.03), which looked right
     end
     local turn = math.rad(SLOPE)
     local at = {
