@@ -155,7 +155,7 @@ end
 
 -- Whether the game is paused or shows a pause menu on a table: the plugin reads "VRTM pause: yes/no" to let the
 -- controllers point at that menu. Looked at once a second, and only on a table.
-local next_pause, was_paused, pause_seen = 0, nil, {}
+local next_pause, was_paused, pause_seen, pause_closed = 0, nil, {}, nil
 
 local function pause_look()
     local paused, why = false, nil
@@ -167,12 +167,19 @@ local function pause_look()
         paused, why = true, "the game is paused"
     end
     if not paused then
+        -- The pause screen is in the game's widget tree all the time; its own visibility is what changes. The first
+        -- reading on a table is the closed one.
         local class = try(function() return uevr.api:find_uobject("Class /Script/UMG.UserWidget") end)
         for _, widget in ipairs(class and class:get_objects_matching(false) or {}) do
             local name = try(function() return widget:get_full_name() end) or ""
-            if name:find("Transient", 1, true) and name:lower():find("pause", 1, true)
-                and try(function() return widget:IsVisible() end) then
-                paused, why = true, name
+            if name:find("Transient", 1, true) and name:find("%.PinballTable%.WidgetTree%.PauseScreen$") then
+                local shown = try(function() return widget:GetVisibility() end)
+                if pause_closed == nil then
+                    pause_closed = shown
+                    log("VRTM pause: the pause screen is " .. tostring(shown) .. " when closed")
+                elseif shown ~= pause_closed then
+                    paused, why = true, name .. " " .. tostring(shown)
+                end
                 break
             end
         end
@@ -192,6 +199,9 @@ uevr.sdk.callbacks.on_pre_engine_tick(function()
     next_at = now + INTERVAL
     if now >= next_pause then
         next_pause = now + 1.0
+        if VRTM_table_id == nil then
+            pause_closed = nil
+        end
         local paused = VRTM_table_id ~= nil and (try(pause_look) or false)
         if paused ~= was_paused then
             was_paused = paused

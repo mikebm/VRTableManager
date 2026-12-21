@@ -446,7 +446,7 @@ panels::Screen MenuScreen() {
 // The right stick scrolls what the pointer is over: a mouse wheel turn per tilt, a little each time it is read.
 void MouseWheel(float tilt) {
     static float carried = 0;
-    carried += tilt * (WHEEL_DELTA / 12.0f);
+    carried += tilt * (WHEEL_DELTA / 8.0f);
     if (std::fabs(carried) < 30.0f) {
         return;
     }
@@ -521,11 +521,19 @@ void OnXInput(unsigned int*, unsigned int user, void* data) {
     if (step.press || step.release) {
         MouseButton(step.press);
     }
-    if (hit) {
-        const auto& pad = static_cast<XINPUT_STATE*>(data)->Gamepad;
+    {
+        // The sticks scroll here and don't move through the game's menus: a light touch does nothing at all (it would switch
+        // tabs), and the right stick's up and down is the scroll only.
+        auto& pad = static_cast<XINPUT_STATE*>(data)->Gamepad;
         const float tilt = pad.sThumbRY / 32767.0f;
-        if (std::fabs(tilt) > 0.3f) {
-            MouseWheel(tilt);
+        if (hit && std::fabs(tilt) > 0.4f) {
+            MouseWheel(tilt > 0 ? (tilt - 0.4f) / 0.6f : (tilt + 0.4f) / 0.6f);
+        }
+        pad.sThumbRY = 0;
+        for (SHORT* axis : {&pad.sThumbRX, &pad.sThumbLX, &pad.sThumbLY}) {
+            if (std::abs(static_cast<int>(*axis)) < 22000) {
+                *axis = 0;
+            }
         }
     }
     if (step.takeTrigger) {
