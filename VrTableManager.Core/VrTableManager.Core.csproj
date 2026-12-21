@@ -9,6 +9,14 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Lua\vrtm_camera.lua" LogicalName="vrtm_camera.lua" />
+    <EmbeddedResource Include="Lua\vrtm_table.lua" LogicalName="vrtm_table.lua" />
+    <EmbeddedResource Include="Lua\vrtm_inventory.lua" LogicalName="vrtm_inventory.lua" />
+    <EmbeddedResource Include="Lua\vrtm_cabinet.lua" LogicalName="vrtm_cabinet.lua" />
+    <EmbeddedResource Include="Lua\vrtm_quest.lua" LogicalName="vrtm_quest.lua" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="OpenMcdf" Version="3.3.0" />
     <PackageReference Include="SevenZipExtractor" Version="1.0.19" />
     <PackageReference Include="SharpCompress" Version="0.50.5" />

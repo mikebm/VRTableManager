@@ -84,8 +84,48 @@ public sealed class AppSettings
     /// <summary>Write the pinball-tuned UEVR settings into Pinball FX / M's UEVR profile before each VR launch.</summary>
     public bool ApplyPinballUevrProfile { get; set; } = true;
 
+    /// <summary>Play Pinball FX / M with the Quest (VR) controllers.</summary>
+    public bool ZenQuestControllers { get; set; } = true;
+
+    /// <summary>VR render resolution for Pinball FX / M, percent; 0 leaves UEVR's own setting.</summary>
+    public int ZenVrResolution { get; set; }
+
+    /// <summary>Anti-aliasing in VR: "" (the game's), "off", "fxaa", "taa", "dlaa" or "dlss-…".</summary>
+    public string ZenAntiAliasing { get; set; } = "";
+
+    /// <summary>Sharpening in VR: "" (the game's), "0", "0.5", "1" or "1.5".</summary>
+    public string ZenSharpening { get; set; } = "";
+
     /// <summary>Runtime UEVR injects with for Pinball FX / M: "OpenXR", "OpenVR", or "Ask" (leave it to UEVR's own window).</summary>
     public string ZenRuntime { get; set; } = "OpenXR";
+
+    /// <summary>Install the script that stops Pinball FX / M's camera flying about in the headset.</summary>
+    public bool ZenSteadyCamera { get; set; } = true;
+
+    /// <summary>Where the player stands in Pinball FX / M, by engine id (<see cref="ZenCameraStore"/>).</summary>
+    public Dictionary<string, ZenCamera> ZenCameras { get; set; } = [];
+
+    /// <summary>Let the number pad move the camera too. It asks the game which keys are down.</summary>
+    public bool ZenCameraKeys { get; set; } = true;
+
+    /// <summary>Show the game's DMD and backglass in VR for Pinball FX / M.</summary>
+    public bool ZenVrPanels { get; set; } = true;
+
+    /// <summary>Install the diagnostic script that lists what Pinball FX / M has loaded. Off unless it is needed.</summary>
+    public bool ZenTableInventory { get; set; }
+
+    /// <summary>Camera positions for single tables, by engine id and the game's table id.</summary>
+    public Dictionary<string, Dictionary<int, ZenCamera>> ZenTableCameras { get; set; } = [];
+
+    /// <summary>The view each map's menus are seen from, by engine id and map name.</summary>
+    public Dictionary<string, Dictionary<string, ZenSpot>> ZenMenuSpots { get; set; } = [];
+
+    /// <summary>The games' short names for their tables, by engine id and table id, as last logged.</summary>
+    public Dictionary<string, Dictionary<int, string>> ZenTableNames { get; set; } = [];
+
+    /// <summary>When a game's per-table positions were last forgotten, so an older log can't bring them back.</summary>
+    public Dictionary<string, DateTime> ZenTablesForgotten { get; set; } = [];
+
 
     /// <summary>Close SteamVR when Pinball FX / M exits, if this app started it for the launch.</summary>
     public bool CloseSteamVrOnZenExit { get; set; } = true;

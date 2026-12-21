@@ -107,6 +107,13 @@ public sealed partial class OtherGamesViewModel(MainViewModel app) : ChildViewMo
         App.RefreshSetupStatus();
     }
 
+    partial void OnZenQuestControllersChanged(bool value)
+    {
+        SaveSetting(s => s.ZenQuestControllers = value);
+        OnPropertyChanged(nameof(PinballProfileSummary));
+        App.RefreshSetupStatus();
+    }
+
     partial void OnShowZenReminderChanged(bool value) =>
         SaveSetting(s => s.ShowZenReminder = value);
 
@@ -122,6 +129,83 @@ public sealed partial class OtherGamesViewModel(MainViewModel app) : ChildViewMo
             SaveSetting(s => s.ZenRuntime = ZenRuntimeValues[value]);
         }
     }
+
+    static readonly int[] ResolutionValues = [0, 70, 85, 100, 120, 135, 150];
+    public static string[] ZenResolutionChoices { get; } =
+    ["As UEVR has it", "70%", "85%", "100%", "120%", "135%", "150%"];
+
+    static readonly string[] AntiAliasingValues =
+    ["", "off", "fxaa", "taa", "dlaa", "dlss-quality", "dlss-balanced", "dlss-performance"];
+    public static string[] ZenAntiAliasingChoices { get; } =
+    ["The game's setting", "Off", "FXAA", "TAA", "DLAA (NVIDIA RTX)", "DLSS Quality (NVIDIA RTX)", "DLSS Balanced (NVIDIA RTX)", "DLSS Performance (NVIDIA RTX)"];
+
+    static readonly string[] SharpeningValues = ["", "0", "0.5", "1", "1.5"];
+    public static string[] ZenSharpeningChoices { get; } =
+    ["The game's setting", "Off", "Light", "Medium", "Strong"];
+
+    partial void OnZenResolutionIndexChanged(int value)
+    {
+        if (value >= 0 && value < ResolutionValues.Length)
+        {
+            SaveSetting(s => s.ZenVrResolution = ResolutionValues[value]);
+        }
+    }
+
+    partial void OnZenAntiAliasingIndexChanged(int value)
+    {
+        if (value >= 0 && value < AntiAliasingValues.Length)
+        {
+            SaveSetting(s => s.ZenAntiAliasing = AntiAliasingValues[value]);
+        }
+    }
+
+    partial void OnZenSharpeningIndexChanged(int value)
+    {
+        if (value >= 0 && value < SharpeningValues.Length)
+        {
+            SaveSetting(s => s.ZenSharpening = SharpeningValues[value]);
+        }
+    }
+
+    partial void OnZenSteadyCameraChanged(bool value)
+    {
+        SaveSetting(s => s.ZenSteadyCamera = value);
+        ScriptsChanged();
+    }
+
+    partial void OnZenTableInventoryChanged(bool value)
+    {
+        SaveSetting(s => s.ZenTableInventory = value);
+        ScriptsChanged();
+    }
+
+    void ScriptsChanged()
+    {
+        App.RefreshSetupStatus();
+    }
+
+    partial void OnZenCameraKeysChanged(bool value) => SaveSetting(s => s.ZenCameraKeys = value);
+
+    partial void OnZenVrPanelsChanged(bool value)
+    {
+        SaveSetting(s => s.ZenVrPanels = value);
+        if (!value)
+        {
+            foreach (var g in ZenGames.All)
+            {
+                PinballCabinet.TearDown(g);
+            }
+        }
+
+        ZenVrPanelsProblem = value ? PinballCabinet.Problem() : "";
+    }
+
+    ZenCameraViewModel? _pfxCamera,
+        _pmCamera;
+
+    public ZenCameraViewModel PfxCamera => _pfxCamera ??= new(() => Settings, ZenGames.PinballFx);
+
+    public ZenCameraViewModel PmCamera => _pmCamera ??= new(() => Settings, ZenGames.PinballM);
 
     partial void OnCloseSteamVrOnZenExitChanged(bool value) =>
         SaveSetting(s => s.CloseSteamVrOnZenExit = value);
@@ -141,9 +225,24 @@ public sealed partial class OtherGamesViewModel(MainViewModel app) : ChildViewMo
         FpRunAsAdmin = s.FpRunAsAdmin;
         ApplyFpRecommendedSettings = s.ApplyFpRecommendedSettings;
         ApplyPinballUevrProfile = s.ApplyPinballUevrProfile;
+        ZenQuestControllers = s.ZenQuestControllers;
         ShowZenReminder = s.ShowZenReminder;
         CloseSteamVrOnZenExit = s.CloseSteamVrOnZenExit;
+        ZenSteadyCamera = s.ZenSteadyCamera;
+        ZenCameraKeys = s.ZenCameraKeys;
+        ZenVrPanels = s.ZenVrPanels;
+        ZenVrPanelsProblem = ZenVrPanels ? PinballCabinet.Problem() : "";
+        ZenTableInventory = s.ZenTableInventory;
+        // ReloadSettings (after a restore) passes a fresh copy; the manager's own must match it.
+        Settings.ZenCameras = s.ZenCameras;
+        Settings.ZenTableCameras = s.ZenTableCameras;
+        Settings.ZenTableNames = s.ZenTableNames;
+        Settings.ZenTablesForgotten = s.ZenTablesForgotten;
+        Settings.ZenMenuSpots = s.ZenMenuSpots;
         ZenRuntimeIndex = Math.Max(0, Array.IndexOf(ZenRuntimeValues, s.ZenRuntime));
+        ZenResolutionIndex = Math.Max(0, Array.IndexOf(ResolutionValues, s.ZenVrResolution));
+        ZenAntiAliasingIndex = Math.Max(0, Array.IndexOf(AntiAliasingValues, s.ZenAntiAliasing));
+        ZenSharpeningIndex = Math.Max(0, Array.IndexOf(SharpeningValues, s.ZenSharpening));
     }
 
     internal void RefreshStatus()
@@ -196,6 +295,8 @@ public sealed partial class OtherGamesViewModel(MainViewModel app) : ChildViewMo
         PmProfileStatus = DescribeUevrProfile(ZenGames.PinballM);
         PfxHasUevrBackup = UevrPinballProfile.HasBackup(ZenGames.PinballFx);
         PmHasUevrBackup = UevrPinballProfile.HasBackup(ZenGames.PinballM);
+        PfxCamera.Refresh();
+        PmCamera.Refresh();
     }
 
     [ObservableProperty]
@@ -214,26 +315,55 @@ public sealed partial class OtherGamesViewModel(MainViewModel app) : ChildViewMo
     public partial bool ApplyPinballUevrProfile { get; set; }
 
     [ObservableProperty]
+    public partial bool ZenQuestControllers { get; set; }
+
+    [ObservableProperty]
     public partial bool ShowZenReminder { get; set; }
 
     [ObservableProperty]
     public partial bool CloseSteamVrOnZenExit { get; set; }
 
     [ObservableProperty]
+    public partial bool ZenSteadyCamera { get; set; }
+
+    [ObservableProperty]
+    public partial bool ZenCameraKeys { get; set; }
+
+    [ObservableProperty]
+    public partial bool ZenTableInventory { get; set; }
+
+    [ObservableProperty]
     public partial int ZenRuntimeIndex { get; set; }
 
+    [ObservableProperty]
+    public partial int ZenResolutionIndex { get; set; }
+
+    [ObservableProperty]
+    public partial int ZenAntiAliasingIndex { get; set; }
+
+    [ObservableProperty]
+    public partial int ZenSharpeningIndex { get; set; }
+
+    [ObservableProperty]
+    public partial bool ZenVrPanels { get; set; }
+
+    [ObservableProperty]
+    public partial string ZenVrPanelsProblem { get; set; } = "";
+
     /// <summary>The pinball UEVR settings, with why each one is set (shown on Setup).</summary>
-    public string PinballProfileSummary { get; } =
+    public string PinballProfileSummary =>
         string.Join(
             "\n",
-            UevrPinballProfile.Settings.Select(s => $"• {s.Key} = {s.Value}: {s.Why}")
+            UevrPinballProfile
+                .SettingsFor(ZenQuestControllers)
+                .Select(s => $"• {s.Key} = {s.Value}: {s.Why}")
         );
 
     string DescribeUevrProfile(ZenGame g)
     {
         var parts = new List<string>
         {
-            UevrPinballProfile.IsApplied(g) ? "Pinball settings are in its UEVR profile."
+            UevrPinballProfile.IsApplied(g, Settings.ZenQuestControllers) ? "Pinball settings are in its UEVR profile."
             : Settings.ApplyPinballUevrProfile
                 ? "Pinball settings will be applied at the next VR launch."
             : "Pinball settings are off; UEVR uses its settings.",
@@ -262,7 +392,7 @@ public sealed partial class OtherGamesViewModel(MainViewModel app) : ChildViewMo
         string msg;
         try
         {
-            var r = UevrPinballProfile.Apply(g);
+            var r = UevrPinballProfile.Apply(g, Settings.ZenQuestControllers);
             msg =
                 r.Changed.Count == 0
                     ? "✓ Already on pinball defaults."

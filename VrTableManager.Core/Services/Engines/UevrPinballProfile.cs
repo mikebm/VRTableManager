@@ -21,14 +21,20 @@ public sealed record UevrApplyResult(bool BackedUp, List<string> Changed);
 /// </summary>
 public static class UevrPinballProfile
 {
+    public const string SkipScanKey = "VR_Compatibility_SkipUObjectArrayInit";
+    public const string ControllersKey = "VR_ControllersAllowed";
+
+    /// <summary>The settings for a launch without the Quest controllers.</summary>
     public static readonly IReadOnlyList<UevrSetting> Settings =
     [
+        // Skipping UEVR's object scan was once tried against the startup crash; pfx_fix.dll fixes that.
+        new(SkipScanKey, "false", "UEVR's default, which the steady camera script needs."),
         new(
             "VR_DecoupledPitch",
             "true",
             "Keeps the table level instead of tilting and skewing with the game camera's pitch (the usual fix players report)."
         ),
-        new("VR_DecoupledPitchUIAdjust", "true", "Keeps menus lined up with the level view."),
+        new("VR_DecoupledPitchUIAdjust", "false", "Keeps menus straight ahead, not tilted down with a table's camera."),
         new(
             "VR_EnableGUI",
             "true",
@@ -39,10 +45,10 @@ public static class UevrPinballProfile
             "false",
             "Menus stay put in the room instead of pinned to your head, so you can look at them and read them. Recenter your view to bring them back in front of you."
         ),
-        new("UI_Distance", "2.000000", "Menus 2 m away, UEVR's default distance."),
-        new("UI_Size", "2.500000", "Menus larger than UEVR's default so the text is readable."),
+        new("UI_Distance", "3.500000", "Menus 3.5 m away, so they aren't in your face."),
+        new("UI_Size", "3.500000", "Menus sized up to stay readable at that distance."),
         new(
-            "VR_ControllersAllowed",
+            ControllersKey,
             "false",
             "Quest controllers don't send input to the game. Players report they confuse it and can crash it; use a gamepad."
         ),
@@ -61,7 +67,34 @@ public static class UevrPinballProfile
             "false",
             "UEVR's menu starts closed instead of covering the view."
         ),
+        new(
+            "FrameworkConfig_RememberMenuState",
+            "true",
+            "UEVR only uses the setting above when it is told to remember the menu's state."
+        ),
     ];
+
+    /// <summary>
+    /// The settings for a launch. With <paramref name="questControllers"/>, UEVR passes the VR
+    /// controllers to the game as a gamepad.
+    /// </summary>
+    public static IReadOnlyList<UevrSetting> SettingsFor(bool questControllers) =>
+        !questControllers
+            ? Settings
+            :
+            [
+                .. Settings.Where(s => s.Key != ControllersKey),
+                new(
+                    ControllersKey,
+                    "true",
+                    "Quest controllers play the game as a gamepad. Players report crashes with them; untick the option if you get any."
+                ),
+                new(
+                    "VR_DPadShifting",
+                    "false",
+                    "A thumb resting on the right controller doesn't turn the nudging stick into a D-pad."
+                ),
+            ];
 
     public static string ConfigPath(ZenGame g) =>
         Path.Combine(PfxSetup.ProfileDirFor(g), "config.txt");
@@ -70,9 +103,14 @@ public static class UevrPinballProfile
         Path.Combine(PfxSetup.ProfileDirFor(g), "config.vrtm-original.txt");
 
     /// <summary>Writes the pinball settings into the game's UEVR profile (creating it if UEVR hasn't yet).</summary>
-    public static UevrApplyResult Apply(ZenGame g) => ApplyTo(ConfigPath(g), BackupPath(g));
+    public static UevrApplyResult Apply(ZenGame g, bool questControllers = false) =>
+        ApplyTo(ConfigPath(g), BackupPath(g), questControllers);
 
-    public static UevrApplyResult ApplyTo(string configPath, string backupPath)
+    public static UevrApplyResult ApplyTo(
+        string configPath,
+        string backupPath,
+        bool questControllers = false
+    )
     {
         Directory.CreateDirectory(Path.GetDirectoryName(configPath)!);
         var backedUp = false;
@@ -84,7 +122,7 @@ public static class UevrPinballProfile
 
         var lines = File.Exists(configPath) ? File.ReadAllLines(configPath).ToList() : [];
         var changed = new List<string>();
-        foreach (var s in Settings)
+        foreach (var s in SettingsFor(questControllers))
         {
             var i = lines.FindIndex(l =>
                 KeyOf(l).Equals(s.Key, StringComparison.OrdinalIgnoreCase)
@@ -140,7 +178,7 @@ public static class UevrPinballProfile
     }
 
     /// <summary>True when every pinball setting is currently in the profile.</summary>
-    public static bool IsApplied(ZenGame g)
+    public static bool IsApplied(ZenGame g, bool questControllers = false)
     {
         var path = ConfigPath(g);
         if (!File.Exists(path))
@@ -152,10 +190,11 @@ public static class UevrPinballProfile
             .Where(l => l.Contains('='))
             .GroupBy(KeyOf)
             .ToDictionary(x => x.Key, x => ValueOf(x.Last()));
-        return Settings.All(s =>
-            kv.TryGetValue(s.Key, out var v)
-            && v.Equals(s.Value, StringComparison.OrdinalIgnoreCase)
-        );
+        return SettingsFor(questControllers)
+            .All(s =>
+                kv.TryGetValue(s.Key, out var v)
+                && v.Equals(s.Value, StringComparison.OrdinalIgnoreCase)
+            );
     }
 
     /// <summary>

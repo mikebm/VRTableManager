@@ -17,6 +17,7 @@ third-party work, each under a separate license.
 | SharpCompress | MIT | https://github.com/adamhathcock/sharpcompress |
 | SkiaSharp | MIT | https://github.com/mono/SkiaSharp |
 | .NET runtime (included in the release) | MIT | https://github.com/dotnet/runtime |
+| UEVR plugin interface (`API.h`, compiled into the plugins in `uevr-plugin\`) | MIT, copyright (c) 2023 praydog | https://github.com/praydog/UEVR |
 
 OpenMcdf is used unmodified. Its source code is available at the link above, under the
 [Mozilla Public License 2.0](https://www.mozilla.org/MPL/2.0/).

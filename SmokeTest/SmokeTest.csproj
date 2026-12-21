@@ -23,6 +23,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- A real Lua 5.4, to run the Pinball FX / M scripts the way UEVR does (ZenScriptChecks). -->
+    <PackageReference Include="KeraLua" Version="1.4.9" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- The VR lobby's 100-table test fixture (plain .NET, no Godot). -->
     <Compile Include="..\VrLobby\tests\LobbyFixture.cs" Link="LobbyFixture.cs" />
   </ItemGroup>

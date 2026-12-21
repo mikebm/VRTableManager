@@ -103,18 +103,63 @@ public class ZenUevrEngine(ZenGame game) : IPinballEngine
             {
                 throw new InvalidOperationException("UEVRInjector.exe wasn't found (Setup tab).");
             }
-            // Pinball-tuned UEVR settings (level table, menus in front, Quest controllers off).
+            // Pinball-tuned UEVR settings (level table, menus in front, Quest controllers on or off).
             // Applied here so launches from the VR lobby get them too.
             if (s.ApplyPinballUevrProfile)
             {
                 try
                 {
-                    UevrPinballProfile.Apply(Game);
+                    UevrPinballProfile.Apply(Game, s.ZenQuestControllers);
                 }
                 catch
                 { /* a locked or unreadable profile shouldn't stop the game */
                 }
             }
+            try
+            {
+                ZenGraphics.Apply(Game, s);
+            }
+            catch
+            { /* picture settings shouldn't stop the game */
+            }
+            // Fixes the bug in UEVR that crashes these games as they start.
+            try
+            {
+                var fix = UevrPlugins.Shipped(UevrPlugins.StartupFix);
+                if (File.Exists(fix))
+                {
+                    UevrPlugins.Install(PfxSetup.ProfileDirFor(Game), fix);
+                }
+            }
+            catch (Exception e)
+            {
+                Note("startup crash fix not installed: " + e.Message);
+            }
+
+            // Before injecting, which starts UEVR's log afresh: a session this app didn't see end.
+            ImportCamera(s);
+            try
+            {
+                var profile = PfxSetup.ProfileDirFor(Game);
+                ZenScripts.Apply(
+                    profile,
+                    s.ZenSteadyCamera,
+                    ZenCameraStore.Get(s, Game),
+                    s.ZenCameraKeys,
+                    ZenCameraStore.Tables(s, Game),
+                    ZenCameraStore.Spots(s, Game)
+                );
+                ZenScripts.ApplyFixed(profile, ZenScripts.QuestScript, s.ZenQuestControllers);
+                // The table script tells the others which table is loaded.
+                ZenScripts.ApplyFixed(profile, ZenScripts.TableScript, true);
+                ZenScripts.ApplyFixed(profile, ZenScripts.InventoryScript, s.ZenTableInventory);
+                // The body, legs and backbox the tables lack.
+                ZenScripts.ApplyFixed(profile, ZenScripts.CabinetScript, true);
+            }
+            catch
+            { /* the game plays without them */
+            }
+
             // Set the runtime from Setup, so UEVR's own window isn't needed every launch.
             try
             {
@@ -135,6 +180,41 @@ public class ZenUevrEngine(ZenGame game) : IPinballEngine
             {
                 await SteamVrSession.StartAsync(TimeSpan.FromSeconds(90), ct);
                 startedSteamVr = true;
+            }
+        }
+
+        var cabinet = PinballCabinet.SettingsPath(found.InstallDir, processName);
+        if (vr && s.ZenVrPanels)
+        {
+            try
+            {
+                PinballCabinet.SetUp(
+                    cabinet,
+                    PfxSetup.ProfileDirFor(Game),
+                    UevrPlugins.Shipped(UevrPlugins.Panels)
+                );
+            }
+            catch (Exception e)
+            {
+                Note("no DMD and backglass: " + e.Message);
+            }
+        }
+        else
+        {
+            // A desktop launch, or the option off: the player's own cabinet settings again.
+            PinballCabinet.TearDown(cabinet, PfxSetup.ProfileDirFor(Game));
+            // The same plugin draws the mouse cursor in the headset, which is wanted without the panels too.
+            var cursor = UevrPlugins.Shipped(UevrPlugins.Panels);
+            if (vr && File.Exists(cursor))
+            {
+                try
+                {
+                    PinballCabinet.SetUpCursorOnly(PfxSetup.ProfileDirFor(Game), cursor);
+                }
+                catch (Exception e)
+                {
+                    Note("no mouse cursor in VR: " + e.Message);
+                }
             }
         }
 
@@ -171,6 +251,7 @@ public class ZenUevrEngine(ZenGame game) : IPinballEngine
             if (vr)
             {
                 Note(await GameReadiness.WaitAsync(running, Game.Title, ct));
+                KeepLastUevrLog();
                 // Attaches to the running game at once, with the runtime it has saved.
                 injector = Process.Start(
                     new ProcessStartInfo(PfxSetup.InjectorPath(s), $"--attach={processName}")
@@ -202,6 +283,8 @@ public class ZenUevrEngine(ZenGame game) : IPinballEngine
                         watch.WaitForExit();
                     }
 
+                    ImportCamera(s);
+                    RestoreCabinet(cabinet);
                     CloseQuietly(closing);
                     closing.Dispose();
                     CloseSteamVrIfStarted(s, closeSteamVr);
@@ -222,8 +305,34 @@ public class ZenUevrEngine(ZenGame game) : IPinballEngine
             running?.Dispose();
             CloseQuietly(injector);
             injector?.Dispose();
+            RestoreCabinet(cabinet);
             CloseSteamVrIfStarted(s, startedSteamVr);
             throw;
+        }
+    }
+
+    /// <summary>Keeps where the player put themselves in the game, from UEVR's log.</summary>
+    void ImportCamera(AppSettings s)
+    {
+        try
+        {
+            ZenCameraStore.ImportFromLog(s, Game, PfxSetup.ProfileDirFor(Game));
+        }
+        catch
+        { /* the saved placement stays as it was */
+        }
+    }
+
+    /// <summary>Puts back the cabinet settings changed for the DMD and backglass.</summary>
+    void RestoreCabinet(string ini)
+    {
+        try
+        {
+            PinballCabinet.Restore(ini);
+        }
+        catch (Exception e)
+        { /* the kept copy stays, and the next launch tries again */
+            Note("cabinet settings not put back: " + e.Message);
         }
     }
 
@@ -241,6 +350,40 @@ public class ZenUevrEngine(ZenGame game) : IPinballEngine
         }
         catch
         { /* leave it open rather than fail the launch */
+        }
+    }
+
+    /// <summary>
+    /// UEVR overwrites its log at each injection. Keep the last few, named by when they were
+    /// written, so a launch that crashed can be compared with one that worked.
+    /// </summary>
+    void KeepLastUevrLog()
+    {
+        try
+        {
+            var dir = PfxSetup.ProfileDirFor(Game);
+            var log = Path.Combine(dir, "log.txt");
+            if (!File.Exists(log))
+            {
+                return;
+            }
+
+            var kept = Path.Combine(dir, "vrtm-logs");
+            Directory.CreateDirectory(kept);
+            File.Copy(
+                log,
+                Path.Combine(kept, $"{File.GetLastWriteTime(log):yyyyMMdd-HHmmss}.txt"),
+                overwrite: true
+            );
+            foreach (
+                var old in Directory.GetFiles(kept, "*.txt").OrderByDescending(f => f).Skip(10)
+            )
+            {
+                File.Delete(old);
+            }
+        }
+        catch
+        { /* a log is never worth failing a launch for */
         }
     }
 

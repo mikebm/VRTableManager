@@ -6,6 +6,41 @@
              xmlns:services="using:VrTableManager.Services"
              x:Class="VrTableManager.Views.Setup.OtherGamesSection"
              x:DataType="vm:OtherGamesViewModel">
+  <UserControl.Resources>
+    <!-- Where you stand in one game, as its camera script starts out. -->
+    <DataTemplate x:Key="ZenCamera" x:DataType="vm:ZenCameraViewModel">
+      <StackPanel Spacing="4">
+        <WrapPanel>
+          <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,16,8">
+            <TextBlock Text="Camera" VerticalAlignment="Center" />
+            <ComboBox ItemsSource="{Binding ModeChoices}" SelectedIndex="{Binding ModeIndex}" MinWidth="240" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,16,8">
+            <TextBlock Text="Height" VerticalAlignment="Center" />
+            <NumericUpDown Value="{Binding Height}" Minimum="-1000" Maximum="1000" Increment="10" FormatString="0" Width="120" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,16,8">
+            <TextBlock Text="Turn" VerticalAlignment="Center" />
+            <NumericUpDown Value="{Binding Turn}" Minimum="-180" Maximum="180" Increment="15" FormatString="0" Width="120" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,16,8">
+            <TextBlock Text="Forward" VerticalAlignment="Center" />
+            <NumericUpDown Value="{Binding Forward}" Minimum="-1000" Maximum="1000" Increment="10" FormatString="0" Width="120" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,16,8">
+            <TextBlock Text="Side" VerticalAlignment="Center" />
+            <NumericUpDown Value="{Binding Side}" Minimum="-1000" Maximum="1000" Increment="10" FormatString="0" Width="120" />
+          </StackPanel>
+          <Button Classes="small" Content="RESET POSITION" Margin="0,0,0,8" Command="{Binding ResetCommand}" />
+        </WrapPanel>
+        <TextBlock Classes="body" Foreground="{StaticResource Lamp}" TextWrapping="Wrap" Text="{Binding Problem}" IsVisible="{Binding Problem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <StackPanel Spacing="4" IsVisible="{Binding Tables, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+          <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Tables}" />
+          <Button Classes="small" Content="FORGET TABLE POSITIONS" HorizontalAlignment="Left" Command="{Binding ForgetTablesCommand}" />
+        </StackPanel>
+      </StackPanel>
+    </DataTemplate>
+  </UserControl.Resources>
   <ScrollViewer>
     <Grid>
       <Grid.ColumnDefinitions>
@@ -25,7 +60,7 @@
               <Border Classes="chip quiet" VerticalAlignment="Center"><TextBlock Text="Optional" /></Border>
             </StackPanel>
             <TextBlock Classes="muted" TextWrapping="Wrap"
-                       Text="UEVR injects VR into Zen's Unreal pinball games: Pinball FX and Pinball M (now sold as Pinball FX Midnight). Both are found automatically on Steam or Epic. Play in VR starts the injector, launches the game and closes the injector when you quit. Pick your table inside the game; neither can be told to open one. Choose OpenXR in the injector window (players report it's smoother than OpenVR), and play with a gamepad." />
+                       Text="UEVR injects VR into Zen's Unreal pinball games: Pinball FX and Pinball M (now sold as Pinball FX Midnight). Both are found automatically on Steam or Epic. Play in VR starts the injector, launches the game and closes the injector when you quit. Pick your table inside the game; neither can be told to open one. Choose OpenXR in the injector window (players report it's smoother than OpenVR), and play with a gamepad, or use the Quest controllers below." />
             <Grid ColumnDefinitions="*,Auto">
               <TextBox Text="{Binding UevrDir}" PlaceholderText="Folder containing UEVRInjector.exe" />
               <Button Grid.Column="1" Content="BROWSE" Margin="8,0,0,0" Command="{Binding BrowseUevrDirCommand}" />
@@ -42,20 +77,49 @@
                   <TextBlock Text="VR runtime" VerticalAlignment="Center" />
                   <ComboBox ItemsSource="{Binding ZenRuntimeChoices}" SelectedIndex="{Binding ZenRuntimeIndex}" MinWidth="260" />
                 </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                  <TextBlock Text="VR resolution" VerticalAlignment="Center" />
+                  <ComboBox ItemsSource="{Binding ZenResolutionChoices}" SelectedIndex="{Binding ZenResolutionIndex}" MinWidth="260" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                  <TextBlock Text="Anti-aliasing" VerticalAlignment="Center" />
+                  <ComboBox ItemsSource="{Binding ZenAntiAliasingChoices}" SelectedIndex="{Binding ZenAntiAliasingIndex}" MinWidth="260" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                  <TextBlock Text="Sharpening" VerticalAlignment="Center" />
+                  <ComboBox ItemsSource="{Binding ZenSharpeningChoices}" SelectedIndex="{Binding ZenSharpeningIndex}" MinWidth="260" />
+                </StackPanel>
+                <TextBlock Classes="muted" TextWrapping="Wrap"
+                           Text="Picture settings for Pinball FX and M in VR, applied at the next launch. Higher resolution and DLAA look sharper and cost more graphics power; DLSS renders fewer pixels and fills them in, for speed. DLSS needs an NVIDIA RTX card." />
                 <CheckBox Content="Apply pinball settings to UEVR before each VR launch (recommended)" IsChecked="{Binding ApplyPinballUevrProfile}" />
+                <CheckBox Content="Play with the Quest controllers" IsChecked="{Binding ZenQuestControllers}" IsEnabled="{Binding ApplyPinballUevrProfile}" />
+                <TextBlock Classes="muted" TextWrapping="Wrap"
+                           Text="Grips or triggers flip, the right stick pulls the plunger, the left stick nudges, A selects, and tapping the left Menu button pauses. To move the camera, hold the Menu button or hold the left stick clicked in; the guide lists the buttons. Players report crashes with VR controllers in Pinball FX under UEVR; untick this if you get any. You can also point a controller at the menus and click with the trigger." />
                 <CheckBox Content="Show the 'before you start' checklist before launching" IsChecked="{Binding ShowZenReminder}" />
+                <CheckBox Content="Stop the game's camera flying about, and let me place myself" IsChecked="{Binding ZenSteadyCamera}" />
+                <CheckBox Content="Also place myself with the number pad" IsChecked="{Binding ZenCameraKeys}" IsEnabled="{Binding ZenSteadyCamera}" />
+                <TextBlock Classes="muted" TextWrapping="Wrap"
+                           Text="With it on, hold Back in the game and press: D-pad up or down for height, left or right to turn, LB or RB to move back or forward, LT or RT to move left or right, X to recenter, B to undo, Y to change the camera. With the number pad (Num Lock on): 8 and 2 height, 4 and 6 turn, 9 and 3 forward and back, / and * left and right, 5 recenter, 0 undo, 7 camera. Each game's position is remembered and shown below. Height, forward and side are in game units, about a centimetre; turn is in degrees. None of it applies with the camera set to Off." />
+                <CheckBox Content="Show the DMD and backglass in VR" IsChecked="{Binding ZenVrPanels}" />
+                <TextBlock Classes="muted" TextWrapping="Wrap"
+                           Text="For a VR launch, turns on the game's cabinet mode so it draws them in their own windows, and shows those in the headset. The backglass needs a picture such as PFX.png in the game's Mods\Cabinet folder; without one you get the DMD only. Your cabinet settings are put back when you quit." />
+                <TextBlock Classes="body" Foreground="{StaticResource Lamp}" TextWrapping="Wrap" Text="{Binding ZenVrPanelsProblem}" IsVisible="{Binding ZenVrPanelsProblem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                <CheckBox Content="Diagnostics: list what the game has loaded, and write extra detail about cabinets and displays to the log" IsChecked="{Binding ZenTableInventory}" />
+                <TextBlock Classes="muted" TextWrapping="Wrap"
+                           Text="The app detects which table is loaded. The view is kept still for as long as you stay on a table (Back + X takes it again), and what you change with Back held on a table is saved for that table. The main menu is always seen from the same place. With diagnostics on, hold Back and press Start to write the list to UEVR's log, click the right stick to show the next hidden part, or the left stick to show them all." />
                 <CheckBox Content="Close SteamVR when the game exits, if this app started it" IsChecked="{Binding CloseSteamVrOnZenExit}" />
                 <Expander Header="What gets set, and why" Padding="0,8,0,0">
                   <TextBlock Classes="mono" FontSize="11.5" TextWrapping="Wrap" LineHeight="19" Text="{Binding PinballProfileSummary}" />
                 </Expander>
                 <TextBlock Classes="muted" TextWrapping="Wrap"
-                           Text="Only these settings are changed; the rest of UEVR's profile is left alone. Your original profile is backed up the first time. OpenXR vs OpenVR can't be set here: UEVR's injector window decides that each time, so the app checks which one was used." />
+                           Text="Only these settings are changed; the rest of UEVR's profile is left alone. Your original profile is backed up the first time. The runtime chosen above is set for UEVR before each VR launch, once its injector has been run on this PC." />
               </StackPanel>
             </Border>
 
             <TextBlock Classes="eyebrow" Foreground="{StaticResource Muted}" Text="PINBALL FX" Margin="0,6,0,0" />
             <TextBlock Classes="body" Foreground="{StaticResource Text}" Text="{Binding PfxStatus}" />
             <TextBlock Classes="body" Foreground="{StaticResource Lamp}" Text="{Binding PfxProfileStatus}" />
+            <ContentControl Content="{Binding PfxCamera}" ContentTemplate="{StaticResource ZenCamera}" IsEnabled="{Binding ZenSteadyCamera}" />
             <WrapPanel>
               <Button Classes="small" Content="RESET TO PINBALL DEFAULTS" Margin="0,0,8,8" Command="{Binding ApplyPinballProfileCommand}" CommandParameter="PFX" />
               <Button Classes="small" Content="RESTORE MY ORIGINAL" Margin="0,0,8,8" IsVisible="{Binding PfxHasUevrBackup}" Command="{Binding RestoreUevrOriginalCommand}" CommandParameter="PFX" />
@@ -66,6 +130,7 @@
             <TextBlock Classes="eyebrow" Foreground="{StaticResource Muted}" Text="PINBALL M" Margin="0,6,0,0" />
             <TextBlock Classes="body" Foreground="{StaticResource Text}" Text="{Binding PmStatus}" />
             <TextBlock Classes="body" Foreground="{StaticResource Lamp}" Text="{Binding PmProfileStatus}" />
+            <ContentControl Content="{Binding PmCamera}" ContentTemplate="{StaticResource ZenCamera}" IsEnabled="{Binding ZenSteadyCamera}" />
             <WrapPanel>
               <Button Classes="small" Content="RESET TO PINBALL DEFAULTS" Margin="0,0,8,8" Command="{Binding ApplyPinballProfileCommand}" CommandParameter="PM" />
               <Button Classes="small" Content="RESTORE MY ORIGINAL" Margin="0,0,8,8" IsVisible="{Binding PmHasUevrBackup}" Command="{Binding RestoreUevrOriginalCommand}" CommandParameter="PM" />
