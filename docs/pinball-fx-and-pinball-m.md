@@ -78,12 +78,13 @@ Hold **Back** on a gamepad and press the buttons below. They are named as on an 
 | Button | Number pad | What it does |
 |---|---|---|
 | D-pad up / down | 8 / 2 | Raise / lower yourself |
-| D-pad left / right | 4 / 6 | Turn |
-| LB / RB | 3 / 9 | Move back / forward |
-| LT / RT | keypad / and * | Move left / right |
+| D-pad left / right | (none) | Turn |
+| LB / RB | 1 / 7 | Move back / forward |
+| LT / RT | 4 / 6 | Move left / right |
+| (number pad only) | 3 / 9 | Tilt down / up |
 | X | 5 | Recenter on where your head is facing |
 | B | 0 | Undo your height, turn and move |
-| Y | 7 | Change the camera: cuts, locked |
+| Y | . | Change the camera: cuts, locked |
 
 - **Cuts** holds the view while the game's camera moves, then jumps to where it stops. A slow drift is not followed.
 - **Locked** holds the view it has.
@@ -96,6 +97,8 @@ While Back is held, those buttons should not reach the game.
 Each game keeps its own camera setting, height, turn, forward and sideways offset, used for every table that has none of its own (see below). The script writes each change to UEVR's log, and the app reads it when the game exits, or before the next launch if it missed that. **Setup → Pinball FX & M** shows them for each game, where you can edit them or press **RESET POSITION**. Height, forward and side are in game units (about a centimetre), turn in degrees.
 
 ### Number pad
+
+On the number pad, 4 / 6 move left and right, 7 / 1 move forward and back, and 9 / 3 tilt the view up and down 5 degrees a press. There is no turning on the number pad, so you can centre yourself left to right. Tilt is kept for each table until the game closes, and 0 clears it.
 
 **Also place myself with the number pad** is on by default. It works without holding anything, with Num Lock on. A cabinet board in keyboard mode sends keys, so a button set to keypad 5 (VPX's **Align VR view**) should recenter here too. Boards in joystick mode aren't Xbox-style controllers, so their buttons should not count as the gamepad ones above.
 

@@ -22,8 +22,8 @@
 --   B                          change how the camera behaves
 --   click the right stick      undo your height, turn and move
 --
--- With the keyboard turned on in Setup (Num Lock on): keypad 8 / 2 raise and lower, 4 / 6 turn,
--- 9 / 3 move forward and back, keypad / and * move left and right, 5 recenters, 0 undoes, 7 changes the mode.
+-- With the keyboard turned on in Setup (Num Lock on): keypad 8 / 2 raise and lower, 4 / 6 move left and right,
+-- 7 / 1 move forward and back, 9 / 3 tilt up and down, 5 recenters, 0 undoes, . changes the mode.
 --
 --   cuts    hold the view while the game's camera is moving, then jump to where it stops. A slow
 --           drift isn't followed. One view is then kept for as long as you stay on a table; Back + X
@@ -53,6 +53,8 @@ local UP, DOWN, LEFT, RIGHT = 0x0001, 0x0002, 0x0004, 0x0008
 local BACK, LB, RB, B, X, Y = 0x0020, 0x0100, 0x0200, 0x2000, 0x4000, 0x8000
 local LT, RT = 0x10000, 0x20000 -- the triggers, which XInput doesn't give as buttons
 local TRIGGER = 100 -- out of 255: a trigger pulled
+local TILT_UP, TILT_DOWN = 0x40000, 0x80000 -- the keyboard only
+local STEP_TILT = 5.0 -- degrees per press
 
 -- UEVR 1.05 gives scripts no json or file access. The app writes your saved placement into the
 -- lines below before each launch, and reads changes back from the log lines this script writes.
@@ -70,6 +72,8 @@ for index, name in ipairs(MODES) do
     end
 end
 local height, turn, forward, side = START_HEIGHT, START_TURN, START_FORWARD, START_SIDE
+local tilt = 0.0 -- looking up (+) or down (-); kept for each table until the game closes
+local tilts = {}
 
 local shown, sample, sample_at, moved_at
 local changed = false -- the game's camera has made a move since the held view was taken
@@ -101,6 +105,7 @@ local function follow_table()
         shown = nil
     end
     mode, height, turn, forward, side = place[1], place[2], place[3], place[4], place[5]
+    tilt = tilts[id or 0] or 0.0
 end
 
 local function log(text)
@@ -257,7 +262,7 @@ uevr.sdk.callbacks.on_early_calculate_stereo_view_offset(
         position.y = shown[2] + math.sin(heading) * forward + math.cos(heading) * side
         position.z = shown[3] + height
         -- Level: the game's tilt and roll would tip the room and the menus.
-        rotation.x, rotation.y, rotation.z = 0.0, yaw, 0.0
+        rotation.x, rotation.y, rotation.z = tilt, yaw, 0.0
     end
 )
 
@@ -288,8 +293,13 @@ local function press(button)
         side = side - STEP_MOVE
     elseif button == RT then
         side = side + STEP_MOVE
+    elseif button == TILT_UP then
+        tilt = math.min(tilt + STEP_TILT, 60.0)
+    elseif button == TILT_DOWN then
+        tilt = math.max(tilt - STEP_TILT, -60.0)
     elseif button == B then
         height, turn, forward, side = 0.0, 0.0, 0.0, 0.0
+        tilt = 0.0
     elseif button == X then
         uevr.params.vr.recenter_view()
         shown = nil -- and take the game's view as it is now
@@ -302,6 +312,10 @@ local function press(button)
         if current then
             return
         end
+    end
+    tilts[current or 0] = tilt
+    if tilt ~= 0 then
+        log("tilt " .. tilt)
     end
     log(string.format("%s, height %.0f, turn %.0f, forward %.0f, side %.0f%s", MODES[mode], height, turn, forward, side,
         current and string.format(", table %d", current) or ""))
@@ -414,17 +428,17 @@ end)
 -- The keyboard, when turned on in Setup. UEVR 1.05 has no key events for scripts, so this asks the
 -- game's player controller which keys are down. The game still sees them too.
 local KEYS = {
-    { "NumPadSeven", Y },
     { "NumPadEight", UP },
     { "NumPadTwo", DOWN },
-    { "NumPadFour", LEFT },
-    { "NumPadSix", RIGHT },
-    { "NumPadNine", RB },
-    { "NumPadThree", LB },
+    { "NumPadFour", LT },
+    { "NumPadSix", RT },
+    { "NumPadSeven", RB },
+    { "NumPadOne", LB },
+    { "NumPadNine", TILT_UP },
+    { "NumPadThree", TILT_DOWN },
     { "NumPadFive", X },
     { "NumPadZero", B },
-    { "Divide", LT },
-    { "Multiply", RT },
+    { "Decimal", Y },
 }
 
 if KEYBOARD then
