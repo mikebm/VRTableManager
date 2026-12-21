@@ -880,6 +880,25 @@ end
 
 -- Flat parts of a table (an apron, the art on its sides, a fence) can reach past the front of the cabinet. Each is
 -- cut short at the front by scaling it along the table, its back end staying where it is.
+-- Which of a component's own axes (1 to 3) run along the world's y (the table's length) and z (up).
+local function own_axes(component)
+    local turn = component:K2_GetComponentRotation()
+    local sp, cp = math.sin(math.rad(turn.x)), math.cos(math.rad(turn.x))
+    local sy, cy = math.sin(math.rad(turn.y)), math.cos(math.rad(turn.y))
+    local sr, cr = math.sin(math.rad(turn.z)), math.cos(math.rad(turn.z))
+    local axes = {
+        { cp * cy, cp * sy, sp },
+        { sr * sp * cy - cr * sy, sr * sp * sy + cr * cy, -sr * cp },
+        { -(cr * sp * cy + sr * sy), cy * sr - cr * sp * sy, cr * cp },
+    }
+    local along, up = 1, 1
+    for j = 1, 3 do
+        if math.abs(axes[j][2]) > math.abs(axes[along][2]) then along = j end
+        if math.abs(axes[j][3]) > math.abs(axes[up][3]) then up = j end
+    end
+    return along, up
+end
+
 local TRIM_SKIP = { "coll", "env", "sensor", "aura", "sky", "capture", "backwall", "cabinet_metal" }
 
 local function trim_front(map, limit, floor_z)
@@ -921,7 +940,11 @@ local function trim_front(map, limit, floor_z)
                 local scale = component:K2_GetComponentScale()
                 local ok, problem = pcall(function()
                     component:SetMobility(2)
-                    component:SetWorldScale3D(Vector3f.new(scale.x, scale.y * keep, scale.z * keep_up))
+                    local along, up_axis = own_axes(component)
+                    local factor = { 1, 1, 1 }
+                    factor[along] = factor[along] * keep
+                    factor[up_axis] = factor[up_axis] * keep_up
+                    component:SetWorldScale3D(Vector3f.new(scale.x * factor[1], scale.y * factor[2], scale.z * factor[3]))
                     local centre = back + box.ey * keep
                     local up = (box.z - box.ez) + box.ez * keep_up
                     component:K2_SetWorldLocation(Vector3f.new(at.x, centre - (box.y - at.y) * keep,
