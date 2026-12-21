@@ -24,7 +24,10 @@ local lost_at -- since when the table script has said there is no table
 local score_image -- the display image, found further down
 -- Tables whose side panels stand up through the cabinet's rails: the height the panels are cut to, in cm above the
 -- playfield. The liner measures 35 cm, which is no use for these.
-local RAIL_HEIGHT = { HASBRO_My_Little_Pony = 14 }
+local RAIL_HEIGHT = {}
+-- Tables whose thin side wall panels are hidden altogether, to see the cabinet's own lining (a trial).
+local HIDE_SIDE_PANELS = { HASBRO_My_Little_Pony = true }
+local hide_panels = false
 local native_placed = false -- the last cabinet was put where the table's own body is (the Williams tables)
 local rail_top -- the height of the cabinet's side rails, in the world, when its inner part says
 local dmd_since, dmd_next -- when the display image was first looked for, and when to look again
@@ -437,6 +440,7 @@ local origin, extent = mesh_bounds(mesh)
             end
         end
     end
+    hide_panels = HIDE_SIDE_PANELS[game_folder or ""] == true
     rail_top = nil
     do
         local liner = live and try(function() return inside_box(live) end)
@@ -901,6 +905,11 @@ local function trim_front(map, limit, floor_z)
         if box and box.z + box.ez > floor_z + 35 and box.ez < 80 and math.abs(box.x) < 60 and listed < 40 then
             listed = listed + 1
             say(string.format("tall part: %s at %.0f, %.0f, %.0f half %.0f, %.0f, %.0f", part, box.x, box.y, box.z, box.ex, box.ey, box.ez))
+        end
+        if hide_panels and box and box.ex < 8 and box.ey > 40 and lower:find("sidewall", 1, true) then
+            pcall(function() component:SetVisibility(false, false) end)
+            say("hid the side panel " .. part)
+            box = nil
         end
         local tall = rail_top and box and rail_top - floor_z > 5 and rail_top - floor_z < 40 and box.z + box.ez > rail_top + 1
         if box and box.ey > 20 and box.ez < 20 and (box.y + box.ey > limit + 3 or tall) then
