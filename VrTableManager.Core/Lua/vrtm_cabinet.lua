@@ -715,6 +715,7 @@ local WINDOW_WIDE, WINDOW_TALL = 33.0, 8.3 -- cm
 local TIMES = 2 -- the display is the image's top left quarter
 local tall_times = 1 -- a table whose display window is taller than the usual one: Skyrim's is twice as tall
 local full_image -- the image's width over height when the whole image is the display (a render target), else nil
+local test_screen -- Diagnostics: the 1920x1080 render target is shown instead, to see what it holds
 local moved_right, moved_up, size, adjusting, centre = 0.0, 0.0, 1.0, false, nil
 local surface
 
@@ -723,6 +724,9 @@ local function surface_place()
     if full_image then
         -- The whole image is the display: it fills the window.
         local tall, wide = WINDOW_TALL * size * tall_times, WINDOW_WIDE * size
+        if test_screen then
+            tall = wide * 9 / 16
+        end
         local right, down = moved_right, -moved_up
         return Vector3f.new(centre.x + right, centre.y + down * math.sin(math.rad(SLOPE)), centre.z - down),
             Vector3f.new(wide / 100.0, tall / 100.0, 1.0)
@@ -1180,6 +1184,15 @@ local function score_display(at)
         try(dmd_survey)
     end
     local image, shape = score_image()
+    test_screen = nil
+    if diagnostics() then
+        for _, target in ipairs(objects_of("Class /Script/Engine.CanvasRenderTarget2D")) do
+            if try(function() return target.SizeX end) == 1920 and try(function() return target.SizeY end) == 1080 then
+                image, shape, test_screen = target, 16 / 9, true
+                log("VRTM dmd: TEST showing the 1920x1080 render target " .. full_name(target))
+            end
+        end
+    end
     full_image = image and full_name(image):find("CanvasRenderTarget", 1, true) and shape or nil
     if full_image and diagnostics() then
         log(string.format("VRTM dmd: the render target is %s x %s pixels", tostring(try(function() return image.SizeX end)),
