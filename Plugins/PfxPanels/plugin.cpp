@@ -237,6 +237,12 @@ ID3D12CommandQueue* g_queue = nullptr;
 
 using Items = std::vector<panels::Painter::Item>;
 
+// The UI texture UEVR has now, or null.
+ID3D12Resource* CurrentTarget() {
+    const auto texture = g_param->sdk->stereo_hook->get_ui_render_target();
+    return texture ? static_cast<ID3D12Resource*>(g_param->sdk->frhitexture2d->get_native_resource(texture)) : nullptr;
+}
+
 // Copies the pictures into the UI texture, on top of whatever it holds by now.
 void Draw(const Items& items) {
     if (g_failed || !g_target || items.empty()) {
@@ -257,7 +263,8 @@ void Draw(const Items& items) {
             ", format " + std::to_string(desc.Format));
     }
 
-    // UEVR leaves its UI texture readable by shaders between frames.
+    // UEVR expects the UI texture in this state when its Present hook copies and clears it, and leaves it there
+    // (D3D12Component::on_frame, ENGINE_SRC_COLOR). Both call sites draw just before or just after that hook.
     constexpr auto state = static_cast<D3D12_RESOURCE_STATES>(D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE |
                                                               D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
     if (!g_painter->Draw(g_target.Get(), state, items, error)) {
@@ -308,7 +315,10 @@ HRESULT WINAPI BeforePresent(IDXGISwapChain* swapchain, UINT interval, UINT flag
     }
     inside = true;
     if (swapchain == g_swapchain && !(flags & DXGI_PRESENT_TEST)) {
-        DrawCursor();
+        // The game can replace the UI texture during a frame. Only draw into the one UEVR is about to copy.
+        if (CurrentTarget() == g_target.Get()) {
+            DrawCursor();
+        }
         g_painted = true;
     }
     const auto result = g_next(swapchain, interval, flags);
@@ -356,9 +366,7 @@ void OnPresent() {
     }
     HookPresent(swapchain);
 
-    const auto texture = g_param->sdk->stereo_hook->get_ui_render_target();
-    const auto target =
-        texture ? static_cast<ID3D12Resource*>(g_param->sdk->frhitexture2d->get_native_resource(texture)) : nullptr;
+    const auto target = CurrentTarget();
     g_target = target;
     if (!target) {
         return;

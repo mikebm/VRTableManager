@@ -207,6 +207,7 @@ bool Painter::Draw(ID3D12Resource* target, D3D12_RESOURCE_STATES state, const st
     queue_->ExecuteCommandLists(1, lists);
     queue_->Signal(fence_.Get(), ++signalled_);
     frame.fence = signalled_;
+    frame.target = target;
     return true;
 }
 

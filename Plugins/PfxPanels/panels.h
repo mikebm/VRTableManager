@@ -149,6 +149,7 @@ private:
     struct Frame {
         Microsoft::WRL::ComPtr<ID3D12CommandAllocator> allocator;
         Microsoft::WRL::ComPtr<ID3D12Resource> upload;
+        Microsoft::WRL::ComPtr<ID3D12Resource> target; // held until the GPU has finished the copy into it
         uint64_t uploadSize = 0;
         uint64_t fence = 0;
     };
