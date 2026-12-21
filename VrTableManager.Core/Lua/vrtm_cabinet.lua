@@ -210,7 +210,32 @@ local function spawn(mesh, materials, at, scale, yaw, roll, glass)
         component:SetCollisionEnabled(0)
     end)
     statics:FinishSpawningActor(actor, transform)
-    return true
+    return true, component
+end
+
+-- Where the cabinet's surface is at a point, looking from the player towards the backbox: a line is traced against the
+-- cabinet. Nil when the game won't trace (it is then only a guess).
+local function surface_y(component, at)
+    local library = find("Class /Script/Engine.KismetSystemLibrary"):get_class_default_object()
+    local hit = StructObject.new(find("ScriptStruct /Script/Engine.HitResult"))
+    local color = StructObject.new(find("ScriptStruct /Script/CoreUObject.LinearColor"))
+    local world = uevr.api:get_engine().GameViewport.World
+    try(function() component:SetCollisionEnabled(2) end) -- queries only, for this
+    local ok, problem = pcall(function()
+        library:LineTraceSingle(world, Vector3f.new(at.x, at.y + 30, at.z), Vector3f.new(at.x, at.y - 40, at.z), 0, true,
+            {}, 0, hit, false, color, color, 0.0)
+    end)
+    try(function() component:SetCollisionEnabled(0) end)
+    if not ok then
+        say("tracing the backbox failed: " .. tostring(problem))
+        return nil
+    end
+    local blocked = try(function() return hit.bBlockingHit end)
+    local place = try(function() return hit.Location end)
+    local y = place and (try(function() return place.y end) or try(function() return place.Y end))
+    say("traced the backbox: hit " .. tostring(blocked) .. " at y " .. tostring(y) .. ", the DMD was to be at " ..
+        string.format("%.1f", at.y))
+    return blocked and y or nil
 end
 
 -- The cabinet part of an intro room blueprint: the component holding its outer mesh.
@@ -356,7 +381,8 @@ local origin, extent = mesh_bounds(mesh)
             end
         end
     end
-    if not spawn(mesh, materials, spot, size, 0, roll, glass) then
+    local spawned, cabinet = spawn(mesh, materials, spot, size, 0, roll, glass)
+    if not spawned then
         return false
     end
     -- The window's middle on the cabinet: along it, and up it.
@@ -366,6 +392,14 @@ local origin, extent = mesh_bounds(mesh)
         y = at[2] + along * math.cos(turn) - up * math.sin(turn) + nudge,
         z = at[3] + up * math.cos(turn) + along * math.sin(turn),
     }
+    -- On a cabinet of another shape the DMD is put just in front of the backbox panel, where a trace finds it.
+    if nudge > 0 and cabinet then
+        local face = try(function() return surface_y(cabinet, window) end)
+        if face and face > window.y - 12 and face < window.y + 30 then
+            window.y = face + 0.8
+            say(string.format("the DMD is put in front of the panel, at y %.1f", window.y))
+        end
+    end
     -- Such a table draws its own DMD in its backbox: a second one would double it.
     if native then
         window = nil
