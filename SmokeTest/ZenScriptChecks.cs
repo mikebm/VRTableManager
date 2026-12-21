@@ -1107,8 +1107,10 @@ static class ZenScriptChecks
         yield return (
             typeof(AppSettings).GetProperty("ZenTableDetection") == null
                 && defaults.ZenQuestControllers
-                && defaults.ZenCameraKeys
-                && defaults.ZenVrPanels
+                && typeof(AppSettings).GetProperty("ZenCameraKeys") == null
+                && typeof(AppSettings).GetProperty("ZenVrPanels") == null
+                && typeof(AppSettings).GetProperty("ZenSteadyCamera") == null
+                && typeof(AppSettings).GetProperty("ApplyPinballUevrProfile") == null
                 && !defaults.ZenTableInventory
                 && File.ReadAllText(
                     Path.Combine(cabinetProfile, "scripts", ZenScripts.CabinetScript)

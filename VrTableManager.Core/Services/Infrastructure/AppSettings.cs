@@ -81,9 +81,6 @@ public sealed class AppSettings
     /// <summary>Folder containing UEVRInjector.exe (Pinball FX in VR). Empty until found.</summary>
     public string UevrDir { get; set; } = "";
 
-    /// <summary>Write the pinball-tuned UEVR settings into Pinball FX / M's UEVR profile before each VR launch.</summary>
-    public bool ApplyPinballUevrProfile { get; set; } = true;
-
     /// <summary>Play Pinball FX / M with the Quest (VR) controllers.</summary>
     public bool ZenQuestControllers { get; set; } = true;
 
@@ -99,17 +96,8 @@ public sealed class AppSettings
     /// <summary>Runtime UEVR injects with for Pinball FX / M: "OpenXR", "OpenVR", or "Ask" (leave it to UEVR's own window).</summary>
     public string ZenRuntime { get; set; } = "OpenXR";
 
-    /// <summary>Install the script that stops Pinball FX / M's camera flying about in the headset.</summary>
-    public bool ZenSteadyCamera { get; set; } = true;
-
     /// <summary>Where the player stands in Pinball FX / M, by engine id (<see cref="ZenCameraStore"/>).</summary>
     public Dictionary<string, ZenCamera> ZenCameras { get; set; } = [];
-
-    /// <summary>Let the number pad move the camera too. It asks the game which keys are down.</summary>
-    public bool ZenCameraKeys { get; set; } = true;
-
-    /// <summary>Show the game's DMD and backglass in VR for Pinball FX / M.</summary>
-    public bool ZenVrPanels { get; set; } = true;
 
     /// <summary>Install the diagnostic script that lists what Pinball FX / M has loaded. Off unless it is needed.</summary>
     public bool ZenTableInventory { get; set; }
@@ -125,7 +113,6 @@ public sealed class AppSettings
 
     /// <summary>When a game's per-table positions were last forgotten, so an older log can't bring them back.</summary>
     public Dictionary<string, DateTime> ZenTablesForgotten { get; set; } = [];
-
 
     /// <summary>Close SteamVR when Pinball FX / M exits, if this app started it for the launch.</summary>
     public bool CloseSteamVrOnZenExit { get; set; } = true;

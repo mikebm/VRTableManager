@@ -374,18 +374,18 @@ public sealed partial class PlayViewModel(MainViewModel app) : ChildViewModel(ap
     {
         var pad = Gamepad.IsConnected();
         var runtime = UevrPinballProfile.LastRuntime(g);
-        var quest = Settings.ZenQuestControllers && Settings.ApplyPinballUevrProfile;
+        var quest = Settings.ZenQuestControllers;
         var lines = new List<string>
         {
             quest
                 ? "• Quest controllers are on: grips or triggers flip, the right stick is the plunger, the left stick nudges, tapping the left Menu button pauses."
                 : pad switch
-            {
-                true => "✓ Gamepad connected. Play and use the menus with it.",
-                false =>
-                    "⚠ No gamepad found. Connect an Xbox-style controller: the Quest controllers are switched off for this game (they confuse it and can crash it).",
-                _ => "• Use a gamepad to play and for the menus.",
-            },
+                {
+                    true => "✓ Gamepad connected. Play and use the menus with it.",
+                    false =>
+                        "⚠ No gamepad found. Connect an Xbox-style controller: the Quest controllers are switched off for this game (they confuse it and can crash it).",
+                    _ => "• Use a gamepad to play and for the menus.",
+                },
             quest
                 ? "• A gamepad is ignored for a few seconds after anything is pressed on the Quest controllers."
                 : "• Put the Quest controllers down so nothing gets pressed by accident.",
@@ -393,9 +393,7 @@ public sealed partial class PlayViewModel(MainViewModel app) : ChildViewModel(ap
                 ? "⚠ Last time UEVR ran through OpenVR (SteamVR). In the UEVR window that opens, choose OpenXR before it injects; it's smoother for these games."
                 : "• In the UEVR window that opens, keep OpenXR selected.",
             "• UEVR's own menu: hold both thumbsticks for a moment (or press Insert). A quick click no longer opens it.",
-            Settings.ApplyPinballUevrProfile
-                ? "• Pinball settings are applied: level table, menus in front of you. Change them on the Setup tab."
-                : "• Pinball settings are switched off on the Setup tab, so UEVR uses its settings.",
+            "• Pinball settings are applied: level table, menus in front of you.",
         };
         string[] buttons = ["PLAY", "PLAY, DON'T SHOW AGAIN", "CANCEL"];
         var pick = await Ui.ChoiceAsync(

@@ -105,15 +105,12 @@ public class ZenUevrEngine(ZenGame game) : IPinballEngine
             }
             // Pinball-tuned UEVR settings (level table, menus in front, Quest controllers on or off).
             // Applied here so launches from the VR lobby get them too.
-            if (s.ApplyPinballUevrProfile)
+            try
             {
-                try
-                {
-                    UevrPinballProfile.Apply(Game, s.ZenQuestControllers);
-                }
-                catch
-                { /* a locked or unreadable profile shouldn't stop the game */
-                }
+                UevrPinballProfile.Apply(Game, s.ZenQuestControllers);
+            }
+            catch
+            { /* a locked or unreadable profile shouldn't stop the game */
             }
             try
             {
@@ -143,9 +140,9 @@ public class ZenUevrEngine(ZenGame game) : IPinballEngine
                 var profile = PfxSetup.ProfileDirFor(Game);
                 ZenScripts.Apply(
                     profile,
-                    s.ZenSteadyCamera,
+                    true,
                     ZenCameraStore.Get(s, Game),
-                    s.ZenCameraKeys,
+                    true,
                     ZenCameraStore.Tables(s, Game),
                     ZenCameraStore.Spots(s, Game)
                 );
@@ -184,7 +181,7 @@ public class ZenUevrEngine(ZenGame game) : IPinballEngine
         }
 
         var cabinet = PinballCabinet.SettingsPath(found.InstallDir, processName);
-        if (vr && s.ZenVrPanels)
+        if (vr)
         {
             try
             {
@@ -201,21 +198,8 @@ public class ZenUevrEngine(ZenGame game) : IPinballEngine
         }
         else
         {
-            // A desktop launch, or the option off: the player's own cabinet settings again.
+            // A desktop launch: the player's own cabinet settings again.
             PinballCabinet.TearDown(cabinet, PfxSetup.ProfileDirFor(Game));
-            // The same plugin draws the mouse cursor in the headset, which is wanted without the panels too.
-            var cursor = UevrPlugins.Shipped(UevrPlugins.Panels);
-            if (vr && File.Exists(cursor))
-            {
-                try
-                {
-                    PinballCabinet.SetUpCursorOnly(PfxSetup.ProfileDirFor(Game), cursor);
-                }
-                catch (Exception e)
-                {
-                    Note("no mouse cursor in VR: " + e.Message);
-                }
-            }
         }
 
         Process? running = null;

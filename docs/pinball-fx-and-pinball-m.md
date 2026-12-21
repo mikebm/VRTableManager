@@ -24,7 +24,7 @@ A couple of things to know:
 
 ## Quest controllers
 
-**Play with the Quest controllers** under **Setup → Pinball FX & M** is on by default, with the pinball settings for UEVR left on. UEVR then passes the controllers to the game as an Xbox gamepad. If the game crashes, untick it.
+**Play with the Quest controllers** under **Setup → Pinball FX & M** is on by default. UEVR then passes the controllers to the game as an Xbox gamepad. If the game crashes, untick it.
 
 | Quest controller | What the game gets | In the game |
 |---|---|---|
@@ -65,13 +65,13 @@ To move the camera, hold the **left stick clicked in** for half a second to star
 | Click the right stick | Undo your height, turn and move |
 | B | Change the camera: cuts, locked |
 
-While you do, nothing reaches the game, so the flippers don't move. Click the right stick briefly: holding both sticks in for a second opens UEVR's own menu. These need **Stop the game's camera flying about** ticked.
+While you do, nothing reaches the game, so the flippers don't move. Click the right stick briefly: holding both sticks in for a second opens UEVR's own menu.
 
 A gamepad, the number pad and a cabinet board keep working. UEVR ignores the gamepad for about 5 seconds after anything is pressed on the Quest controllers, so use one or the other.
 
 ## The camera
 
-The game flies its camera about, which in a headset moves the whole room and the menus with it. With **Stop the game's camera flying about** ticked (the default), the app installs a small script, `vrtm_camera.lua`, in the game's UEVR profile. It holds the view still and level, and lets you place yourself. Other scripts in the profile are left alone, and an edited copy of this one is kept as `vrtm_camera.lua.bak`.
+The game flies its camera about, which in a headset moves the whole room and the menus with it. When a VR game launches, the app installs a small script, `vrtm_camera.lua`, in the game's UEVR profile. It holds the view still and level, and lets you place yourself. Other scripts in the profile are left alone, and an edited copy of this one is kept as `vrtm_camera.lua.bak`.
 
 Hold **Back** on a gamepad and press the buttons below. They are named as on an Xbox pad: on a PlayStation pad, Back is **Share**, X is **Square**, Y is **Triangle**, B is **Circle**, LB and RB are **L1** and **R1**, and LT and RT are **L2** and **R2**.
 
@@ -100,7 +100,7 @@ Each game keeps its own camera setting, height, turn, forward and sideways offse
 
 On the number pad, 4 / 6 move left and right, 7 / 1 move forward and back, 8 / 2 raise and lower, and 9 / 3 tilt the view up and down 2 degrees a press. There is no turning on the number pad, so you can centre yourself left to right. Tilt is kept for each table until the game closes, and 0 clears it.
 
-**Also place myself with the number pad** is on by default. It works without holding anything, with Num Lock on. A cabinet board in keyboard mode sends keys, so a button set to keypad 5 (VPX's **Align VR view**) should recenter here too. Boards in joystick mode aren't Xbox-style controllers, so their buttons should not count as the gamepad ones above.
+The number pad works without holding anything, with Num Lock on. A cabinet board in keyboard mode sends keys, so a button set to keypad 5 (VPX's **Align VR view**) should recenter here too. Boards in joystick mode aren't Xbox-style controllers, so their buttons should not count as the gamepad ones above.
 
 UEVR 1.05 gives scripts no key presses, so the script asks the game which keys are down. That should work during play, but it may not in menus, the game also sees the keys, and looking inside the game this way may make it less stable. Untick it if the game misbehaves.
 
@@ -126,7 +126,7 @@ The log is `log.txt` in the game's UEVR profile folder (**OPEN PROFILE FOLDER**)
 
 ## The DMD and backglass
 
-**Show the DMD and backglass in VR** under **Setup → Pinball FX & M** is on by default.
+The DMD and backglass are shown in VR on every VR launch.
 
 The game has a cabinet mode that draws the DMD and backglass in windows of their own. For a VR launch, the app turns that mode on in the game's `Mods\Cabinet\Settings.ini`, and a plugin (`pfx_panels.dll`, in the game's UEVR profile) copies the two windows onto the screen UEVR shows menus on: the backglass at the top, the DMD under it. A table whose cabinet shows the DMD in its backbox has no floating DMD. They show only while a table is loaded. The plugin also keeps the two windows behind the game's window, so they don't take mouse clicks.
 
@@ -159,7 +159,7 @@ Before each VR launch, from the app or the VR lobby, the app writes a handful of
 - the Quest controllers are off for the game (on, and UEVR's D-pad shifting off, if you play with them), and UEVR's own menu only opens on a long thumbstick press, closed at start;
 - UEVR's startup object search runs as usual (an earlier version skipped it to avoid the crash).
 
-Nothing else in the profile changes, and your original profile is backed up the first time. Under **Setup → Pinball FX & M**, each game has **RESET TO PINBALL DEFAULTS** and **RESTORE MY ORIGINAL**. Untick **Apply pinball settings to UEVR before each VR launch** to leave the profile alone completely, and untick **Show the 'before you start' checklist before launching** to skip the checklist.
+Nothing else in the profile changes, and your original profile is backed up the first time. Under **Setup → Pinball FX & M**, each game has **RESET TO PINBALL DEFAULTS** and **RESTORE MY ORIGINAL**. Untick **Show the 'before you start' checklist before launching** to skip the checklist.
 
 ## Updates
 

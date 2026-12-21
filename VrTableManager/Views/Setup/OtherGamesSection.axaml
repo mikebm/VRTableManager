@@ -71,7 +71,6 @@
               <StackPanel Spacing="8">
                 <StackPanel Orientation="Horizontal" Spacing="10">
                   <TextBlock Classes="eyebrow" Text="PINBALL SETTINGS FOR UEVR" VerticalAlignment="Center" />
-                  <Border Classes="chip green" VerticalAlignment="Center" IsVisible="{Binding ApplyPinballUevrProfile}"><TextBlock Text="ON" /></Border>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" Spacing="10">
                   <TextBlock Text="VR runtime" VerticalAlignment="Center" />
@@ -91,18 +90,14 @@
                 </StackPanel>
                 <TextBlock Classes="muted" TextWrapping="Wrap"
                            Text="Picture settings for Pinball FX and M in VR, applied at the next launch. Higher resolution and DLAA look sharper and cost more graphics power; DLSS renders fewer pixels and fills them in, for speed. DLSS needs an NVIDIA RTX card." />
-                <CheckBox Content="Apply pinball settings to UEVR before each VR launch (recommended)" IsChecked="{Binding ApplyPinballUevrProfile}" />
-                <CheckBox Content="Play with the Quest controllers" IsChecked="{Binding ZenQuestControllers}" IsEnabled="{Binding ApplyPinballUevrProfile}" />
+                <CheckBox Content="Play with the Quest controllers" IsChecked="{Binding ZenQuestControllers}" />
                 <TextBlock Classes="muted" TextWrapping="Wrap"
                            Text="Grips or triggers flip, the right stick pulls the plunger, the left stick nudges, A selects, and tapping the left Menu button pauses. To move the camera, hold the Menu button or hold the left stick clicked in; the guide lists the buttons. Players report crashes with VR controllers in Pinball FX under UEVR; untick this if you get any. You can also point a controller at the menus and click with the trigger." />
                 <CheckBox Content="Show the 'before you start' checklist before launching" IsChecked="{Binding ShowZenReminder}" />
-                <CheckBox Content="Stop the game's camera flying about, and let me place myself" IsChecked="{Binding ZenSteadyCamera}" />
-                <CheckBox Content="Also place myself with the number pad" IsChecked="{Binding ZenCameraKeys}" IsEnabled="{Binding ZenSteadyCamera}" />
                 <TextBlock Classes="muted" TextWrapping="Wrap"
-                           Text="With it on, hold Back in the game and press: D-pad up or down for height, left or right to turn, LB or RB to move back or forward, LT or RT to move left or right, X to recenter, B to undo, Y to change the camera. With the number pad (Num Lock on): 8 and 2 height, 4 and 6 turn, 9 and 3 forward and back, / and * left and right, 5 recenter, 0 undo, 7 camera. Each game's position is remembered and shown below. Height, forward and side are in game units, about a centimetre; turn is in degrees. None of it applies with the camera set to Off." />
-                <CheckBox Content="Show the DMD and backglass in VR" IsChecked="{Binding ZenVrPanels}" />
+                           Text="The game's camera is held still and level, and you can place yourself. Hold Back in the game and press: D-pad up or down for height, left or right to turn, LB or RB to move back or forward, LT or RT to move left or right, X to recenter, B to undo, Y to change the camera. With the number pad (Num Lock on), no holding needed: 8 and 2 height, 4 and 6 left and right, 7 and 1 forward and back, 9 and 3 tilt up and down, 5 recenter, 0 undo, . camera. Each game's position is remembered and shown below. Height, forward and side are in game units, about a centimetre; turn is in degrees. None of it applies with the camera set to Off." />
                 <TextBlock Classes="muted" TextWrapping="Wrap"
-                           Text="For a VR launch, turns on the game's cabinet mode so it draws them in their own windows, and shows those in the headset. The backglass needs a picture such as PFX.png in the game's Mods\Cabinet folder; without one you get the DMD only. Your cabinet settings are put back when you quit." />
+                           Text="For a VR launch, the game's cabinet mode is turned on so it draws the DMD and backglass in their own windows, and they are shown in the headset. The backglass needs a picture such as PFX.png in the game's Mods\Cabinet folder; without one you get the DMD only. Your cabinet settings are put back when you quit." />
                 <TextBlock Classes="body" Foreground="{StaticResource Lamp}" TextWrapping="Wrap" Text="{Binding ZenVrPanelsProblem}" IsVisible="{Binding ZenVrPanelsProblem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                 <CheckBox Content="Diagnostics: list what the game has loaded, and write extra detail about cabinets and displays to the log" IsChecked="{Binding ZenTableInventory}" />
                 <TextBlock Classes="muted" TextWrapping="Wrap"
@@ -119,7 +114,7 @@
             <TextBlock Classes="eyebrow" Foreground="{StaticResource Muted}" Text="PINBALL FX" Margin="0,6,0,0" />
             <TextBlock Classes="body" Foreground="{StaticResource Text}" Text="{Binding PfxStatus}" />
             <TextBlock Classes="body" Foreground="{StaticResource Lamp}" Text="{Binding PfxProfileStatus}" />
-            <ContentControl Content="{Binding PfxCamera}" ContentTemplate="{StaticResource ZenCamera}" IsEnabled="{Binding ZenSteadyCamera}" />
+            <ContentControl Content="{Binding PfxCamera}" ContentTemplate="{StaticResource ZenCamera}" />
             <WrapPanel>
               <Button Classes="small" Content="RESET TO PINBALL DEFAULTS" Margin="0,0,8,8" Command="{Binding ApplyPinballProfileCommand}" CommandParameter="PFX" />
               <Button Classes="small" Content="RESTORE MY ORIGINAL" Margin="0,0,8,8" IsVisible="{Binding PfxHasUevrBackup}" Command="{Binding RestoreUevrOriginalCommand}" CommandParameter="PFX" />
@@ -130,7 +125,7 @@
             <TextBlock Classes="eyebrow" Foreground="{StaticResource Muted}" Text="PINBALL M" Margin="0,6,0,0" />
             <TextBlock Classes="body" Foreground="{StaticResource Text}" Text="{Binding PmStatus}" />
             <TextBlock Classes="body" Foreground="{StaticResource Lamp}" Text="{Binding PmProfileStatus}" />
-            <ContentControl Content="{Binding PmCamera}" ContentTemplate="{StaticResource ZenCamera}" IsEnabled="{Binding ZenSteadyCamera}" />
+            <ContentControl Content="{Binding PmCamera}" ContentTemplate="{StaticResource ZenCamera}" />
             <WrapPanel>
               <Button Classes="small" Content="RESET TO PINBALL DEFAULTS" Margin="0,0,8,8" Command="{Binding ApplyPinballProfileCommand}" CommandParameter="PM" />
               <Button Classes="small" Content="RESTORE MY ORIGINAL" Margin="0,0,8,8" IsVisible="{Binding PmHasUevrBackup}" Command="{Binding RestoreUevrOriginalCommand}" CommandParameter="PM" />

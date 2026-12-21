@@ -112,13 +112,6 @@ public static class PinballCabinet
         }
     }
 
-    /// <summary>The plugin for its mouse cursor alone, leaving the game's cabinet settings as they are.</summary>
-    public static void SetUpCursorOnly(string profileDir, string shipped)
-    {
-        UevrPlugins.Install(profileDir, shipped);
-        File.WriteAllText(Path.Combine(profileDir, "plugins", CursorOnly), "");
-    }
-
     /// <summary>Both halves before a VR launch. Throws, leaving neither, when one can't be done.</summary>
     public static void SetUp(string ini, string profileDir, string shipped)
     {
