@@ -702,7 +702,7 @@ public sealed partial class CatalogViewModel(MainViewModel app) : ChildViewModel
                     + pupNote
                     + installed.InstallNote
             );
-            App.Library.RefreshInstalled();
+            App.Library.RefreshTable(replacing, installed);
             ApplyFilter(preserveSelection: true);
             if (getRom)
             {

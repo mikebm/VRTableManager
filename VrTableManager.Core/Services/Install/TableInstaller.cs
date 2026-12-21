@@ -1249,62 +1249,15 @@ public static class TableInstaller
         {
             foreach (var folder in Directory.EnumerateDirectories(tablesDir))
             {
-                if (TableImport.IsPartial(folder))
+                if (ReadTableFolder(folder) is { } table)
                 {
-                    continue;
+                    result.Add(table);
                 }
-
-                var m = ReadManifest(Path.Combine(folder, ManifestName));
-                var vpx =
-                    m != null && File.Exists(Path.Combine(folder, m.VpxFile))
-                        ? Path.Combine(folder, m.VpxFile)
-                        : Directory.EnumerateFiles(folder, "*.vpx").FirstOrDefault();
-                if (vpx == null && ReadMarker(folder) is { } cut)
-                {
-                    // Install cut off before the table file was copied: still list it, so it can be reinstalled.
-                    result.Add(
-                        new InstalledTable(
-                            new TableManifest
-                            {
-                                GameId = cut.GameId,
-                                TableFileId = cut.TableFileId,
-                                GameName = cut.GameName,
-                            },
-                            folder,
-                            folder
-                        )
-                    );
-                    continue;
-                }
-                if (vpx == null)
-                {
-                    continue;
-                }
-
-                m ??= new TableManifest
-                {
-                    GameName = Path.GetFileName(folder),
-                    VpxFile = Path.GetFileName(vpx),
-                };
-                result.Add(new InstalledTable(m, vpx, folder));
             }
             // Loose .vpx files from a manual install (not in their own folder).
             foreach (var vpx in Directory.EnumerateFiles(tablesDir, "*.vpx"))
             {
-                result.Add(
-                    new InstalledTable(
-                        new TableManifest
-                        {
-                            GameName = Path.GetFileNameWithoutExtension(vpx),
-                            VpxFile = Path.GetFileName(vpx),
-                        },
-                        vpx,
-                        tablesDir
-                    )
-                    {
-                        SharedFolder = true,
-                    }
-                );
+                result.Add(LooseTable(vpx, tablesDir));
             }
         }
 
@@ -1313,15 +1266,7 @@ public static class TableInstaller
         {
             foreach (var fpt in Directory.EnumerateFiles(fpTables, "*.fpt"))
             {
-                var m =
-                    ReadManifest(ManifestPathFor(fpt, true))
-                    ?? new TableManifest
-                    {
-                        Engine = TableManifest.FuturePinball,
-                        GameName = Path.GetFileNameWithoutExtension(fpt),
-                        VpxFile = Path.GetFileName(fpt),
-                    };
-                result.Add(new InstalledTable(m, fpt, fpTables) { SharedFolder = true });
+                result.Add(FpTable(fpt, fpTables));
             }
         }
 
@@ -1338,6 +1283,121 @@ public static class TableInstaller
 
         return result.OrderBy(t => t.Manifest.GameName, StringComparer.OrdinalIgnoreCase).ToList();
     }
+
+    /// <summary>
+    /// One table read again where <see cref="Scan"/> found it: its folder, or for a table that shares a folder (a
+    /// loose .vpx, a Future Pinball table) its file. Null when it's not there any more. Only for tables whose files
+    /// this app manages: a store's games are listed by their engine.
+    /// </summary>
+    public static InstalledTable? Rescan(InstalledTable t)
+    {
+        if (t.IsVpx && !t.SharedFolder)
+        {
+            return Directory.Exists(t.Folder) ? ReadTableFolder(t.Folder) : null;
+        }
+
+        if (!File.Exists(t.TablePath))
+        {
+            return null;
+        }
+
+        return t.IsVpx ? LooseTable(t.TablePath, t.Folder) : FpTable(t.TablePath, t.Folder);
+    }
+
+    /// <summary>
+    /// The same table as far as <see cref="Rescan"/> goes: the same folder for a VPX table with a folder to itself
+    /// (its file may have a new name after an update), otherwise the same file.
+    /// </summary>
+    public static bool SameTable(InstalledTable a, InstalledTable b) =>
+        a is { IsVpx: true, SharedFolder: false } && b is { IsVpx: true, SharedFolder: false }
+            ? string.Equals(a.Folder, b.Folder, StringComparison.OrdinalIgnoreCase)
+            : string.Equals(a.TablePath, b.TablePath, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Each table once (see <see cref="SameTable"/>): an update's table before and after is often one table.</summary>
+    public static List<InstalledTable> DistinctTables(IEnumerable<InstalledTable> tables)
+    {
+        var result = new List<InstalledTable>();
+        foreach (var t in tables)
+        {
+            if (!result.Any(r => SameTable(r, t)))
+            {
+                result.Add(t);
+            }
+        }
+        return result;
+    }
+
+    /// <summary>The table in a VPX table folder, or null when there's none.</summary>
+    static InstalledTable? ReadTableFolder(string folder)
+    {
+        if (TableImport.IsPartial(folder))
+        {
+            return null;
+        }
+
+        var m = ReadManifest(Path.Combine(folder, ManifestName));
+        var vpx =
+            m != null && File.Exists(Path.Combine(folder, m.VpxFile))
+                ? Path.Combine(folder, m.VpxFile)
+                : Directory.EnumerateFiles(folder, "*.vpx").FirstOrDefault();
+        if (vpx == null && ReadMarker(folder) is { } cut)
+        {
+            // Install cut off before the table file was copied: still list it, so it can be reinstalled.
+            return new InstalledTable(
+                new TableManifest
+                {
+                    GameId = cut.GameId,
+                    TableFileId = cut.TableFileId,
+                    GameName = cut.GameName,
+                },
+                folder,
+                folder
+            );
+        }
+        if (vpx == null)
+        {
+            return null;
+        }
+
+        m ??= new TableManifest
+        {
+            GameName = Path.GetFileName(folder),
+            VpxFile = Path.GetFileName(vpx),
+        };
+        return new InstalledTable(m, vpx, folder);
+    }
+
+    /// <summary>A .vpx straight in a tables folder, not in a table folder.</summary>
+    static InstalledTable LooseTable(string vpx, string tablesDir) =>
+        new(
+            new TableManifest
+            {
+                GameName = Path.GetFileNameWithoutExtension(vpx),
+                VpxFile = Path.GetFileName(vpx),
+            },
+            vpx,
+            tablesDir
+        )
+        {
+            SharedFolder = true,
+        };
+
+    /// <summary>A Future Pinball table in FP's Tables folder, with the manifest beside it if there is one.</summary>
+    static InstalledTable FpTable(string fpt, string fpTables) =>
+        new(
+            ReadManifest(ManifestPathFor(fpt, true))
+                ?? new TableManifest
+                {
+                    Engine = TableManifest.FuturePinball,
+                    GameName = Path.GetFileNameWithoutExtension(fpt),
+                    VpxFile = Path.GetFileName(fpt),
+                },
+            fpt,
+            fpTables
+        )
+        {
+            SharedFolder = true,
+        };
 
     /// <summary>
     /// Whether <see cref="Remove"/> takes a VPX table's whole folder: only one this app made for that table. A loose

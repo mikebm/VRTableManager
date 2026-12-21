@@ -381,7 +381,7 @@ public sealed partial class LobbyViewModel(MainViewModel app) : ChildViewModel(a
                 Ui.ShowAfterPlay();
             }
 
-            App.Library.RefreshInstalled(); // favourites and plays may have changed in the lobby
+            App.Library.RefreshStats(); // favourites and plays may have changed in the lobby
             RefreshPassthrough();
         }
     }

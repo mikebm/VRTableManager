@@ -11,25 +11,26 @@ namespace VrTableManager.ViewModels;
 // My Tables: the installed tables, their cards and what the cards do that is not playing, ROMs, add-ons or lobby media.
 public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel(app)
 {
-    bool _refreshQueued;
+    readonly List<InstalledTable> _refreshQueued = [];
 
     /// <summary>
-    /// <see cref="RefreshInstalled"/> once the current work is done, however many tables ask for it. The ROM recheck
-    /// calls this: <see cref="RefreshInstalled"/> starts that recheck itself, so a direct call would nest one rescan in another.
+    /// <see cref="RefreshTable"/> once the current work is done, for every table that asked meanwhile. The ROM
+    /// recheck calls this: a refresh starts that recheck itself, so a direct call would nest one in another.
     /// </summary>
-    internal void RefreshInstalledSoon()
+    internal void RefreshTableSoon(InstalledTable table)
     {
-        if (_refreshQueued)
+        _refreshQueued.Add(table);
+        if (_refreshQueued.Count > 1)
         {
             return;
         }
 
-        _refreshQueued = true;
         Avalonia.Threading.Dispatcher.UIThread.Post(
             () =>
             {
-                _refreshQueued = false;
-                RefreshInstalled();
+                var tables = TableInstaller.DistinctTables(_refreshQueued).ToArray();
+                _refreshQueued.Clear();
+                RefreshTable(tables);
             },
             Avalonia.Threading.DispatcherPriority.Background
         );
@@ -148,8 +149,9 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
         var generation = _scanGeneration;
         try
         {
-            var found = await Task.Run(ReadLibrary);
+            var (found, sizes) = await Task.Run(() => (ReadLibrary(), TableSizes.Load()));
             StartupLog.Mark($"read {found.Count} tables");
+            _savedSizes ??= sizes; // a scan meanwhile may have loaded them already, and counted more
             if (generation == _scanGeneration)
             {
                 ShowLibrary(found);
@@ -202,20 +204,127 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
             t.IsVpx && VrDmdFix.HasBackup(t.TablePath)
         );
 
+    /// <summary>
+    /// Reads every table again. For changes to the whole library (the table folders, a restore); a change to one
+    /// table goes through <see cref="RefreshTable"/>. Sizes are counted only for tables that have none saved.
+    /// </summary>
+    internal void RefreshInstalled() => RefreshInstalled(countAllSizes: false);
+
+    /// <summary>RESCAN: every table read again, and every table's size counted again.</summary>
     [RelayCommand]
-    internal void RefreshInstalled()
+    void Rescan() => RefreshInstalled(countAllSizes: true);
+
+    void RefreshInstalled(bool countAllSizes)
     {
         if (App.IsLoadingSettings)
         {
             return;
         }
 
-        ShowLibrary(ReadLibrary());
+        ShowLibrary(ReadLibrary(), countAllSizes);
         _loaded.TrySetResult();
     }
 
+    /// <summary>
+    /// Reads these tables again after this app changed them (installed, removed, an add-on or ROM, played), instead
+    /// of reading every table: their cards update, come or go. Pass the table before and after when its file moved
+    /// (an update, a remix put back). A store's game has no files here to read, so it takes a full scan.
+    /// </summary>
+    internal void RefreshTable(params InstalledTable?[] tables)
+    {
+        if (App.IsLoadingSettings)
+        {
+            return;
+        }
+
+        var changed = tables.OfType<InstalledTable>().ToList();
+        if (!IsLoaded || changed.Any(t => !t.EngineInfo.ManagesFiles))
+        {
+            // Before the first scan is in, it may have read this table's folder already: read them all.
+            RefreshInstalled();
+            return;
+        }
+
+        // Once each: an update's table before and after is usually the same folder.
+        var found = TableInstaller.DistinctTables(
+            changed.Select(TableInstaller.Rescan).OfType<InstalledTable>()
+        );
+        var cards = found.Select(ReadCard).ToList();
+        _stats = PlayStats.Load();
+
+        // Out go the cards of what was there; in go what's there now, keeping a card when it's the same table.
+        var before = _allInstalled
+            .Where(i => changed.Concat(found).Any(t => TableInstaller.SameTable(i.Table, t)))
+            .ToList();
+        var items = cards
+            .Select(f =>
+            {
+                var item =
+                    before.FirstOrDefault(i => TableInstaller.SameTable(i.Table, f.Table))
+                    ?? new InstalledItem(f.Table, App);
+                item.Rescanned(f.Table);
+                ApplyCard(item, f);
+                return item;
+            })
+            .ToList();
+        _allInstalled =
+        [
+            .. _allInstalled
+                .Except(before)
+                .Concat(items)
+                .OrderBy(i => i.Table.Manifest.GameName, StringComparer.OrdinalIgnoreCase),
+        ];
+        foreach (var gone in before.Except(items))
+        {
+            Sizes.Remove(gone.Table.TablePath);
+        }
+
+        ShowCollections(); // a new card's collection menu
+        ShowInstalled();
+        App.Couch?.Refresh();
+        ShowSizes();
+        _ = ReadScoresAsync(items);
+        _ = CountSizesAsync(items, isRescan: false);
+        StartLinking();
+    }
+
+    /// <summary>
+    /// After the VR lobby or for couch mode: plays and favourites may have changed, the table folders haven't. A
+    /// table played meanwhile is read again (its high scores, and VPX may have saved settings next to it).
+    /// </summary>
+    internal void RefreshStats()
+    {
+        if (!IsLoaded)
+        {
+            return; // the first scan reads them
+        }
+
+        var was = _stats;
+        _stats = PlayStats.Load();
+        var played = _allInstalled
+            .Where(i =>
+                was.LastPlayedOf(i.Table.TablePath) != _stats.LastPlayedOf(i.Table.TablePath)
+            )
+            .Select(i => i.Table)
+            .ToArray();
+        foreach (var item in _allInstalled)
+        {
+            item.ApplyStats(_stats);
+        }
+
+        if (played.Length > 0)
+        {
+            RefreshTable(played);
+        }
+        else
+        {
+            FilterInstalled(); // the orders by plays, and the collection counts
+            App.Couch?.Refresh();
+        }
+    }
+
     /// <summary>The UI half of a rescan: the cards for what <see cref="ReadLibrary"/> found.</summary>
-    void ShowLibrary(List<CardFiles> found)
+    void ShowLibrary(List<CardFiles> found, bool countAllSizes = false)
     {
         _scanGeneration++;
         // Re-read stats every time: the VR lobby and its launcher write them too.
@@ -244,34 +353,54 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
         _ = EnsurePinemhiListAsync();
         foreach (var (item, files) in cards)
         {
-            item.ApplyStats(_stats);
-            item.IsBusy = App.Status.IsBusy(item.Table.TablePath); // keep a running fetch's button greyed after a rescan
-            (item.UserCard, item.UserPlayfield, item.UserBackglass, item.UserWheel) = files.Artwork;
-            item.Compact = IsCompactCards;
-            item.RefreshPinemhi(Settings);
-            App.Addons.RefreshAddonState(item, files.Addons);
-            if (item.Table.IsVpx)
-            {
-                item.LobbyGenericCabinet = Settings.IsGenericCabinetTable(item.Table.TablePath);
-                item.TableScale = files.Scale;
-                item.TableVrHeight = files.VrHeight;
-                item.HasAttractAudio = files.AttractAudio;
-                item.HasLobbyVideo = files.LobbyVideoFile;
-                item.HasLoadingVideo = files.LoadingVideoFile;
-                item.HasWheelArt = files.WheelArtFile;
-                item.HasDmdFix = files.DmdFix;
-                item.DmdFixDeclined = Settings.DmdFixDeclined.Contains(
-                    item.Table.TablePath,
-                    StringComparer.OrdinalIgnoreCase
-                );
-                item.AttractAudioSources = App.Media.AttractAudioSourcesFor(item.Table);
-                item.WheelArtSources = App.Media.WheelArtSourcesFor(item.Table);
-            }
+            ApplyCard(item, files);
         }
         ShowInstalled();
         App.Couch?.Refresh(); // not built yet while this one loads
-        _ = RefreshSizesAsync();
+
+        // Sizes as saved, but tables gone are dropped. Counted: every table on RESCAN, else the ones without a size.
+        var paths = _allInstalled
+            .Select(i => i.Table.TablePath)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var gone in Sizes.Keys.Where(p => !paths.Contains(p)).ToList())
+        {
+            Sizes.Remove(gone);
+        }
+        ShowSizes();
+        _ = ReadScoresAsync(_allInstalled);
+        var toCount = countAllSizes
+            ? _allInstalled
+            : _allInstalled.Where(i => !Sizes.ContainsKey(i.Table.TablePath)).ToList();
+        _ = CountSizesAsync(toCount, isRescan: countAllSizes);
         StartLinking();
+    }
+
+    /// <summary>What a scan read for one card, onto the card.</summary>
+    void ApplyCard(InstalledItem item, CardFiles files)
+    {
+        item.ApplyStats(_stats);
+        item.IsBusy = App.Status.IsBusy(item.Table.TablePath); // keep a running fetch's button greyed after a rescan
+        (item.UserCard, item.UserPlayfield, item.UserBackglass, item.UserWheel) = files.Artwork;
+        item.Compact = IsCompactCards;
+        item.RefreshPinemhi(Settings);
+        App.Addons.RefreshAddonState(item, files.Addons);
+        if (item.Table.IsVpx)
+        {
+            item.LobbyGenericCabinet = Settings.IsGenericCabinetTable(item.Table.TablePath);
+            item.TableScale = files.Scale;
+            item.TableVrHeight = files.VrHeight;
+            item.HasAttractAudio = files.AttractAudio;
+            item.HasLobbyVideo = files.LobbyVideoFile;
+            item.HasLoadingVideo = files.LoadingVideoFile;
+            item.HasWheelArt = files.WheelArtFile;
+            item.HasDmdFix = files.DmdFix;
+            item.DmdFixDeclined = Settings.DmdFixDeclined.Contains(
+                item.Table.TablePath,
+                StringComparer.OrdinalIgnoreCase
+            );
+            item.AttractAudioSources = App.Media.AttractAudioSourcesFor(item.Table);
+            item.WheelArtSources = App.Media.WheelArtSourcesFor(item.Table);
+        }
     }
 
     /// <summary>The last scan's automatic game linking: AUTO-LINK waits for it, so the two don't both write vrtm.json.</summary>
@@ -729,7 +858,7 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
         try
         {
             TableInstaller.Remove(item.Table);
-            RefreshInstalled();
+            RefreshTable(item.Table);
             App.Catalog.ApplyFilter();
         }
         catch (Exception e)
@@ -826,7 +955,7 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
         }
         App.Status.Text =
             $"Cleared {item.Title}'s texture cache ({DiskUsage.Format(freed)}). Its next start rebuilds it.";
-        _ = RefreshSizesAsync();
+        _ = CountSizesAsync([item], isRescan: false);
     }
 
     /// <summary>A PINemHi setting changed: the badges and menus say so.</summary>
@@ -877,43 +1006,119 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
 
     [ObservableProperty]
     public partial string InstalledSizeText { get; set; } = "";
-    int _sizeGeneration;
 
-    /// <summary>Works out each table's size and high scores in the background (big folders take a moment).</summary>
-    async Task RefreshSizesAsync()
+    /// <summary>Each table's disk use by table file (see <see cref="TableSizes"/>), saved between starts.</summary>
+    Dictionary<string, long> Sizes => _savedSizes ??= TableSizes.Load();
+
+    // Read with the startup scan, off the UI thread; read here if a scan needs them first.
+    Dictionary<string, long>? _savedSizes;
+
+    Task _saving = Task.CompletedTask;
+
+    /// <summary>Goes up with each RESCAN, which stops the counts started before it: it counts every table again.</summary>
+    int _rescans;
+
+    /// <summary>Numbers each count, and which count last started on a table: only that one's size is kept.</summary>
+    int _counts;
+    readonly Dictionary<string, int> _countFor = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The saved sizes onto the cards, and the total.</summary>
+    void ShowSizes()
     {
-        var gen = ++_sizeGeneration;
-        var items = _allInstalled.ToList();
-        var sizes = await Task.Run(() =>
-            items
-                .Select(i =>
-                    i.Table.EngineInfo.ManagesFiles ? DiskUsage.SizeOf(i.Table, Settings) : 0
-                )
-                .ToList()
-        );
-        var scores = await Task.Run(() =>
-            items
-                .Select(i =>
-                    i.Table.IsVpx ? Lobby.LobbyText.HighScoreLines(HighScores.Read(i.Table)) : []
-                )
-                .ToList()
-        );
-        if (gen != _sizeGeneration)
+        foreach (var item in _allInstalled)
         {
-            return; // a newer scan replaced these items
+            item.SizeBytes = Sizes.GetValueOrDefault(item.Table.TablePath);
         }
-
-        for (var i = 0; i < items.Count; i++)
-        {
-            items[i].SizeBytes = sizes[i];
-            items[i].TopScore = scores[i].FirstOrDefault() ?? "";
-            items[i].MoreScores = scores[i].Count > 1 ? scores[i][1].Replace("  ·  ", "\n") : "";
-        }
-        InstalledSizeText = DiskUsage.Format(sizes.Sum());
+        InstalledSizeText = DiskUsage.Format(_allInstalled.Sum(i => i.SizeBytes));
         if (InstalledSort == "Largest first")
         {
             FilterInstalled();
         }
+    }
+
+    /// <summary>
+    /// Counts these tables' sizes and saves them. That's going through every file in each table's folder, so it runs
+    /// at background disk priority: on a hard disk it would slow everything else down. The cards show the sizes every
+    /// couple of seconds as they come in. A table counted again meanwhile keeps the newer count, and a table removed
+    /// meanwhile gets no size back.
+    /// </summary>
+    async Task CountSizesAsync(IReadOnlyList<InstalledItem> items, bool isRescan)
+    {
+        var gen = isRescan ? ++_rescans : _rescans;
+        var tables = items.Select(i => i.Table).Where(t => t.EngineInfo.ManagesFiles).ToList();
+        if (tables.Count == 0)
+        {
+            return;
+        }
+
+        var count = ++_counts;
+        foreach (var t in tables)
+        {
+            _countFor[t.TablePath] = count;
+        }
+        var batch = new Progress<List<(string Path, long Size)>>(counted =>
+        {
+            var listed = _allInstalled
+                .Select(i => i.Table.TablePath)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            foreach (var (path, size) in counted)
+            {
+                if (listed.Contains(path) && _countFor.GetValueOrDefault(path) == count)
+                {
+                    Sizes[path] = size;
+                }
+            }
+            ShowSizes();
+            var copy = new Dictionary<string, long>(Sizes, StringComparer.OrdinalIgnoreCase);
+            _saving = _saving.ContinueWith(_ => TableSizes.Save(copy), TaskScheduler.Default); // in order
+        });
+        IProgress<List<(string Path, long Size)>> report = batch;
+        await BackgroundIo.Run(() =>
+        {
+            var counted = new List<(string, long)>();
+            var since = Environment.TickCount64;
+            foreach (var t in tables)
+            {
+                if (Volatile.Read(ref _rescans) != gen)
+                {
+                    break; // RESCAN counts them all again
+                }
+
+                counted.Add((t.TablePath, DiskUsage.SizeOf(t, Settings)));
+                if (Environment.TickCount64 - since >= 2000)
+                {
+                    report.Report(counted);
+                    counted = [];
+                    since = Environment.TickCount64;
+                }
+            }
+            if (counted.Count > 0)
+            {
+                report.Report(counted);
+            }
+            return 0;
+        });
+    }
+
+    /// <summary>Reads these tables' high scores in the background, for their cards.</summary>
+    async Task ReadScoresAsync(IReadOnlyList<InstalledItem> items)
+    {
+        var vpx = items.Where(i => i.Table.IsVpx).ToList();
+        var scores = await Task.Run(() =>
+            vpx.Select(i => Lobby.LobbyText.HighScoreLines(HighScores.Read(i.Table))).ToList()
+        );
+        for (var i = 0; i < vpx.Count; i++)
+        {
+            vpx[i].TopScore = scores[i].FirstOrDefault() ?? "";
+            vpx[i].MoreScores = scores[i].Count > 1 ? scores[i][1].Replace("  ·  ", "\n") : "";
+        }
+    }
+
+    /// <summary>A desktop table has closed: its high scores and size may have changed.</summary>
+    internal void TablePlayed(InstalledItem item)
+    {
+        _ = ReadScoresAsync([item]);
+        _ = CountSizesAsync([item], isRescan: false);
     }
 
     /// <summary>Downloads the NVRAM maps the first time (and monthly), then shows the scores they unlock.</summary>
@@ -922,7 +1127,7 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
         var hadMaps = Directory.Exists(HighScores.MapsDir);
         if (await HighScores.EnsureMapsAsync(CancellationToken.None) && !hadMaps)
         {
-            await RefreshSizesAsync();
+            await ReadScoresAsync(_allInstalled);
         }
     }
 }

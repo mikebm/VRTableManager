@@ -115,7 +115,7 @@ public sealed partial class CouchViewModel(MainViewModel app) : ChildViewModel(a
         // Still loading at startup: the lists fill when the scan is in.
         if (App.Library.IsLoaded)
         {
-            App.Library.RefreshInstalled();
+            App.Library.RefreshStats(); // the lobby or a table may have changed them
         }
         Show(Current?.Name);
         IsOpen = true;

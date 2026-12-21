@@ -202,7 +202,7 @@ public sealed partial class LibraryViewModel
                     : "✓ Installed. Its ROM isn't in the catalog; use Add ROM in My Tables."
                 ) + installed.InstallNote
             );
-            RefreshInstalled();
+            RefreshTable(replacing, installed);
             App.Catalog.ApplyFilter();
             if (getRom)
             {

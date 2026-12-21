@@ -531,7 +531,7 @@ public sealed partial class AddonsViewModel(MainViewModel app) : ChildViewModel(
                             )
                 );
             }
-            App.Library.RefreshInstalled();
+            App.Library.RefreshTable(table);
         }
         catch (OperationCanceledException)
         {
@@ -558,7 +558,7 @@ public sealed partial class AddonsViewModel(MainViewModel app) : ChildViewModel(
                     ),
                 error: true
             );
-            App.Library.RefreshInstalled();
+            App.Library.RefreshTable(table);
         }
         catch (Exception e)
         {
@@ -642,7 +642,7 @@ public sealed partial class AddonsViewModel(MainViewModel app) : ChildViewModel(
         {
             App.Status.Text = $"Couldn't remove the {slot.Name}: " + e.Message;
         }
-        App.Library.RefreshInstalled();
+        App.Library.RefreshTable(table);
     }
 
     [RelayCommand]

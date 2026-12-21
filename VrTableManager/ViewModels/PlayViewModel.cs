@@ -243,6 +243,9 @@ public sealed partial class PlayViewModel(MainViewModel app) : ChildViewModel(ap
                         {
                             Avalonia.Threading.Dispatcher.UIThread.Post(() => TableRunning = false);
                             TrySaveStats(st => st.AddTime(path, DateTime.Now - started));
+                            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+                                App.Library.TablePlayed(item)
+                            );
                             if (item.Table.IsVpx)
                             {
                                 VpxIniLayers.Finish(running); // waits for the save back, so the panels read it
@@ -267,6 +270,7 @@ public sealed partial class PlayViewModel(MainViewModel app) : ChildViewModel(ap
             TableRunning = false;
             TrySaveStats(st => st.AddTime(path, DateTime.Now - started));
             item.ApplyStats(App.Library.Stats);
+            App.Library.TablePlayed(item);
             App.Status.Text = $"Finished {item.Title}. Pick your next table.";
             Ui.ShowAfterPlay();
             if (ZenGames.For(engine.Id) != null)

@@ -122,7 +122,7 @@ public sealed partial class RomsViewModel(MainViewModel app) : ChildViewModel(ap
             // would find the old one and land here again.
             if (TrySaveManifest(t))
             {
-                App.Library.RefreshInstalledSoon();
+                App.Library.RefreshTableSoon(t);
             }
 
             return;
@@ -142,7 +142,7 @@ public sealed partial class RomsViewModel(MainViewModel app) : ChildViewModel(ap
             {
                 if (TrySaveManifest(t))
                 {
-                    App.Library.RefreshInstalledSoon();
+                    App.Library.RefreshTableSoon(t);
                 }
 
                 return;
@@ -175,7 +175,7 @@ public sealed partial class RomsViewModel(MainViewModel app) : ChildViewModel(ap
         }
         if (TrySaveManifest(t) && changed)
         {
-            App.Library.RefreshInstalledSoon();
+            App.Library.RefreshTableSoon(t);
         }
     }
 
@@ -326,7 +326,7 @@ public sealed partial class RomsViewModel(MainViewModel app) : ChildViewModel(ap
                         job.Finish(
                             $"✓ Installed {string.Join(", ", fromStern.Select(Path.GetFileName))} from Stern's site.{aliasNote} Ready to play."
                         );
-                        App.Library.RefreshInstalled();
+                        App.Library.RefreshTable(table);
                         return;
                     }
                 }
@@ -393,7 +393,7 @@ public sealed partial class RomsViewModel(MainViewModel app) : ChildViewModel(ap
                         : $"✓ Installed {placed.Count} ROM files ({string.Join(", ", placed.Select(Path.GetFileNameWithoutExtension))}). Ready to play.",
                 error: stillMissing
             );
-            App.Library.RefreshInstalled();
+            App.Library.RefreshTable(table);
         }
         catch (OperationCanceledException)
         {
@@ -630,6 +630,6 @@ public sealed partial class RomsViewModel(MainViewModel app) : ChildViewModel(ap
             App.Status.Text = "Couldn't add the ROM: " + e.Message;
             return;
         }
-        App.Library.RefreshInstalled();
+        App.Library.RefreshTable(item.Table);
     }
 }

@@ -184,9 +184,10 @@ public sealed partial class LibraryViewModel
             return;
         }
 
+        InstalledTable? back = null;
         try
         {
-            var back = await Task.Run(() => TableInstaller.RevertRemix(remix, Settings));
+            back = await Task.Run(() => TableInstaller.RevertRemix(remix, Settings));
             App.Status.Text =
                 $"Put {original.GameName} back in place of the remix. Its VR lobby video is the remix's: record "
                 + "it again if they look different."
@@ -200,7 +201,7 @@ public sealed partial class LibraryViewModel
         {
             App.Status.EndBusy(remix.TablePath);
         }
-        RefreshInstalled();
+        RefreshTable(remix, back);
         App.Catalog.ApplyFilter();
     }
 }

@@ -214,7 +214,7 @@ public sealed partial class LibraryViewModel
             // replaced the tables with copies read before they were saved, which would still show as unlinked.
             if (changed.Count > 0)
             {
-                RefreshInstalled(); // re-reads vrtm.json and pictures
+                RefreshTable([.. changed]); // re-reads vrtm.json and pictures
             }
             ApplyTableUpdates();
             AutoLinkProgress = "";
