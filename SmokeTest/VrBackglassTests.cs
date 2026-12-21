@@ -639,9 +639,10 @@ public class VrBackglassTests
         var again = VrBackglass.WithScript(withBlock, p);
         results.Add(
             (
-                withBlock.Contains(
-                    "vrtmItem.X = 500 : vrtmItem.Y = -185 : vrtmItem.Height = 1300 : vrtmItem.RotX = -90"
-                )
+                withBlock.Contains("vrtmItem.X = 500\r\n")
+                    && withBlock.Contains("vrtmItem.Y = -185\r\n")
+                    && withBlock.Contains("vrtmItem.Height = 1300\r\n")
+                    && withBlock.Contains("vrtmItem.RotX = -90\r\n")
                     && again == withBlock
                     && VrBackglass.WithScript(withBlock, null) == "Option Explicit\r\n",
                 "VR backglass: the script block moves vr_backglass*, isn't added twice, and comes out again"

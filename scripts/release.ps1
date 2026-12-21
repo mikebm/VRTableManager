@@ -70,7 +70,8 @@ if (-not $Repo) {
     if ($url -notmatch 'github\.com[:/](?<r>[^/]+/[^/]+?)(\.git)?$') { throw "origin isn't a GitHub repository ($url). Pass -Repo owner/name." }
     $Repo = $Matches.r
 }
-if (GitOut @('status', '--porcelain')) {
+# Markdown files (notes, docs) don't count as uncommitted changes.
+if (GitOut @('status', '--porcelain', '--', ':!*.md')) {
     if (-not $NoPublish) { throw "The working tree has uncommitted changes. Commit or stash them first." }
     Write-Warning "Uncommitted changes are included in this local build (-NoPublish)."
 }
