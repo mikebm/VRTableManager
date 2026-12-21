@@ -22,6 +22,7 @@ local BOX_DEEP = 16.0
 local done, level, since, next_look = false, nil, 0, 0
 local lost_at -- since when the table script has said there is no table
 local score_image -- the display image, found further down
+local native_placed = false -- the last cabinet was put where the table's own body is (the Williams tables)
 local dmd_since, dmd_next -- when the display image was first looked for, and when to look again
 local window -- where the backbox's window is, once the cabinet is there
 
@@ -401,6 +402,7 @@ local origin, extent = mesh_bounds(mesh)
     -- place, no slope, with the artwork on it.
     local spot, size, roll = at, { wide, long, 1 }, -SLOPE
     local native = false
+    native_placed = false
     if origin and extent and live then
         for _, body in ipairs(bodies or {}) do
             if math.abs(body.ex - extent.x) < extent.x * 0.12 and math.abs(body.ey - extent.y) < extent.y * 0.12
@@ -408,6 +410,7 @@ local origin, extent = mesh_bounds(mesh)
                 -- Centred on the body across and along; floors level (the dressed mesh can be taller than the body).
                 spot = { body.x - origin.x, body.y - origin.y, body.z - body.ez - (origin.z - extent.z) }
                 size, roll, native = { 1, 1, 1 }, 0, true
+                native_placed = true
                 say("the table's own cabinet body is this mesh's size: placed where the body is")
                 break
             end
@@ -855,6 +858,40 @@ local function hide_rails(map)
     end
 end
 
+-- Flat parts of a table (an apron, the art on its sides, a fence) can reach past the front of the cabinet. Each is
+-- cut short at the front by scaling it along the table, its back end staying where it is.
+local TRIM_SKIP = { "coll", "env", "sensor", "aura", "sky", "capture", "backwall", "cabinet_metal" }
+
+local function trim_front(map, limit)
+    local blank = StructObject.new(find("ScriptStruct /Script/Engine.HitResult"))
+    for _, component in ipairs(objects_of("Class /Script/Engine.StaticMeshComponent")) do
+        local name = full_name(component)
+        local part = name:find(map, 1, true) and name:match("%.PersistentLevel%.([^%.]+)%.")
+        local lower = part and part:lower()
+        local skip = not lower
+        for _, word in ipairs(TRIM_SKIP) do
+            skip = skip or lower:find(word, 1, true) ~= nil
+        end
+        local box = not skip and try(function() return world_box(component) end)
+        if box and box.ey > 20 and box.ez < 20 and box.y + box.ey > limit + 3 then
+            local back = box.y - box.ey
+            local keep = (limit - back) / (box.ey * 2)
+            if keep >= 0.7 and keep < 1 then
+                local at = component:K2_GetComponentLocation()
+                local scale = component:K2_GetComponentScale()
+                local ok, problem = pcall(function()
+                    component:SetMobility(2)
+                    component:SetWorldScale3D(Vector3f.new(scale.x, scale.y * keep, scale.z))
+                    local centre = back + box.ey * keep
+                    component:K2_SetWorldLocation(Vector3f.new(at.x, centre - (box.y - at.y) * keep, at.z), false, blank, true)
+                end)
+                say(string.format("cut %s short at the front by %.0f cm%s", part, (1 - keep) * box.ey * 2,
+                    ok and "" or (", failed: " .. tostring(problem))))
+            end
+        end
+    end
+end
+
 local function build(map)
     local parts = named_parts(map)
     if not parts.playfield_obj then
@@ -900,6 +937,9 @@ local function build(map)
                 try(function() parts[name]:SetVisibility(false, false) end)
             end
             try(function() hide_rails(map) end)
+            if not native_placed then
+                try(function() trim_front(map, playfield.y + (playfield.ey or 63) + 3) end)
+            end
             shown_parts = parts
             show_sides()
             return
