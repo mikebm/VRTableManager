@@ -22,6 +22,9 @@ local BOX_DEEP = 16.0
 local done, level, since, next_look = false, nil, 0, 0
 local lost_at -- since when the table script has said there is no table
 local score_image -- the display image, found further down
+-- Tables whose side panels stand up through the cabinet's rails: the height the panels are cut to, in cm above the
+-- playfield. The liner measures 35 cm, which is no use for these.
+local RAIL_HEIGHT = { HASBRO_My_Little_Pony = 14 }
 local native_placed = false -- the last cabinet was put where the table's own body is (the Williams tables)
 local rail_top -- the height of the cabinet's side rails, in the world, when its inner part says
 local dmd_since, dmd_next -- when the display image was first looked for, and when to look again
@@ -439,6 +442,9 @@ local origin, extent = mesh_bounds(mesh)
         local liner = live and try(function() return inside_box(live) end)
         if liner then
             rail_top = spot[3] + liner.origin.z + liner.extent.z
+            if RAIL_HEIGHT[game_folder or ""] then
+                rail_top = playfield.z + RAIL_HEIGHT[game_folder]
+            end
             say(string.format("the cabinet's side rails are %.0f cm above the playfield", rail_top - playfield.z))
         end
     end
