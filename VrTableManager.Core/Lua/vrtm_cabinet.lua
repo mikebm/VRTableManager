@@ -337,12 +337,14 @@ local function intro_cabinet(game_folder, playfield, walls, live, bodies)
     -- A table that carries a cabinet body of this mesh's size (the Williams tables) has it as made: same size, same
     -- place, no slope, with the artwork on it.
     local spot, size, roll = at, { wide, long, 1 }, -SLOPE
+    local native = false
     if origin and extent and live then
         for _, body in ipairs(bodies or {}) do
             if math.abs(body.ex - extent.x) < extent.x * 0.12 and math.abs(body.ey - extent.y) < extent.y * 0.12
                 and math.abs(body.ez - extent.z) < extent.z * 0.12 then
-                spot = { body.x - origin.x, body.y - origin.y, body.z - origin.z }
-                size, roll = { 1, 1, 1 }, 0
+                -- Centred on the body across and along; floors level (the dressed mesh can be taller than the body).
+                spot = { body.x - origin.x, body.y - origin.y, body.z - body.ez - (origin.z - extent.z) }
+                size, roll, native = { 1, 1, 1 }, 0, true
                 say("the table's own cabinet body is this mesh's size: placed where the body is")
                 break
             end
@@ -358,6 +360,10 @@ local function intro_cabinet(game_folder, playfield, walls, live, bodies)
         y = at[2] + along * math.cos(turn) - up * math.sin(turn),
         z = at[3] + up * math.cos(turn) + along * math.sin(turn),
     }
+    -- Such a table draws its own DMD in its backbox: a second one would double it.
+    if native then
+        window = nil
+    end
     say(string.format("placed %s at %.0f, %.0f, %.0f, stretched %.2f x %.2f", from, at[1], at[2], at[3], wide, long))
     return true
 end
@@ -874,7 +880,8 @@ local function score_image()
                 local tall = try(function() return image:Blueprint_GetSizeY() end) or 1
                 log(string.format("VRTM dmd: image %s %sx%s", full_name(image):gsub("%%", ""), wide, tall))
                 local shape = wide / math.max(tall, 1)
-                if not best or shape > best_shape then
+                -- A strip a few pixels wide is not a display.
+                if wide >= 64 and (not best or shape > best_shape) then
                     best, best_shape = image, shape
                 end
             end
