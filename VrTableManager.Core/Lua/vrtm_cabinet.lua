@@ -258,7 +258,7 @@ local function materials_of(component)
 end
 
 -- The intro room's cabinet round the table: the table's own if its blueprint loads, else the plain one.
-local function intro_cabinet(game_folder, playfield, walls, live)
+local function intro_cabinet(game_folder, playfield, walls, live, bodies)
     local mesh, materials, from
     local glass = {}
     local dressed_mesh = live and try(function() return live.StaticMesh end)
@@ -334,7 +334,21 @@ local function intro_cabinet(game_folder, playfield, walls, live)
         middle.y - (inside_y * long * math.cos(turn) - inside_z * math.sin(turn)),
         playfield.z - inside_z * math.cos(turn) - 0.35, -- high enough to hide the table's own rails
     }
-    if not spawn(mesh, materials, at, { wide, long, 1 }, 0, -SLOPE, glass) then
+    -- A table that carries a cabinet body of this mesh's size (the Williams tables) has it as made: same size, same
+    -- place, no slope, with the artwork on it.
+    local spot, size, roll = at, { wide, long, 1 }, -SLOPE
+    if origin and extent and live then
+        for _, body in ipairs(bodies or {}) do
+            if math.abs(body.ex - extent.x) < extent.x * 0.12 and math.abs(body.ey - extent.y) < extent.y * 0.12
+                and math.abs(body.ez - extent.z) < extent.z * 0.12 then
+                spot = { body.x - origin.x, body.y - origin.y, body.z - origin.z }
+                size, roll = { 1, 1, 1 }, 0
+                say("the table's own cabinet body is this mesh's size: placed where the body is")
+                break
+            end
+        end
+    end
+    if not spawn(mesh, materials, spot, size, 0, roll, glass) then
         return false
     end
     -- The window's middle on the cabinet: along it, and up it.
@@ -707,6 +721,21 @@ local function own_body(name)
     return false
 end
 
+local function body_boxes(map)
+    local boxes = {}
+    for _, component in ipairs(objects_of("Class /Script/Engine.StaticMeshComponent")) do
+        local name = full_name(component)
+        local part = name:find(map, 1, true) and name:match("%.PersistentLevel%.([^%.]+)%.")
+        if part and own_body(part:lower()) then
+            local box = try(function() return world_box(component) end)
+            if box and box.ez > 20 then
+                boxes[#boxes + 1] = box
+            end
+        end
+    end
+    return boxes
+end
+
 local function hide_rails(map)
     for _, component in ipairs(objects_of("Class /Script/Engine.StaticMeshComponent")) do
         local name = full_name(component)
@@ -751,7 +780,7 @@ local function build(map)
     end
 
     local function place(live)
-        local ok, placed = pcall(intro_cabinet, game_folder, playfield, walls, live)
+        local ok, placed = pcall(intro_cabinet, game_folder, playfield, walls, live, try(function() return body_boxes(map) end))
         if not ok then
             say("intro cabinet failed: " .. tostring(placed))
         end
