@@ -221,7 +221,12 @@ local function surface_y(component, at)
     local hit = StructObject.new(find("ScriptStruct /Script/Engine.HitResult"))
     local color = StructObject.new(find("ScriptStruct /Script/CoreUObject.LinearColor"))
     local world = uevr.api:get_engine().GameViewport.World
-    try(function() component:SetCollisionEnabled(2) end) -- queries only, for this
+    -- Collision is off on the copy (nothing may get in the ball's way): on, blocking everything, for the trace only.
+    try(function() component:SetCollisionEnabled(3) end)
+    try(function() component:SetCollisionResponseToAllChannels(2) end)
+    local mode = try(function() return component:GetCollisionEnabled() end)
+    local flag = try(function() return component.StaticMesh.BodySetup.CollisionTraceFlag end)
+    say("the cabinet's collision is " .. tostring(mode) .. ", its trace flag " .. tostring(flag))
     local ok, problem = pcall(function()
         library:LineTraceSingle(world, Vector3f.new(at.x, at.y + 30, at.z), Vector3f.new(at.x, at.y - 40, at.z), 0, true,
             {}, 0, hit, false, color, color, 0.0)
