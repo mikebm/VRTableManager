@@ -1103,7 +1103,7 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
         {
             TableInstaller.Remove(item.Table);
             RefreshTable(item.Table);
-            App.Catalog.ApplyFilter();
+            App.Catalog.ApplyFilter(preserveSelection: true);
         }
         catch (Exception e)
         {

@@ -92,7 +92,9 @@
                   Command="{Binding ShowEarlierCommand}" />
 
           <!-- Card grid -->
-          <ListBox x:Name="CatalogGrid" Classes="grid" ItemsSource="{Binding Games}" SelectedItem="{Binding SelectedGame}">
+          <!-- A refresh picks the card again, which mustn't scroll the list to it. -->
+          <ListBox x:Name="CatalogGrid" Classes="grid" ItemsSource="{Binding Games}" SelectedItem="{Binding SelectedGame}"
+                   AutoScrollToSelectedItem="False">
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="vm:GameItem">
                 <Border Classes="tile" Width="214">

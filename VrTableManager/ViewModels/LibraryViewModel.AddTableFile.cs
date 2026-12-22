@@ -204,7 +204,7 @@ public sealed partial class LibraryViewModel
                 ) + installed.InstallNote
             );
             RefreshTable(replacing, installed);
-            App.Catalog.ApplyFilter();
+            App.Catalog.ApplyFilter(preserveSelection: true);
             if (getRom)
             {
                 // Its ROM fetch marks the table busy itself.
@@ -456,7 +456,7 @@ public sealed partial class LibraryViewModel
 
         item.Relinked(); // name, picture and everything else the card reads from the manifest
         ShowInstalled(); // its ROM, add-ons, rules and update check now go by the new game
-        App.Catalog.ApplyFilter(); // Get Tables marks it installed
+        App.Catalog.ApplyFilter(preserveSelection: true); // Get Tables marks it installed
         job.Finish($"✓ Linked to {game.DisplayTitle}, v{tf.Version ?? "?"}.");
         return true;
     }

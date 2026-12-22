@@ -362,6 +362,7 @@ public sealed partial class CatalogViewModel(MainViewModel app) : ChildViewModel
         var selectedId = selected?.Game.Id;
         var selectedOffset = selected == null ? -1 : Games.IndexOf(selected);
         var previousPageStart = _pageStart;
+        var previousCount = Games.Count;
         _installedIds = App.Library.AllInstalled.Select(i => i.Table.Manifest.GameId).ToHashSet();
         var search = TableSearch.Parse(SearchText);
         var scored = _allGames
@@ -417,6 +418,11 @@ public sealed partial class CatalogViewModel(MainViewModel app) : ChildViewModel
         }
         Games.Clear();
         AddPage();
+        // A refresh shows as many cards as before, so the list stays where it was scrolled to.
+        while (preserveSelection && Games.Count < previousCount && HasMore)
+        {
+            AddPage();
+        }
         SelectedGame =
             Games.FirstOrDefault(g => g.Game.Id == selectedId)
             ?? (preserveSelection ? selected : null);

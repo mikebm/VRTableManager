@@ -202,6 +202,6 @@ public sealed partial class LibraryViewModel
             App.Status.EndBusy(remix.TablePath);
         }
         RefreshTable(remix, back);
-        App.Catalog.ApplyFilter();
+        App.Catalog.ApplyFilter(preserveSelection: true);
     }
 }
