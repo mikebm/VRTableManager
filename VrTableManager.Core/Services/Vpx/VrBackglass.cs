@@ -723,7 +723,14 @@ public static partial class VrBackglass
     /// A panel covering the whole front of the backbox (<see cref="BackglassArea"/>), not a screen made for VPX.
     /// </param>
     /// <param name="Art">A BGDark flasher bigger than the backglass VPX adds (Tales from the Crypt).</param>
-    public sealed record Screen(int Item, string Name, bool WholeFront = false, bool Art = false);
+    /// <param name="Oversized">A backglass panel bigger than the backglass VPX adds (Star Trek).</param>
+    public sealed record Screen(
+        int Item,
+        string Name,
+        bool WholeFront = false,
+        bool Art = false,
+        bool Oversized = false
+    );
 
     /// <summary>
     /// A VR table's cabinet screen made for VPX 10.8's backglass (a part showing the "backglassimage" picture, which
@@ -784,14 +791,24 @@ public static partial class VrBackglass
             {
                 return new Screen(flat.Item, flat.Name);
             }
-            var whole =
+            // A lone panel: one covering the whole front, or a square one VPX's backglass would leave a border on.
+            Part? front = null;
+            var oversized = false;
+            if (
                 parts is { Screens: [], FlatScreens: [], Panels: [var panel] }
                 && pupBackglass
                 && PanelCorners(panel.Fields, out _) is { } c
-                && BackglassArea(c, parts.Dmds) != c
-                    ? panel
-                    : null;
-            var screen = whole ?? (parts.Screens is [var only] ? only : null);
+            )
+            {
+                var whole = BackglassArea(c, parts.Dmds) != c;
+                oversized =
+                    !whole
+                    && PanelCorners(panel.Fields, out _, square: true) != null
+                    && TableWidth(game) is { } across
+                    && c[1].X - c[0].X >= 1.05f * AddedScale * across;
+                front = whole || oversized ? panel : null;
+            }
+            var screen = front ?? (parts.Screens is [var only] ? only : null);
             return
                 parts is { OwnDisplay: false, Template: not null }
                 && screen != null
@@ -803,7 +820,7 @@ public static partial class VrBackglass
                     screen.Name,
                     Collections(game, screen.Name)
                 )
-                ? new Screen(screen.Item, screen.Name, IsWholeFront(screen, parts))
+                ? new Screen(screen.Item, screen.Name, IsWholeFront(screen, parts), Oversized: oversized)
                 : null;
         }
         catch (Exception)

@@ -1021,6 +1021,32 @@ public class VrBackglassTests
             )
         );
 
+        // Star Trek: its panel is bigger than the backglass VPX adds.
+        string Sized(string name, float width)
+        {
+            var vpx = Table(
+                root,
+                name,
+                [Panel("PinCab_Backglass", "", Rec("U3DM", I32(1))), Flasher("bulb")],
+                [],
+                pupBackglass: true
+            );
+            SetWidth(vpx, width);
+            return vpx;
+        }
+        var big = Sized("oversized", 750); // VPX's backglass: 900 wide, the panel 1000
+        var bigOffer = VrDmdFix.Find(big);
+        VrDmdFix.Apply(big);
+        results.Add(
+            (
+                bigOffer is [{ Item: 0, Backglass: true, Oversized: true }]
+                    && VrBackglass.HasOwnDisplay(big)
+                    && VrDmdFix.BackupIsOriginal(big)
+                    && VrDmdFix.Find(Sized("fits", 952)).Count == 0,
+                "VR backglass: a panel bigger than VPX's backglass is offered a display of its size (Star Trek)"
+            )
+        );
+
         var stood = VrBackglass.Find(flashers);
         results.Add(
             (

@@ -224,9 +224,16 @@ public static class PupPacks
                 return null;
             }
             var script = File.Exists(t.TablePath) ? RomDetector.Inspect(t.TablePath) : null;
+            // Without the script driving PuP, the plugin looks for the ROM's name (Star Trek's pack came as
+            // st_161hc, its script runs st_161h). Only a folder for the same game: "st_" both.
+            var name = script switch
+            {
+                { UsesPup: true } => script.PupName,
+                { UsesPinMame: true, GameName: { } rom } when SameGame(rom, pack.Folder) => rom,
+                _ => null,
+            };
             if (
-                script is not { UsesPup: true, PupName: { } name }
-                || string.IsNullOrWhiteSpace(name)
+                string.IsNullOrWhiteSpace(name)
                 || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0
                 || name.Equals(pack.Folder, StringComparison.OrdinalIgnoreCase)
             )
@@ -261,6 +268,11 @@ public static class PupPacks
             return null; // a launch goes ahead with the pack where it is
         }
     }
+
+    // ROM names start with the game's short name: "st_161h", "st_161hc".
+    static bool SameGame(string rom, string folder) =>
+        rom.IndexOf('_') is > 0 and var end
+        && folder.StartsWith(rom[..(end + 1)], StringComparison.OrdinalIgnoreCase);
 
     /// <summary>The table's record follows a folder <see cref="MatchScriptName"/> renamed. Never throws.</summary>
     public static void RecordScriptName(InstalledTable t, PackRename rename)

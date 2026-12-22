@@ -172,6 +172,30 @@ public class PupPackTests
             Path.Combine(folder, "Jaws.vpx"),
             "Set PuPlayer = CreateObject(\"PinUpPlayer.PinDisplay\")\r\nPuPlayer.Init pBackglass, \"jaws50\"\r\n"
         );
+        // Star Trek: the script drives no PuP, so the plugin looks for the ROM's name.
+        var st = Path.Combine(root, "pup-rename", "rom");
+        Directory.CreateDirectory(Path.Combine(st, "pupvideos", "st_161hc"));
+        File.WriteAllText(
+            Path.Combine(st, "st.vpx"),
+            "Const cGameName = \"st_161h\"\r\nLoadVPM \"01560000\", \"sam.VBS\", 3.10\r\n"
+        );
+        var stTable = new InstalledTable(
+            new TableManifest
+            {
+                GameId = "st",
+                GameName = "Star Trek",
+                VpxFile = "st.vpx",
+                PupPack = new InstalledAddon { FileId = "f", Folder = "st_161hc" },
+            },
+            Path.Combine(st, "st.vpx"),
+            st
+        );
+        var stMoved = PupPacks.MatchScriptName(stTable);
+        yield return (
+            stMoved is { Name: "st_161h" } && Directory.Exists(Path.Combine(st, "pupvideos", "st_161h")),
+            "PuP pack of a ROM table whose script drives no PuP: moved to the ROM's name"
+        );
+
         // Dark Princess installed before its script's pack name could be read: the folder moves to that name, and a
         // folder already renamed by hand only gets the record caught up.
         foreach (var byHand in new[] { false, true })

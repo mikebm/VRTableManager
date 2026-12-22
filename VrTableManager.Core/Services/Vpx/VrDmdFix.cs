@@ -42,7 +42,8 @@ public static class VrDmdFix
         string Name,
         bool Backglass = false,
         bool WholeFront = false,
-        bool Art = false
+        bool Art = false,
+        bool Oversized = false
     );
 
     public static string BackupPath(string vpx) => vpx + BackupSuffix;
@@ -74,7 +75,7 @@ public static class VrDmdFix
         return
             backglass
             && VrBackglass.FindScreen(vpx, backglassFile, pupPlugin: dmds, packsIn) is { } screen
-            ? [.. found, new Flasher(screen.Item, screen.Name, true, screen.WholeFront, screen.Art)]
+            ? [.. found, new Flasher(screen.Item, screen.Name, true, screen.WholeFront, screen.Art, screen.Oversized)]
             : found;
     }
 
