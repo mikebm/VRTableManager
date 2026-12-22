@@ -99,7 +99,7 @@ public static partial class VrBackglass
             }
             return (
                 place && ShowsBackglass(vpx)
-                    ? Flashers(vpx, game, parts) ?? Read(vpx, game, parts)
+                    ? Flashers(vpx, game, parts) ?? StandingFlasher(game, parts) ?? Read(vpx, game, parts)
                     : null,
                 false
             );
@@ -392,6 +392,7 @@ public static partial class VrBackglass
 
         /// <summary>A flasher that's the unlit backglass picture (BGDark).</summary>
         public readonly List<Part> DarkArt = [];
+        public readonly List<Part> StandingArt = [];
 
         /// <summary>Each DMD flasher's height, depth bias and visibility, for a panel covering the whole front.</summary>
         public readonly List<(float Height, float Bias, bool Shown)> Dmds = [];
@@ -436,6 +437,10 @@ public static partial class VrBackglass
                 if (DarkArtName().IsMatch(name))
                 {
                     found.DarkArt.Add(new(i, name, fields));
+                }
+                if (StandingArtName().IsMatch(name))
+                {
+                    found.StandingArt.Add(new(i, name, fields));
                 }
                 if (IsFlatScreen(fields))
                 {
@@ -533,6 +538,50 @@ public static partial class VrBackglass
             PadX = (int)Math.Clamp(MathF.Floor((w - panelW) / 2), 0, 4096),
             PadY = (int)Math.Clamp(MathF.Floor((h - panelH) / 2), 0, 4096),
         };
+    }
+
+    /// <summary>
+    /// Where VPX's backglass goes on a cabinet whose backglass is a flasher saved standing up, with the script
+    /// swapping its picture (VRBackglassFlasher in Game of Thrones): just in front of it, drawn last. Null unless
+    /// there's one such flasher and no panel or screen that shows.
+    /// </summary>
+    static Placement? StandingFlasher(Storage game, Parts parts)
+    {
+        if (
+            parts
+                is not {
+                    OwnDisplay: false,
+                    AddedName: false,
+                    Screens: [],
+                    DarkArt: [],
+                    StandingArt: [var art]
+                }
+            || parts.Panels.Any(p => !p.Fields.TryGetValue("TVIS", out var seen) || Int(seen) != 0)
+            || DragBounds(game, art.Item) is not var (x, y, width, height)
+            || !art.Fields.TryGetValue("FHEI", out var z)
+            || !art.Fields.TryGetValue("FROX", out var r)
+        )
+        {
+            return null;
+        }
+        var rotX = BitConverter.ToSingle(r, 0);
+        rotX = rotX > 180 ? rotX - 360 : rotX; // 272.8 is saved for -87.2
+        if (MathF.Abs(rotX + 90) > 15)
+        {
+            return null; // lying flat or leaning: not a backglass
+        }
+        var lean = (rotX + 90) * MathF.PI / 180;
+        var placement = new Placement(
+            art.Name,
+            x,
+            y + InFront * MathF.Cos(lean),
+            BitConverter.ToSingle(z, 0) + InFront * MathF.Sin(lean),
+            rotX
+        )
+        {
+            DrawLast = true,
+        };
+        return Padded(game, placement, width, height);
     }
 
     /// <summary>
@@ -722,7 +771,7 @@ public static partial class VrBackglass
     /// <param name="WholeFront">
     /// A panel covering the whole front of the backbox (<see cref="BackglassArea"/>), not a screen made for VPX.
     /// </param>
-    /// <param name="Art">A BGDark flasher bigger than the backglass VPX adds (Tales from the Crypt).</param>
+    /// <param name="Art">A backglass flasher bigger than the backglass VPX adds (Tales from the Crypt).</param>
     /// <param name="Oversized">A backglass panel bigger than the backglass VPX adds (Star Trek).</param>
     public sealed record Screen(
         int Item,
@@ -768,6 +817,18 @@ public static partial class VrBackglass
             using var root = RootStorage.OpenRead(vpx);
             var game = root.OpenStorage("GameStg");
             var parts = ScanParts(game);
+            // The same for a flasher saved standing up, a little bigger than VPX's backglass (Game of Thrones).
+            if (
+                pupBackglass
+                && parts.StandingArt is [var standing]
+                && TableWidth(game) is { } tableWidth
+                && DragBounds(game, standing.Item) is { } size
+                && size.Width >= 1.03f * AddedScale * tableWidth
+                && StandingFlasher(game, parts) != null
+            )
+            {
+                return new Screen(standing.Item, standing.Name, Art: true);
+            }
             // A backglass made of flashers that VPX's backglass would leave a border on: the picture itself shows
             // the video instead. It stays a flasher, moved and shown by the script as before.
             if (
@@ -861,7 +922,8 @@ public static partial class VrBackglass
         if (BitConverter.ToInt32(was, 0) == FlasherType)
         {
             return IsFlatScreen(screen) && now.AsSpan().SequenceEqual(VrDmdFix.ShowBackglass(was))
-                || DarkArtName().IsMatch(Name(screen)) && now.AsSpan().SequenceEqual(ArtDisplay(was));
+                || (DarkArtName().IsMatch(Name(screen)) || StandingArtName().IsMatch(Name(screen)))
+                    && now.AsSpan().SequenceEqual(ArtDisplay(was));
         }
         return BitConverter.ToInt32(was, 0) == PrimitiveType
             && BitConverter.ToInt32(now, 0) == FlasherType
@@ -877,7 +939,7 @@ public static partial class VrBackglass
     }
 
     /// <summary>
-    /// A BGDark flasher made a display of VPX's Backglass window. Its colour, opacity and picture are cleared so
+    /// A backglass flasher made a display of VPX's Backglass window. Its colour, opacity and picture are cleared so
     /// they don't tint the video, and it's drawn last so the lamp flashers behind don't paint over it.
     /// </summary>
     static byte[] ArtDisplay(byte[] flasher)
@@ -950,7 +1012,7 @@ public static partial class VrBackglass
                 return VrDmdFix.ShowBackglass(ReadAll(fs));
             }
         }
-        if (parts.DarkArt.Any(p => p.Item == item))
+        if (parts.DarkArt.Concat(parts.StandingArt).Any(p => p.Item == item))
         {
             if (!game.TryOpenStream("GameItem" + item, out var art) || art == null)
             {
@@ -1573,6 +1635,9 @@ public static partial class VrBackglass
     /// <summary>"BGDark", "VR_BG_Dark".</summary>
     [GeneratedRegex(@"^(?:VR_?)?BG_?Dark$", RegexOptions.IgnoreCase)]
     private static partial Regex DarkArtName();
+
+    [GeneratedRegex(@"^VR_?Backglass_?Flasher$", RegexOptions.IgnoreCase)]
+    private static partial Regex StandingArtName();
 
     /// <summary>"PinCab_Backglass", "VRCab_Backglass", "VR_Backglass", "Primary_Backglass", "Primary_backglass01", "Primary_Backglass_no_grill".</summary>
     [GeneratedRegex(

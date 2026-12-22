@@ -198,7 +198,14 @@ public static class PupPacks
         var pupName = info is { UsesPup: true }
             ? info.PupName ?? info.GameName
             : t.Manifest.PupName;
-        return new(string.IsNullOrWhiteSpace(pupName) ? null : pupName, t.Manifest.RomNames)
+        // A table without a ROM still has a game name, which a pack with no folder of its own takes (Game of
+        // Thrones: "gameofthrones").
+        var roms = t.Manifest.RomNames;
+        if (roms.Count == 0 && info?.GameName is { Length: > 0 } game && game.IndexOfAny(Path.GetInvalidFileNameChars()) < 0)
+        {
+            roms = [game];
+        }
+        return new(string.IsNullOrWhiteSpace(pupName) ? null : pupName, roms)
         {
             ScriptTurnsPupOff = info?.PupOff == true,
         };

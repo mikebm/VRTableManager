@@ -196,6 +196,20 @@ public class PupPackTests
             "PuP pack of a ROM table whose script drives no PuP: moved to the ROM's name"
         );
 
+        // Game of Thrones: no ROM, no PuP in the script, and a pack with its files at the top of the archive.
+        var got = Path.Combine(root, "pup-rename", "no rom");
+        Directory.CreateDirectory(got);
+        File.WriteAllText(Path.Combine(got, "got.vpx"), "Const cGameName = \"gameofthrones\"\r\nLoadEM\r\n");
+        var gotTable = new InstalledTable(
+            new TableManifest { GameId = "got", GameName = "Game of Thrones", VpxFile = "got.vpx" },
+            Path.Combine(got, "got.vpx"),
+            got
+        );
+        yield return (
+            PupPacks.Choose([got], got, PupPacks.ExpectedNames(gotTable)).name == "gameofthrones",
+            "PuP pack with no folder, for a table with no ROM: takes the script's game name"
+        );
+
         // Dark Princess installed before its script's pack name could be read: the folder moves to that name, and a
         // folder already renamed by hand only gets the record caught up.
         foreach (var byHand in new[] { false, true })

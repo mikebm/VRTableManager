@@ -1047,6 +1047,36 @@ public class VrBackglassTests
             )
         );
 
+        // Game of Thrones: the backglass is a flasher saved standing up, and the panel behind it is hidden.
+        var saved = DarkArt("VRBackglassFlasher");
+        BitConverter.GetBytes(272.8f).CopyTo(saved, saved.AsSpan().IndexOf("FROX"u8) + 4);
+        var standing = Table(
+            root,
+            "standing",
+            [saved, Flasher("VRBackglassFlasher2")],
+            [],
+            pupBackglass: true
+        );
+        results.Add(
+            (
+                VrBackglass.Find(standing)
+                    is { Panel: "VRBackglassFlasher", DrawLast: true, RotX: < -87 and > -88 },
+                "VR backglass: a standing backglass flasher gets VPX's in front of it (Game of Thrones)"
+            )
+        );
+
+        SetWidth(standing, 1000); // VPX's backglass: 1200 wide, the flasher 1242
+        var standingOffer = VrDmdFix.Find(standing);
+        VrDmdFix.Apply(standing);
+        results.Add(
+            (
+                standingOffer is [{ Item: 0, Art: true }]
+                    && VrBackglass.HasOwnDisplay(standing)
+                    && VrDmdFix.BackupIsOriginal(standing),
+                "VR backglass: a standing flasher bigger than VPX's is offered as the display (Game of Thrones)"
+            )
+        );
+
         var stood = VrBackglass.Find(flashers);
         results.Add(
             (
