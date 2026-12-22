@@ -122,18 +122,22 @@ public class LoadingWheelTests
                 $"a real .mp4 becomes a loading video ({made?.Frames} frames, {made?.Width}×{made?.Height}, "
                     + $"{(got?.Audio != null ? "sound " + new FileInfo(got.Audio).Length / 1024 + " KB" : "no sound")}; {Path.GetFileName(real)})"
             );
-            // At 15 fps the frames must last as long as the video (and its sound), whatever its own frame rate.
-            double seconds;
-            using (var reader = new NAudio.Wave.MediaFoundationReader(real))
+            // At 15 fps the frames must last as long as the video (and its sound), whatever its own frame rate. Only
+            // for a video with sound: the length is read with an audio reader, which can't open a silent one.
+            if (got?.Audio != null)
             {
-                seconds = Math.Min(reader.TotalTime.TotalSeconds, LoadingVideo.MaxSeconds);
-            }
+                double seconds;
+                using (var reader = new NAudio.Wave.MediaFoundationReader(real))
+                {
+                    seconds = Math.Min(reader.TotalTime.TotalSeconds, LoadingVideo.MaxSeconds);
+                }
 
-            var played = (made?.Frames ?? 0) / (double)LoadingVideo.Fps;
-            yield return (
-                Math.Abs(played - seconds) < 0.5,
-                $"the frames play as long as the video lasts ({played:0.0} s of frames for {seconds:0.0} s of video)"
-            );
+                var played = (made?.Frames ?? 0) / (double)LoadingVideo.Fps;
+                yield return (
+                    Math.Abs(played - seconds) < 0.5,
+                    $"the frames play as long as the video lasts ({played:0.0} s of frames for {seconds:0.0} s of video)"
+                );
+            }
 
             // The same video turned anticlockwise: the frames take the turned shape, and it remembers its video.
             var turnedDest = Path.Combine(root, "loading-real-turned");
