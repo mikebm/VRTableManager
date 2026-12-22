@@ -119,7 +119,7 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
     List<InstalledItem> _allInstalled = [];
 
     /// <summary>Every installed table, whatever My Tables' search and filters show (empty until the first scan is in).</summary>
-    internal IReadOnlyList<InstalledItem> AllInstalled => _allInstalled;
+    internal IReadOnlyList<InstalledItem> AllInstalled => IsLoaded ? _allInstalled : [];
     PlayStats _stats = new();
 
     /// <summary>The play counts, favourites and last-played times (read from the stats file).</summary>
@@ -129,8 +129,24 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
     internal void MutateStats(Action<PlayStats> change) => _stats = PlayStats.Mutate(change);
 
     /// <summary>False until the first scan is in: My Tables says it's loading, and nothing is filtered.</summary>
-    [ObservableProperty]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowsCards))]
     public partial bool IsLoaded { get; set; }
+
+    [ObservableProperty]
+    public partial string LoadingText { get; set; } = "Loading your tables…";
+
+    /// <summary>The cards on screen are the saved ones (<see cref="TableListCache"/>), the folders still being read.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowsCards))]
+    public partial bool ShowingSaved { get; set; }
+
+    /// <summary>My Tables can be used: the scan is in, or the saved cards are up.</summary>
+    public bool ShowsCards => IsLoaded || ShowingSaved;
+
+    /// <summary>A whole rescan was asked for while the saved cards were up.</summary>
+    bool _rescanWanted;
+
+    /// <summary>Tables played or changed while the saved cards were up: read again once the scan is in.</summary>
+    readonly List<InstalledTable> _changedWhileChecking = [];
 
     // Asynchronously: the catalog's work mustn't run in the middle of the scan that completes this.
     readonly TaskCompletionSource _loaded = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -139,6 +155,91 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
     internal Task Ready => _loaded.Task;
 
     int _scanGeneration;
+
+    /// <summary>The cards as they were last time, without touching the table folders.</summary>
+    void ShowSaved(List<SavedCard> saved)
+    {
+        _stats = PlayStats.Load();
+        _allInstalled = saved
+            .Select(c =>
+            {
+                var item = new InstalledItem(c.Files.Table, App)
+                {
+                    SavedPicture = c.Picture is { } p && UserArtwork.PathOf(p) == null ? p : null,
+                    TopScore = c.TopScore,
+                    MoreScores = c.MoreScores,
+                    IsChecked = false,
+                };
+                ApplySaved(item, c.Files);
+                return item;
+            })
+            .ToList();
+        ShowingSaved = true;
+        LoadingText = "Checking your tables…";
+        LoadCollections();
+        FilterInstalled();
+        ShowSizes();
+        App.Couch?.Refresh();
+        StartupLog.Mark($"showed {saved.Count} saved tables");
+    }
+
+    /// <summary>Takes the saved cards off the screen, with the counts that went with them.</summary>
+    void DropSaved()
+    {
+        ShowingSaved = false;
+        _allInstalled = [];
+        Installed.Clear();
+        InstalledTotal = 0;
+        InstalledShownText = InstalledSizeText = "";
+        ShowInstalledLetters = false;
+        App.Couch?.Refresh();
+    }
+
+    /// <summary>Saves the cards for the next start to show at once.</summary>
+    internal void SaveTableList()
+    {
+        if (!IsLoaded)
+        {
+            return;
+        }
+
+        var json = TableListCache.Serialize(
+            Settings,
+            _allInstalled
+                .Where(i => i.Files != null)
+                .Select(i => new SavedCard(
+                    i.Files! with
+                    {
+                        Table = i.Table,
+                        Addons = i.Addons.ToDictionary(s => s.Kind, s => s.State),
+                        Artwork = new(i.UserCard, i.UserPlayfield, i.UserBackglass, i.UserWheel),
+                        Scale = i.TableScale,
+                        VrHeight = i.TableVrHeight,
+                        AttractAudio = i.HasAttractAudio,
+                        LobbyVideoFile = i.HasLobbyVideo,
+                        LoadingVideoFile = i.HasLoadingVideo,
+                        WheelArtFile = i.HasWheelArt,
+                        DmdFix = i.HasDmdFix,
+                    },
+                    i.ImgUrl,
+                    i.TopScore,
+                    i.MoreScores
+                ))
+        );
+        _savingList = _savingList.ContinueWith(
+            _ => TableListCache.Write(json),
+            TaskScheduler.Default
+        ); // in order
+    }
+
+    /// <summary>At closing: the program would otherwise end before the file is written.</summary>
+    internal void SaveTableListNow()
+    {
+        SaveTableList();
+        _savingList.Wait(TimeSpan.FromSeconds(3));
+    }
+
+    Task _savingList = Task.CompletedTask;
 
     /// <summary>
     /// The startup scan: the folders and each table's files are read in the background, so the window is up and
@@ -149,9 +250,26 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
         var generation = _scanGeneration;
         try
         {
-            var (found, sizes) = await Task.Run(() => (ReadLibrary(), TableSizes.Load()));
-            StartupLog.Mark($"read {found.Count} tables");
+            var (saved, sizes) = await Task.Run(() =>
+                (TableListCache.Load(Settings), TableSizes.Load())
+            );
             _savedSizes ??= sizes; // a scan meanwhile may have loaded them already, and counted more
+            if (generation == _scanGeneration && saved.Count > 0)
+            {
+                try
+                {
+                    ShowSaved(saved);
+                }
+                catch (Exception e)
+                {
+                    StartupLog.Mark("saved tables not shown: " + e.Message);
+                    DropSaved();
+                }
+            }
+
+            var times = new ScanTimes();
+            var found = await Task.Run(() => ReadLibrary(times));
+            StartupLog.Mark($"read {found.Count} tables ({times})");
             if (generation == _scanGeneration)
             {
                 ShowLibrary(found);
@@ -160,6 +278,12 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
         }
         finally
         {
+            // A scan that failed: the saved cards can't be checked, so they go.
+            if (ShowingSaved)
+            {
+                DropSaved();
+            }
+
             // Also after a scan that failed (which is reported): the catalog mustn't wait for ever.
             IsLoaded = true;
             _loaded.TrySetResult();
@@ -167,42 +291,116 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
         }
     }
 
-    /// <summary>What a card shows that takes reading the table's folder.</summary>
-    sealed record CardFiles(
-        InstalledTable Table,
-        IReadOnlyDictionary<AddonKind, AddonState> Addons,
-        (string? Card, string? Playfield, string? Backglass, string? Wheel) Artwork,
-        double? Scale,
-        double? VrHeight,
-        bool AttractAudio,
-        bool LobbyVideoFile,
-        bool LoadingVideoFile,
-        bool WheelArtFile,
-        bool DmdFix
-    );
-
     /// <summary>The disk half of a rescan. Safe off the UI thread: it touches no view model.</summary>
-    List<CardFiles> ReadLibrary() => TableInstaller.Scan(Settings).Select(ReadCard).ToList();
+    List<CardFiles> ReadLibrary(ScanTimes? times = null)
+    {
+        var clock = Stopwatch.StartNew();
+        var tables = TableInstaller.Scan(Settings);
+        if (times != null)
+        {
+            times.Finding = clock.ElapsedMilliseconds;
+        }
 
-    CardFiles ReadCard(InstalledTable t) =>
-        new(
+        return tables.Select(t => ReadCard(t, times)).ToList();
+    }
+
+    CardFiles ReadCard(InstalledTable t, ScanTimes? times = null)
+    {
+        var clock = Stopwatch.StartNew();
+        long last = 0;
+        long Lap()
+        {
+            var now = clock.ElapsedMilliseconds;
+            var took = now - last;
+            last = now;
+            return took;
+        }
+
+        var facts = t.Facts();
+        var roms = Lap();
+        var addons = Enum.GetValues<AddonKind>()
+            .ToDictionary(k => k, k => Services.Addons.StateOf(t, k, Settings));
+        var addonTime = Lap();
+        var artwork = new CardArtwork(
+            UserArtwork.Key(t, UserArtwork.Kind.Card),
+            UserArtwork.Key(t, UserArtwork.Kind.Playfield),
+            UserArtwork.Key(t, UserArtwork.Kind.Backglass),
+            UserArtwork.Key(t, UserArtwork.Kind.Wheel)
+        );
+        var artworkTime = Lap();
+        double? scale = null,
+            height = null;
+        try
+        {
+            scale = t.IsVpx ? VpxGraphics.ReadTableScale(t.TablePath) : null;
+            height = t.IsVpx ? VrFit.ReadTableHeight(t.TablePath) : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        { /* the table's .ini is in use (VPX writes it as it closes): read again after playing */
+        }
+        var settingsTime = Lap();
+        var files = new CardFiles(
             t,
-            Enum.GetValues<AddonKind>()
-                .ToDictionary(k => k, k => Services.Addons.StateOf(t, k, Settings)),
-            (
-                UserArtwork.Key(t, UserArtwork.Kind.Card),
-                UserArtwork.Key(t, UserArtwork.Kind.Playfield),
-                UserArtwork.Key(t, UserArtwork.Kind.Backglass),
-                UserArtwork.Key(t, UserArtwork.Kind.Wheel)
-            ),
-            t.IsVpx ? VpxGraphics.ReadTableScale(t.TablePath) : null,
-            t.IsVpx ? VrFit.ReadTableHeight(t.TablePath) : null,
+            facts,
+            addons,
+            artwork,
+            scale,
+            height,
             t.IsVpx && MediaPackAudio.Existing(t.Folder) != null,
             t.HasOwnFolder && LobbyVideo.Existing(t.Folder) != null,
             t.IsVpx && LoadingVideo.Own(t) != null,
             t.HasOwnFolder && WheelArt.Saved(t.Folder) != null,
             t.IsVpx && VrDmdFix.HasBackup(t.TablePath)
         );
+        times?.Add(
+            t.Manifest.GameName,
+            roms,
+            addonTime,
+            artworkTime,
+            settingsTime,
+            Lap(),
+            clock.ElapsedMilliseconds
+        );
+        return files;
+    }
+
+    /// <summary>Where the startup scan's time went, for startup.log.</summary>
+    sealed class ScanTimes
+    {
+        public long Finding;
+        long _roms,
+            _addons,
+            _artwork,
+            _settings,
+            _media,
+            _slowest;
+        string _slowestName = "";
+
+        public void Add(
+            string name,
+            long roms,
+            long addons,
+            long artwork,
+            long settings,
+            long media,
+            long total
+        )
+        {
+            _roms += roms;
+            _addons += addons;
+            _artwork += artwork;
+            _settings += settings;
+            _media += media;
+            if (total > _slowest)
+            {
+                (_slowest, _slowestName) = (total, name);
+            }
+        }
+
+        public override string ToString() =>
+            $"finding them {Finding} ms, ROMs {_roms} ms, add-ons {_addons} ms, artwork {_artwork} ms, "
+            + $"table settings {_settings} ms, lobby media {_media} ms; slowest {_slowest} ms: {_slowestName}";
+    }
 
     /// <summary>
     /// Reads every table again. For changes to the whole library (the table folders, a restore); a change to one
@@ -218,6 +416,13 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
     {
         if (App.IsLoadingSettings)
         {
+            return;
+        }
+
+        if (ShowingSaved)
+        {
+            // The scan that's running may have passed what changed: again once it's in.
+            _rescanWanted = true;
             return;
         }
 
@@ -238,6 +443,13 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
         }
 
         var changed = tables.OfType<InstalledTable>().ToList();
+        if (ShowingSaved)
+        {
+            // Not a scan here: it would hold up the window while the drive is still being read.
+            _changedWhileChecking.AddRange(changed);
+            return;
+        }
+
         if (!IsLoaded || changed.Any(t => !t.EngineInfo.ManagesFiles))
         {
             // Before the first scan is in, it may have read this table's folder already: read them all.
@@ -249,7 +461,7 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
         var found = TableInstaller.DistinctTables(
             changed.Select(TableInstaller.Rescan).OfType<InstalledTable>()
         );
-        var cards = found.Select(ReadCard).ToList();
+        var cards = found.Select(t => ReadCard(t)).ToList();
         _stats = PlayStats.Load();
 
         // Out go the cards of what was there; in go what's there now, keeping a card when it's the same table.
@@ -348,12 +560,14 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
             })
             .ToList();
         _allInstalled = cards.Select(c => c.Item).ToList();
+        ShowingSaved = false;
         IsLoaded = true;
         LoadCollections();
         _ = EnsurePinemhiListAsync();
         foreach (var (item, files) in cards)
         {
             ApplyCard(item, files);
+            item.IsChecked = true;
         }
         ShowInstalled();
         App.Couch?.Refresh(); // not built yet while this one loads
@@ -373,16 +587,47 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
             : _allInstalled.Where(i => !Sizes.ContainsKey(i.Table.TablePath)).ToList();
         _ = CountSizesAsync(toCount, isRescan: countAllSizes);
         StartLinking();
+        SaveTableList();
+
+        if (_rescanWanted)
+        {
+            _rescanWanted = false;
+            _changedWhileChecking.Clear();
+            RefreshInstalled();
+        }
+        else if (_changedWhileChecking.Count > 0)
+        {
+            var changed = TableInstaller.DistinctTables(_changedWhileChecking).ToArray();
+            _changedWhileChecking.Clear();
+            RefreshTable(changed);
+        }
     }
 
     /// <summary>What a scan read for one card, onto the card.</summary>
     void ApplyCard(InstalledItem item, CardFiles files)
     {
+        item.RefreshPinemhi(Settings);
+        ApplySaved(item, files);
+        if (item.Table.IsVpx)
+        {
+            item.AttractAudioSources = App.Media.AttractAudioSourcesFor(item.Table);
+            item.WheelArtSources = App.Media.WheelArtSourcesFor(item.Table);
+        }
+    }
+
+    /// <summary>The part of a card that's only what was read: nothing here looks at the table folder.</summary>
+    void ApplySaved(InstalledItem item, CardFiles files)
+    {
+        item.Files = files;
         item.ApplyStats(_stats);
         item.IsBusy = App.Status.IsBusy(item.Table.TablePath); // keep a running fetch's button greyed after a rescan
-        (item.UserCard, item.UserPlayfield, item.UserBackglass, item.UserWheel) = files.Artwork;
+        (item.UserCard, item.UserPlayfield, item.UserBackglass, item.UserWheel) = (
+            files.Artwork.Card,
+            files.Artwork.Playfield,
+            files.Artwork.Backglass,
+            files.Artwork.Wheel
+        );
         item.Compact = IsCompactCards;
-        item.RefreshPinemhi(Settings);
         App.Addons.RefreshAddonState(item, files.Addons);
         if (item.Table.IsVpx)
         {
@@ -399,8 +644,6 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
                 item.Table.TablePath,
                 StringComparer.OrdinalIgnoreCase
             );
-            item.AttractAudioSources = App.Media.AttractAudioSourcesFor(item.Table);
-            item.WheelArtSources = App.Media.WheelArtSourcesFor(item.Table);
         }
     }
 
@@ -549,7 +792,7 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
     {
         // Before the first scan there's nothing to filter, and counting an empty library would drop the saved
         // Collection choice.
-        if (!IsLoaded)
+        if (!IsLoaded && !ShowingSaved)
         {
             return;
         }
@@ -968,7 +1211,7 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
 
     void RefreshPinemhiBadges()
     {
-        foreach (var item in _allInstalled)
+        foreach (var item in AllInstalled)
         {
             item.RefreshPinemhi(Settings);
         }
@@ -1113,6 +1356,7 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
             vpx[i].TopScore = scores[i].FirstOrDefault() ?? "";
             vpx[i].MoreScores = scores[i].Count > 1 ? scores[i][1].Replace("  ·  ", "\n") : "";
         }
+        SaveTableList();
     }
 
     /// <summary>A desktop table has closed: its high scores and size may have changed.</summary>

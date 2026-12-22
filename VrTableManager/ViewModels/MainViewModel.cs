@@ -137,6 +137,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     internal void CatalogLoaded()
     {
         Library.ShowInstalled(); // My Tables' type and theme filters come from the catalog; also runs ApplyTableUpdates
+        Library.SaveTableList(); // with the catalog's pictures
         Couch.Refresh(); // makers, years, backglasses and smart collections come from it too
         Library.StartLinking(); // AUTO-LINK waits for it
         _ = Updates.CheckUpdatesAsync(); // VPX / UEVR / BAM, in the background
@@ -331,7 +332,11 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     /// Called by the window when it's really closing. Downloads that end because of the shutdown
     /// keep their saved-queue entries, so they're offered again at the next launch.
     /// </summary>
-    public void PrepareToClose() => Downloads.PrepareToClose();
+    public void PrepareToClose()
+    {
+        Library.SaveTableListNow(); // renames and the like since the last scan
+        Downloads.PrepareToClose();
+    }
 
     public ValueTask DisposeAsync() => Downloads.DisposeAsync();
 }

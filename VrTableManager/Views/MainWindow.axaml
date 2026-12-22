@@ -51,7 +51,7 @@
             </Border>
           </StackPanel>
         </TabItem.Header>
-        <mt:MyTablesView DataContext="{Binding Library}" IsEnabled="{Binding IsLoaded}" />
+        <mt:MyTablesView DataContext="{Binding Library}" IsEnabled="{Binding ShowsCards}" />
       </TabItem>
 
       <!-- ================= Get tables ================= -->

@@ -15,7 +15,9 @@ public partial class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
+            StartupLog.Mark("interface loaded");
             desktop.MainWindow = new MainWindow();
+            StartupLog.Mark("window built");
         }
 
         // The safety net: an error nothing else caught is logged and shown, and the app keeps running.

@@ -36,6 +36,12 @@ public sealed record InstalledTable(TableManifest Manifest, string TablePath, st
     /// </summary>
     public bool SharedFolder { get; init; }
 
+    /// <summary>
+    /// Set on a table from the saved list (<see cref="TableListCache"/>), not yet read from its folder: what would
+    /// take looking there is answered from this. Null for a table read from disk.
+    /// </summary>
+    public TableOnDisk? Saved { get; init; }
+
     /// <summary>Something an install couldn't do that the finished job should say (set by <see cref="TableInstaller.InstallAsync"/>).</summary>
     public string? InstallNote { get; set; }
 
@@ -54,6 +60,11 @@ public sealed record InstalledTable(TableManifest Manifest, string TablePath, st
     {
         get
         {
+            if (Saved != null)
+            {
+                return Saved.MissingRoms;
+            }
+
             if (!IsVpx || Manifest.RomNames.Count == 0)
             {
                 return [];
@@ -74,12 +85,27 @@ public sealed record InstalledTable(TableManifest Manifest, string TablePath, st
     /// so files may be missing. Reinstalling fixes it.
     /// </summary>
     public bool IsIncomplete =>
-        IsVpx && File.Exists(Path.Combine(Folder, TableInstaller.InstallingMarker));
+        Saved?.IsIncomplete
+        ?? (IsVpx && File.Exists(Path.Combine(Folder, TableInstaller.InstallingMarker)));
+
+    /// <summary>The first of the manifest's ROMs that's in pinmame/roms, or null.</summary>
+    public string? LoadedRom =>
+        Saved != null
+            ? Saved.LoadedRom
+            : Manifest.RomNames.FirstOrDefault(r =>
+                File.Exists(Path.Combine(Folder, "pinmame", "roms", r + ".zip"))
+            );
+
+    /// <summary>What's on disk about this table, to save with it.</summary>
+    public TableOnDisk Facts() => new(IsIncomplete, [.. MissingRoms], LoadedRom);
 
     /// <summary>What the interrupted install was installing (to reinstall it), if known.</summary>
     public InstallMarker? IncompleteInstall =>
         IsIncomplete ? TableInstaller.ReadMarker(Folder) : null;
 }
+
+/// <summary>What <see cref="InstalledTable"/> looks in the table folder for, as last read.</summary>
+public sealed record TableOnDisk(bool IsIncomplete, List<string> MissingRoms, string? LoadedRom);
 
 /// <summary>Written into a VPX table folder while an install copies files; removed when it completes.</summary>
 public sealed record InstallMarker(

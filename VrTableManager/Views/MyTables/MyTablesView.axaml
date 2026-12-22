@@ -28,7 +28,8 @@
                   ToolTip.Tip="Full screen, to pick and play tables with a controller, a cabinet's buttons or the keyboard (F11)" />
         </StackPanel>
         <!-- Wraps onto a second line in a narrow window, rather than covering the switcher. -->
-        <WrapPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="10,0,-10,-6">
+        <WrapPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="10,0,-10,-6"
+                   IsEnabled="{Binding IsLoaded}">
           <Button Margin="0,0,10,6" Content="＋  ADD A TABLE FILE…" Command="{Binding AddTableFileCommand}"
                   ToolTip.Tip="Install a table zip (or .vpx / .fpt) you already downloaded yourself" />
           <Button Margin="0,0,10,6" Content="⟳  RESCAN" Command="{Binding RescanCommand}" />
@@ -127,7 +128,7 @@
       <TextBlock Classes="body" Text="{Binding InstalledEmptyText}"
                  IsVisible="{Binding InstalledEmptyText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
 
-      <TextBlock Classes="body" Text="Loading your tables…" IsVisible="{Binding !IsLoaded}" />
+      <TextBlock Classes="body" Text="{Binding LoadingText}" IsVisible="{Binding !IsLoaded}" />
 
       <Border Classes="panel">
         <Border.IsVisible>

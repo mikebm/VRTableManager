@@ -26,8 +26,8 @@
             <WrapPanel>
               <Button Classes="small primary" Content="VIEW LAST VPX RUN" Margin="0,0,8,8" Command="{Binding ViewLastVpxLogCommand}" />
               <Button Classes="small" Content="OPEN VR SETTINGS FILE" Margin="0,0,8,8" Command="{Binding App.Vpx.OpenVrIniCommand}" />
-              <Button Classes="small" Content="OPEN LOBBY PLAY LOG" Margin="0,0,8,8" Command="{Binding OpenPlayLogCommand}"
-                      ToolTip.Tip="What happened when tables were launched from the VR lobby" />
+              <Button Classes="small" Content="OPEN PLAY LOG" Margin="0,0,8,8" Command="{Binding OpenPlayLogCommand}"
+                      ToolTip.Tip="Notes from launching tables, here and from the VR lobby" />
             </WrapPanel>
           </StackPanel>
         </Border>

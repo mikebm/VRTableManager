@@ -92,10 +92,12 @@
       <DockPanel Margin="14,12,14,14">
         <!-- Play and the other buttons sit at the bottom, lined up across a row of cards. -->
         <StackPanel DockPanel.Dock="Bottom">
+          <Panel IsEnabled="{Binding IsChecked}">
           <Button Classes="primary" Content="⟳  REINSTALL" Margin="0,8,0,0" IsVisible="{Binding IsIncomplete}"
                   HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                   IsEnabled="{Binding !IsBusy}" Command="{Binding Owner.Library.ReinstallCommand}" CommandParameter="{Binding}" />
-          <WrapPanel Margin="0,4,0,0">
+          </Panel>
+          <WrapPanel Margin="0,4,0,0" IsEnabled="{Binding IsChecked}">
             <Panel IsVisible="{Binding !Compact}">
               <Button Classes="small primary" Content="GET ROM" Margin="0,0,6,6" IsVisible="{Binding CanGetRom}"
                       ToolTip.Tip="Download this table's ROM from the catalog (usually VPForums) and install it"
@@ -164,7 +166,7 @@
             <Button Grid.Column="0" Classes="primary" Content="{Binding Owner.Library.PlayLabel}" IsVisible="{Binding CanPlay}"
                     HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                     Command="{Binding Owner.Play.PlayCommand}" CommandParameter="{Binding}" />
-          <Button x:Name="MoreButton" Grid.Column="1" Classes="small" Content="⋯" FontSize="20" Padding="12,0" Margin="8,0,0,0" VerticalAlignment="Stretch" VerticalContentAlignment="Center" ToolTip.Tip="More: add-ons, collections, VR lobby media, artwork, table settings, folders">
+          <Button x:Name="MoreButton" Grid.Column="1" IsEnabled="{Binding IsChecked}" Classes="small" Content="⋯" FontSize="20" Padding="12,0" Margin="8,0,0,0" VerticalAlignment="Stretch" VerticalContentAlignment="Center" ToolTip.Tip="More: add-ons, collections, VR lobby media, artwork, table settings, folders">
             <Button.Flyout>
               <MenuFlyout Placement="BottomEdgeAlignedLeft">
                 <!-- Grouped: playing in the other modes, what the card's buttons do (compact cards only), add-ons, VR lobby media, artwork,

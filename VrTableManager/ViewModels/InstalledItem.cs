@@ -157,7 +157,20 @@ public sealed partial class InstalledItem : ObservableObject
     public string Title => Table.Manifest.GameName;
 
     /// <summary>⋯ → Rename…: tables with a manifest of their own to keep the name in (see TableInstaller.CanRename).</summary>
-    public bool CanRename => TableInstaller.CanRename(Table);
+    public bool CanRename => IsChecked && TableInstaller.CanRename(Table);
+
+    /// <summary>
+    /// False while the card shows what was saved last time and the table's folder hasn't been read yet: only Play
+    /// works, as anything that changes files could undo what changed since.
+    /// </summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanRename), nameof(CanTrackUpdates))]
+    public partial bool IsChecked { get; set; } = true;
+
+    /// <summary>The picture the card had last time, shown until the catalog has loaded.</summary>
+    public string? SavedPicture { get; set; }
+
+    /// <summary>What was last read from the table's folder, to save for the next start.</summary>
+    public CardFiles? Files { get; set; }
 
     /// <summary>The table was renamed in place (same Table): show the new name.</summary>
     public void NameChanged() => OnPropertyChanged(nameof(Title));
@@ -175,6 +188,7 @@ public sealed partial class InstalledItem : ObservableObject
     public string? ImgUrl =>
         UserCard
         ?? (VpuRemix.IsRemix(Table.Manifest) ? null : NotBlank(CatalogEntry?.ImgUrl))
+        ?? (CatalogEntry == null ? SavedPicture : null)
         ?? NotBlank(Table.Manifest.ImgUrl)
         ?? CatalogEntry
             ?.TableFiles?.Select(f => NotBlank(f.ImgUrl))
@@ -295,10 +309,7 @@ public sealed partial class InstalledItem : ObservableObject
                 return "";
             }
 
-            var rom =
-                names.FirstOrDefault(r =>
-                    File.Exists(Path.Combine(Table.Folder, "pinmame", "roms", r + ".zip"))
-                ) ?? string.Join(" / ", names);
+            var rom = Table.LoadedRom ?? string.Join(" / ", names);
             var alias = Table.Manifest.RomAlias is { Length: > 0 } a ? $" (as {a})" : "";
             return $"ROM {rom}{alias}";
         }

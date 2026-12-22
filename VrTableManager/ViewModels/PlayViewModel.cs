@@ -199,8 +199,24 @@ public sealed partial class PlayViewModel(MainViewModel app) : ChildViewModel(ap
         System.Diagnostics.Process? proc = null;
         var waitsInBackground = false; // the background wait disposes it, once the table has closed
         _starting = true;
+        var fromSaved = !item.IsChecked;
         try
         {
+            if (fromSaved)
+            {
+                App.Status.Text = $"Starting {item.Title}…"; // the drive may take a while to wake
+                if (!await ReadForPlayAsync(item))
+                {
+                    App.Status.Text = $"Couldn't start {item.Title}: it isn't there any more.";
+                    return;
+                }
+                if (!item.CanPlay)
+                {
+                    App.Status.Text =
+                        $"Couldn't start {item.Title}: its install was cut off. Reinstall it.";
+                    return;
+                }
+            }
             if (vr && !await PreflightAsync(item, engine))
             {
                 App.Status.Text = "";
@@ -312,6 +328,11 @@ public sealed partial class PlayViewModel(MainViewModel app) : ChildViewModel(ap
         finally
         {
             _starting = false;
+            if (fromSaved)
+            {
+                // The scan may have read this table before the launch or VPX changed it.
+                App.Library.RefreshTable(item.Table);
+            }
             if (!waitsInBackground)
             {
                 TableRunning = false;
@@ -320,6 +341,33 @@ public sealed partial class PlayViewModel(MainViewModel app) : ChildViewModel(ap
 
             Ui.ShowAfterPlay();
         }
+    }
+
+    /// <summary>
+    /// Play on a saved card: reads that one table from disk first, so it launches with what's there now. False when
+    /// it's gone. A store's game has nothing to read here.
+    /// </summary>
+    static async Task<bool> ReadForPlayAsync(InstalledItem item)
+    {
+        var saved = item.Table;
+        var read = saved.EngineInfo.ManagesFiles
+            ? await Task.Run(() => TableInstaller.Rescan(saved))
+            : saved with
+            {
+                Saved = null,
+            };
+        if (read == null)
+        {
+            return false;
+        }
+
+        // Only Play is unlocked by this: the card stays as it is for the rest until the scan is in.
+        if (!item.IsChecked) // the scan may have come in meanwhile
+        {
+            item.Rescanned(read);
+        }
+
+        return true;
     }
 
     /// <summary>
