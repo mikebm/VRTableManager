@@ -33,6 +33,9 @@
           <Button Margin="0,0,10,6" Content="＋  ADD A TABLE FILE…" Command="{Binding AddTableFileCommand}"
                   ToolTip.Tip="Install a table zip (or .vpx / .fpt) you already downloaded yourself" />
           <Button Margin="0,0,10,6" Content="⟳  RESCAN" Command="{Binding RescanCommand}" />
+          <Button Margin="0,0,10,6" Content="✚  VR PATCH ALL TABLES" Command="{Binding App.Play.CheckAllForVrPatchCommand}"
+                  IsVisible="{Binding App.Play.IsVrMode}"
+                  ToolTip.Tip="Lists the tables that need a patch to show their backglass or DMD in VR, and patches the ones you tick." />
           <Button Margin="0,0,10,6" Content="◆  GET LOBBY MEDIA" Command="{Binding App.Media.GetAllLobbyMediaCommand}" IsVisible="{Binding !App.Media.IsBatchRecording}"
                   ToolTip.Tip="For every table shown: fills in what's missing of its playfield video, loading video, attract audio and wheel art from the catalog's media packs, then can record playfield videos in VPX for the rest. Search or filter first to do only some tables." />
           <Button Margin="0,0,10,6" Content="{Binding App.Media.BatchRecordingText}" Command="{Binding App.Media.StopBatchRecordingCommand}" IsVisible="{Binding App.Media.IsBatchRecording}"
@@ -44,6 +47,9 @@
       </Grid>
       <TextBlock Foreground="{StaticResource Lamp}" FontWeight="SemiBold" Text="{Binding App.Status.Text}" TextWrapping="Wrap"
                  IsVisible="{Binding App.Status.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      <!-- What the VR patch check is doing or found (also under Setup's button). -->
+      <TextBlock Classes="muted" Text="{Binding App.Play.VrPatchStatus}" TextWrapping="Wrap"
+                 IsVisible="{Binding App.Play.VrPatchStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
 
       <!-- Table updates banner: one slim line -->
       <Border CornerRadius="10" Padding="14,6" BorderBrush="{StaticResource Insert}" BorderThickness="1" Background="#14E5483B"

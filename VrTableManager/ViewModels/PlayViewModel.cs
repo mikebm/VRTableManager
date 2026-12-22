@@ -130,6 +130,9 @@ public sealed partial class PlayViewModel(MainViewModel app) : ChildViewModel(ap
     /// <summary>What the switcher on My Tables offers.</summary>
     public IReadOnlyList<PlayModeChoice> ModeChoices => AllModes;
 
+    /// <summary>VR is the picked way to play: My Tables then has the VR patch button.</summary>
+    public bool IsVrMode => Mode == PlayMode.Vr;
+
     public PlayModeChoice? SelectedMode
     {
         get => ModeChoices.FirstOrDefault(c => c.Mode == Mode);
@@ -164,6 +167,7 @@ public sealed partial class PlayViewModel(MainViewModel app) : ChildViewModel(ap
     internal void ModeChanged()
     {
         OnPropertyChanged(nameof(SelectedMode));
+        OnPropertyChanged(nameof(IsVrMode));
         OnPropertyChanged(nameof(ShowPlayVr));
         OnPropertyChanged(nameof(ShowPlayDesktop));
         OnPropertyChanged(nameof(ShowPlayCabinet));

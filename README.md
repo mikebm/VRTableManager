@@ -12,7 +12,7 @@ It works with any PC VR headset that has an OpenXR runtime (a Meta Quest through
 
 **Many VR tables were made for VPX 10.8, and some of them have a DMD or backglass that no longer works in 10.9, because VPX changed how flashers and backglass screens show a picture. VR Table Manager offers to patch those tables.** With the patch and the other VR fixes the app applies, most 10.8 tables should work in 10.9.
 
-- After you copy or install tables, the app lists the ones that need the patch for VR play. Tick the ones to patch. **Setup → Visual Pinball X → CHECK ALL TABLES FOR THE VR PATCH** lists them for every table.
+- After you copy or install tables, the app lists the ones that need the patch for VR play. Tick the ones to patch. **VR PATCH ALL TABLES** on My Tables (in VR mode), or **Setup → Visual Pinball X → CHECK ALL TABLES FOR THE VR PATCH**, lists them for every table.
 - When you play a table that needs the patch, the app asks first. Choose **PATCH AND PLAY**, or **PLAY AS IS** to leave the table alone.
 - The original table file is kept, and **Undo the VR patch** puts it back.
 - Smaller problems, such as a VR room that's switched off or a PuP pack in the wrong folder, are fixed when you play in VR.

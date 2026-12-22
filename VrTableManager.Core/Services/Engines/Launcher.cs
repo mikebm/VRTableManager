@@ -309,6 +309,33 @@ public static class Launcher
             {
                 PlaySession.Log($"{Path.GetFileName(tablePath)}: {changed}");
             }
+            // A PuP option in VPX's table options, off by default: the installed pack would never show.
+            if (
+                vr
+                && s.UsePupPlugin
+                && tablePath.EndsWith(".vpx", StringComparison.OrdinalIgnoreCase)
+                && PupRootFor(tablePath) is { } root
+                && Directory.Exists(Path.Combine(root, PupPacks.FolderName))
+                && PupPacks.PackRoots(Path.Combine(root, PupPacks.FolderName)).Count > 0
+            )
+            {
+                try
+                {
+                    if (
+                        RomAudio.Script(tablePath) is { } script
+                        && VrRoomOption.PupOnForVr(tablePath, script) is { } pupOn
+                    )
+                    {
+                        PlaySession.Log($"{Path.GetFileName(tablePath)}: {pupOn}");
+                    }
+                }
+                catch (Exception e)
+                {
+                    PlaySession.Log(
+                        $"{Path.GetFileName(tablePath)}: PuP table option skipped: {e.Message}"
+                    );
+                }
+            }
             // A VR room picked from VPX's table options (Stranger Things), left at Off: no VR cabinet at all.
             if (
                 vr

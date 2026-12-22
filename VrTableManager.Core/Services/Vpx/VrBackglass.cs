@@ -541,6 +541,48 @@ public static partial class VrBackglass
     }
 
     /// <summary>
+    /// Whether a cabinet panel covers the screen: how far its face stands in front of the screen's (0 when it's
+    /// behind), or null when none does. Null too for a screen with a DMD on it, which has to stay in front (Rocky
+    /// Legends).
+    /// </summary>
+    static float? Covered(Part screen, Vector3[] c, float front, Parts parts)
+    {
+        var (x, y, z, _, width, height) = Frame(c, front);
+        var (top, bottom) = ((c[0].Z + c[1].Z) / 2, (c[2].Z + c[3].Z) / 2);
+        if (parts.Dmds.Any(d => d.Shown && d.Height > bottom && d.Height < top))
+        {
+            return null;
+        }
+        float? covered = null;
+        foreach (var p in parts.Panels)
+        {
+            if (p.Item == screen.Item || PanelCorners(p.Fields, out var face) is not { } other)
+            {
+                continue;
+            }
+            var (px, py, pz, rotX, pw, ph) = Frame(other, face);
+            if (
+                MathF.Abs(px - x) > width / 4
+                || MathF.Abs(pz - z) > height / 4
+                || pw < 0.75f * width
+                || ph < 0.75f * height
+            )
+            {
+                continue;
+            }
+            // The panel's face at the screen's centre height, measured from the screen's along its normal.
+            var lean = (90 + rotX) * MathF.PI / 180;
+            var ahead = (py - (z - pz) * MathF.Tan(lean) - y) * MathF.Cos(lean);
+            // Further than 100 isn't this backbox's panel.
+            if (MathF.Abs(ahead) < 100)
+            {
+                covered = MathF.Max(covered ?? 0, ahead);
+            }
+        }
+        return covered;
+    }
+
+    /// <summary>
     /// Where VPX's backglass goes on a cabinet whose backglass is a flasher saved standing up, with the script
     /// swapping its picture (VRBackglassFlasher in Game of Thrones): just in front of it, drawn last. Null unless
     /// there's one such flasher and no panel or screen that shows.
@@ -1043,7 +1085,14 @@ public static partial class VrBackglass
         // Powers' trim bar in front, Indiana Jones' backbox just behind). Its DMD is a flasher, drawn after the
         // display, so stays in front.
         var whole = BackglassArea(c, parts.Dmds) != c;
-        var (x, y, z, rotX, w, h) = Frame(c, whole ? front + InFront : front);
+        // A screen with a painted panel over it goes in front of that panel.
+        var over = whole ? null : Covered(screen, c, front, parts);
+        var (x, y, z, rotX, w, h) = Frame(
+            c,
+            over is { } ahead ? front + ahead + InFront
+                : whole ? front + InFront
+                : front
+        );
 
         // The template's own records, then its first drag point (DPNT and its records, to their ENDB), then its end.
         var top = new List<(string Tag, int Offset, int Size)>();
@@ -1130,6 +1179,11 @@ public static partial class VrBackglass
         // writes no depth, so drawn after the DMD in front of it (Rocky Legends' DMD002) it would cover it. The
         // screen it replaces was drawn with the solid parts, before them.
         var depthBias = 10000f;
+        // Under a painted panel, drawn last: the panel painted over it (Teenage Mutant Ninja Turtles).
+        if (over != null)
+        {
+            depthBias = VrDmdFix.FrontBias;
+        }
         // On a whole front, drawn after the cabinet's see-through parts and just before the DMD: drawn first, a
         // backbox of such a material (Indiana Jones) painted over the picture. VPX draws the highest
         // (bias - height) first.

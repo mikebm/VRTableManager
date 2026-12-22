@@ -119,6 +119,23 @@ public class VrPatchTests
                 "VR patch: each row says what the patch does"
             )
         );
+        // TMNT's option: the PuP backglass is off unless the player turns it on.
+        const string option =
+            "x = TMNT.Option(\"VR PUP Backglass\", 1, 2, 1, 1, 0, Array(\"Pup Off\", \"Pup On\"))\r\n";
+        var ini = Path.ChangeExtension(vpx, ".ini");
+        var first = VrRoomOption.PupOnForVr(vpx, option);
+        var set = File.ReadAllText(ini);
+        File.WriteAllText(ini, "[TableOption]\r\nVR PUP Backglass = 1.000000\r\n");
+        var chosen = VrRoomOption.PupOnForVr(vpx, option);
+        results.Add(
+            (
+                first != null
+                    && set.Contains("VR_PUP_Backglass = 2")
+                    && chosen == null
+                    && File.ReadAllText(ini).Contains("1.000000"),
+                "VR patch: a table's PuP option is turned on for a PuP pack, unless the player chose"
+            )
+        );
         return results;
     }
 }

@@ -129,7 +129,7 @@ PinUP Player videos for the backglass, DMD and topper. In VR, VPX shows them on 
 - **The VR patch** is for tables whose PuP DMD or backglass (PuP pack or `.directb2s`) doesn't show on the VR cabinet. These are tables that were made for older versions of VPX. On a cabinet with one panel for the whole front of the backbox, it can also fill that panel with the PuP pack's backglass. It can also fill a backglass panel or flasher picture, when the video would have a border around it. It's only needed for VR play. The app offers it:
   - **After you copy tables**, in one list of the tables just copied that need it.
   - **After downloads and installs finish**, in one list of the tables installed or updated, including ones that got a PuP pack or backglass.
-  - **From Setup → Visual Pinball X → CHECK ALL TABLES FOR THE VR PATCH**, for every table you have. Tables you said not to patch are listed unticked.
+  - **From VR PATCH ALL TABLES on My Tables** (in VR mode), or **Setup → Visual Pinball X → CHECK ALL TABLES FOR THE VR PATCH**, for every table you have. Tables you said not to patch are listed unticked.
   - **When you play such a table in VR.**
 
   In the lists, tick the tables to patch. A table where the patch fills the whole front of the backbox starts unticked. Turning off **Offer the VR patch for tables whose backglass or DMD won't show in VR** stops the offers. With it off, **⋯ → Add-ons** also offers **Apply the VR patch** on every VPX table. The original table file is kept, and **Undo the VR patch** puts it back. Nothing is asked when you launch from the VR lobby. Once you've used or declined it, you'll find it under the card's **PUP** and **BACKGLASS** buttons and in **⋯ → Add-ons**.
@@ -164,6 +164,7 @@ Some tables need changes to work in the headset with VPX 10.9. The app does thes
 - A VR room that's switched off, either in the table's script or in its table options, is switched on. It's switched back off for desktop play (**Turn on a table's VR room for VR play** under **Setup → Visual Pinball X → While playing VPX**).
 - A PuP pack's speaker panel frame, or a FullDMD backdrop left on the backglass, is turned off. The original `screens.pup` is kept.
 - A PuP pack in the wrong folder is moved to the folder name the table's script opens.
+- A table with a PuP pack and a **VR PUP** option in VPX's table options, set to off by default, has it turned on. If you've set the option yourself, it's left as it is.
 - VPX's ScoreView plugin is left off in VR, since VPX closes while loading it.
 
 The backglass or PuP DMD screen on some older VR tables no longer works, because VPX changed how flashers and backglass screens show a picture. The app offers to patch that one for VR play instead of doing it automatically, see [PuP packs](#pup-packs).

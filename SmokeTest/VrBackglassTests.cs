@@ -876,7 +876,7 @@ public class VrBackglassTests
             "[TableOption]\r\nRails Visible = 0.000000\r\nVR Room = 0.000000\r\n"
         );
         var roomLog = VrRoomOption.ForVr(roomVpx, roomScript);
-        var roomSet = IniFile.Read(roomIni)[("TableOption", "VR Room")];
+        var roomSet = IniFile.Read(roomIni)[("TableOption", "VR_Room")];
         var roomAgain = VrRoomOption.ForVr(roomVpx, roomScript);
         File.WriteAllText(roomIni, "[TableOption]\r\nVR Room = 2.000000\r\n");
         var roomChosen = VrRoomOption.ForVr(roomVpx, roomScript);
@@ -891,12 +891,12 @@ public class VrBackglassTests
             (
                 roomLog
                     == "table option \"VR Room\" was Off (no VR cabinet), set to VR_ByersHouse for VR"
-                    && roomSet == "4.000000"
+                    && roomSet == "4"
                     && roomAgain == null
                     && roomChosen == null
-                    && IniFile.Read(roomIni)[("TableOption", "VRRoom")] == "1.000000"
+                    && IniFile.Read(roomIni)[("TableOption", "VRRoom")] == "1"
                     && firstLog != null
-                    && first == "1.000000"
+                    && first == "1"
                     && VrRoomOption.Find(
                         "x = Table1.Option(\"VR Room\", 1, 3, 1, 1, 0, Array(\"Min\", \"Hall\", \"Mall\"))\r\n"
                     ) == null,
@@ -918,7 +918,7 @@ public class VrBackglassTests
             (
                 underscoreLog
                     == "table option \"VR Room\" was Off (no VR cabinet), set to Bar (small) for VR"
-                    && roomValues[("TableOption", "VR_Room")] == "1.000000"
+                    && roomValues[("TableOption", "VR_Room")] == "1"
                     && !roomValues.ContainsKey(("TableOption", "VR Room"))
                     && VrRoomOption.Find("y = Table1.Option(\"VR Room Size\", 0, 2, 1, 0, 0)\r\n")
                         == null,
@@ -948,6 +948,27 @@ public class VrBackglassTests
             (
                 VrBackglass.Find(Skewed("stills", "on.png")) == null,
                 "VR backglass: a panel not quite square is left alone when the pack shows only stills (Die Hard Trilogy)"
+            )
+        );
+
+        // Teenage Mutant Ninja Turtles: the painted panel is left just behind the PuP screen.
+        var painted = Panel("PinCab_Backglass", "art");
+        // VPOS y: 10 away from the player.
+        BitConverter.GetBytes(-10f).CopyTo(painted, painted.AsSpan().IndexOf("VPOS"u8) + 8);
+        var underPaint = Table(
+            root,
+            "screen over painted",
+            [Flasher("Bulb"), Panel("PinCab_PUP_backglass", "backglassimage", Rec("U3DM", I32(1))), painted],
+            [Image("backglassimage", 20_000)],
+            pupBackglass: true
+        );
+        VrDmdFix.Apply(underPaint);
+        var (_, last, _) = ReadItem(underPaint, 1);
+        results.Add(
+            (
+                Math.Abs(BitConverter.ToSingle(last["FLDB"], 0) + 10000) < 0.001
+                    && Math.Abs(BitConverter.ToSingle(last["FLAY"], 0) - -185) < 0.5,
+                "VR backglass fix: a screen over a painted panel is drawn last, 15 in front (TMNT)"
             )
         );
 
