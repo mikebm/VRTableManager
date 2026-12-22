@@ -542,6 +542,97 @@ public partial class MainWindow : Window, IUiHost
         return result;
     }
 
+    public async Task<(int Button, IReadOnlyList<int> Ticked)> CheckListAsync(
+        string title,
+        string message,
+        IReadOnlyList<CheckRow> rows,
+        string[] buttons
+    )
+    {
+        var result = -1;
+        var dialog = new Window
+        {
+            Title = title,
+            Width = 640,
+            SizeToContent = SizeToContent.Height,
+            CanResize = false,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Icon = Icon,
+        };
+        var boxes = rows.Select(r => new CheckBox
+            {
+                IsChecked = r.Ticked,
+                Content = new StackPanel
+                {
+                    Children =
+                    {
+                        new TextBlock { Text = r.Title, TextWrapping = TextWrapping.Wrap },
+                        new TextBlock
+                        {
+                            Text = r.Detail,
+                            TextWrapping = TextWrapping.Wrap,
+                            Classes = { "muted" },
+                        },
+                    },
+                },
+            })
+            .ToList();
+        var list = new StackPanel { Spacing = 6 };
+        list.Children.AddRange(boxes);
+        var row = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right };
+        for (var i = 0; i < buttons.Length; i++)
+        {
+            var index = i;
+            var b = new Button { Content = buttons[i], Margin = new(8, 8, 0, 0) };
+            if (i == 0)
+            {
+                b.Classes.Add("primary");
+                void Enable() => b.IsEnabled = boxes.Any(x => x.IsChecked == true);
+                foreach (var box in boxes)
+                {
+                    box.IsCheckedChanged += (_, _) => Enable();
+                }
+                Enable();
+            }
+
+            b.Click += (_, _) =>
+            {
+                result = index;
+                dialog.Close();
+            };
+            row.Children.Add(b);
+        }
+        dialog.Content = new StackPanel
+        {
+            Margin = new(24),
+            Spacing = 14,
+            Children =
+            {
+                new TextBlock
+                {
+                    Text = title,
+                    TextWrapping = TextWrapping.Wrap,
+                    Classes = { "h2" },
+                },
+                new TextBlock
+                {
+                    Text = message,
+                    TextWrapping = TextWrapping.Wrap,
+                    Classes = { "body" },
+                },
+                new ScrollViewer { MaxHeight = 340, Content = list },
+                row,
+            },
+        };
+        await ShowTurnedAsync(dialog);
+        return (
+            result,
+            [.. Enumerable.Range(0, boxes.Count).Where(i => boxes[i].IsChecked == true)]
+        );
+    }
+
+    public bool DialogOpen => OwnedWindows.Count > 0;
+
     public Task ShowScoresAsync(ScoresViewModel scores) =>
         ShowTurnedAsync(new Shared.ScoresWindow { DataContext = scores, Icon = Icon });
 

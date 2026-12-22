@@ -29,7 +29,7 @@ public sealed partial class PlayViewModel
             return true;
         }
 
-        var (pup, b2s) = DisplaySources(item);
+        var (pup, b2s) = VrPatch.Sources(Settings, item.Table);
         if (!pup && !b2s)
         {
             return true;
@@ -64,7 +64,7 @@ public sealed partial class PlayViewModel
         {
             why.Add(
                 $"{item.Title}'s VR cabinet shows its PuP pack's DMD the way older VPX versions did it, which VPX no longer "
-                    + "supports, so the DMD no longer works. The fix changes one setting in the table file: the display "
+                    + "supports, so the DMD no longer works in VR. The patch changes one setting in the table file: the display "
                     + string.Join(", ", dmds.Select(f => $"\"{f.Name}\""))
                     + " shows VPX's Score View, where the PuP pack draws its DMD."
             );
@@ -72,7 +72,7 @@ public sealed partial class PlayViewModel
         if (screen is { WholeFront: true })
         {
             why.Add(
-                $"{item.Title}'s VR cabinet has one panel for the whole front of the backbox. The fix turns the panel "
+                $"{item.Title}'s VR cabinet has one panel for the whole front of the backbox. The patch turns the panel "
                     + $"\"{screen.Name}\" into a display, so "
                     + "the PuP pack's backglass"
                     + " fills all of it, with the DMD in "
@@ -82,38 +82,32 @@ public sealed partial class PlayViewModel
         else if (screen != null)
         {
             why.Add(
-                $"{item.Title}'s VR cabinet has a backglass screen made for an older VPX, which no longer works in newer ones. The fix "
+                $"{item.Title}'s VR cabinet has a backglass screen made for an older VPX, which no longer works in newer ones. The patch "
                     + $"turns the screen \"{screen.Name}\" into a display of the same size showing VPX's Backglass, where "
                     + (
                         pup
                             ? "the PuP pack (or the table's backglass file) draws its backglass."
-                            : "the table's backglass file (.directb2s) is drawn. Without the fix, the screen keeps showing the picture built into the table, if it has one."
+                            : "the table's backglass file (.directb2s) is drawn. Without the patch, the screen keeps showing the picture built into the table, if it has one."
                     )
             );
         }
 
         // Short labels: four buttons fit on one row.
-        List<string> buttons = ["FIX AND PLAY", "PLAY AS IS", "DON'T ASK AGAIN", "CANCEL"];
+        List<string> buttons = ["PATCH AND PLAY", "PLAY AS IS", "DON'T ASK AGAIN", "CANCEL"];
         var pick = await Ui.ChoiceAsync(
-            screen is { WholeFront: true }
-                ? dmds.Count == 0
-                    ? "Fill the backbox with this table's backglass?"
-                    : "This table's PuP DMD won't show in VR"
-                : dmds.Count == 0
-                    ? pup
-                        ? "This table's backglass won't show in VR"
-                        : "This table's backglass file won't show in VR"
-                    : $"This table's PuP {what} won't show in VR",
+            screen is { WholeFront: true } && dmds.Count == 0
+                ? "VR patch: fill the backbox with this table's backglass?"
+                : "This table needs a patch for VR play",
             string.Join("\n\n", why)
                 + "\n\n"
-                + "The original file is kept next to the table, and the table's MORE menu can put it back.\n\n"
+                + "This patch is for VR play. The original file is kept next to the table, and the table's MORE menu can put it back.\n\n"
                 + "Don't ask again: only for this table.",
             [.. buttons]
         );
         switch (pick < 0 ? "CANCEL" : buttons[pick])
         {
-            case "FIX AND PLAY":
-                App.Status.Text = $"Fixing {item.Title}'s {what}…";
+            case "PATCH AND PLAY":
+                App.Status.Text = $"Patching {item.Title} for VR play ({what})…";
                 try
                 {
                     await Task.Run(() => VrDmdFix.Apply(path, dmds: pup, backglassFile: b2s));
@@ -121,7 +115,7 @@ public sealed partial class PlayViewModel
                 catch (Exception e)
                 {
                     var go = await Ui.ChoiceAsync(
-                        "The fix didn't work",
+                        "The VR patch didn't work",
                         $"The table wasn't changed: {e.Message}",
                         ["PLAY ANYWAY", "CANCEL"]
                     );
@@ -158,7 +152,7 @@ public sealed partial class PlayViewModel
             {
                 File.Delete(VrDmdFix.BackupPath(path));
                 App.Status.Text =
-                    $"{item.Title} has been updated since the display fix; removed the old backup.";
+                    $"{item.Title} has been updated since the VR patch; removed the old backup.";
             }
             else
             {
@@ -169,12 +163,12 @@ public sealed partial class PlayViewModel
                     Settings.Save();
                 }
                 App.Status.Text =
-                    $"Put {item.Title}'s original table file back. MORE → \"Fix the VR cabinet's displays\" applies the fix again.";
+                    $"Put {item.Title}'s original table file back. MORE → \"Apply the VR patch\" patches it again.";
             }
         }
         catch (Exception e)
         {
-            App.Status.Text = "Couldn't undo the display fix: " + e.Message;
+            App.Status.Text = "Couldn't undo the VR patch: " + e.Message;
             return;
         }
         item.HasDmdFix = false;
@@ -189,19 +183,24 @@ public sealed partial class PlayViewModel
     async Task ApplyDmdFix(InstalledItem item)
     {
         var path = item.Table.TablePath;
-        Settings.DmdFixDeclined.RemoveAll(p =>
-            string.Equals(p, path, StringComparison.OrdinalIgnoreCase)
-        );
-        Settings.Save();
-        item.DmdFixDeclined = false;
         if (!VrDmdFix.EngineSupportsFix(VpxSetup.InstalledVersion(Settings)))
         {
-            App.Status.Text = "The VR display fix needs VPX 10.9 or later.";
+            App.Status.Text = "The VR patch needs VPX 10.9 or later.";
             return;
         }
+
+        // Busy and listed as patching until it's written: a launch in between would ask about the patch again.
+        if (_patching.Contains(path) || !App.Status.TryBeginBusy(path))
+        {
+            App.Status.Text = $"{item.Title} has a job running: try again in a moment.";
+            return;
+        }
+
+        _patching.Add(path);
+        App.Status.Text = $"Patching {item.Title} for VR play…";
         try
         {
-            var (pup, b2s) = DisplaySources(item);
+            var (pup, b2s) = VrPatch.Sources(Settings, item.Table);
             // The pack's layout first, as before the offer: without a backglass in it there may be nothing to fix.
             if (pup)
             {
@@ -211,26 +210,37 @@ public sealed partial class PlayViewModel
                 pup || b2s
                     ? await Task.Run(() => VrDmdFix.Apply(path, dmds: pup, backglassFile: b2s))
                     : [];
+            // Only now: after a failure the menu still offers the patch.
+            Settings.DmdFixDeclined.RemoveAll(p =>
+                string.Equals(p, path, StringComparison.OrdinalIgnoreCase)
+            );
+            Settings.Save();
+            item.DmdFixDeclined = false;
             if (fixedOnes.Count == 0)
             {
                 App.Status.Text =
-                    $"{item.Title} has nothing for the VR display fix to change, with the PuP pack or backglass file it has.";
+                    $"{item.Title} has nothing for the VR patch to change, with the PuP pack or backglass file it has.";
                 return;
             }
             item.HasDmdFix = true;
+            PlaySession.Log($"{Path.GetFileName(path)}: patched for VR play");
             App.Status.Text =
-                $"Fixed {item.Title}'s VR displays; the original is kept and MORE can put it back.";
+                $"Patched {item.Title} for VR play; the original is kept and MORE can put it back.";
         }
         catch (Exception e)
         {
-            App.Status.Text = "The display fix didn't work; the table wasn't changed: " + e.Message;
+            PlaySession.Log($"{Path.GetFileName(path)}: the VR patch didn't work: {e.Message}");
+            App.Status.Text = "The VR patch didn't work; the table wasn't changed: " + e.Message;
+            await Ui.ChoiceAsync(
+                "The VR patch didn't work",
+                $"{item.Title} wasn't changed: {e.Message}",
+                ["OK"]
+            );
+        }
+        finally
+        {
+            _patching.Remove(path);
+            App.Status.EndBusy(path);
         }
     }
-
-    /// <summary>What could draw on the cabinet: a PuP pack (DMD and backglass), or the table's .directb2s.</summary>
-    (bool Pup, bool B2s) DisplaySources(InstalledItem item) =>
-        (
-            Settings.UsePupPlugin && PupPacks.StateOf(item.Table).Folders.Count > 0,
-            Settings.UseDisplayPlugins && File.Exists(Backglasses.PathFor(item.Table.TablePath))
-        );
 }

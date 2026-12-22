@@ -134,6 +134,7 @@ public class VpxImportTests : SmokeBase
             Check(
                 secondImport.Copied.Count == 0
                     && secondImport.Filled.SequenceEqual(["AttackFromMars VPW 2.0"])
+                    && secondImport.Changed.Count == 1
                     && File.Exists(
                         Path.Combine(afmDir, PupPacks.FolderName, "afm_113b", "screens.pup")
                     )

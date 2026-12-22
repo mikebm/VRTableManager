@@ -193,6 +193,7 @@ public sealed partial class LibraryViewModel
                 replacing,
                 bases
             );
+            App.Play.QueueVrPatchCheck(installed.TablePath);
             var getRom =
                 installed.MissingRoms.Count > 0 && App.Roms.FindRomSource(installed) != null;
             job.Finish(

@@ -59,12 +59,14 @@ public static class VrDmdFix
         string vpx,
         bool backglass = true,
         bool dmds = true,
-        bool backglassFile = true
+        bool backglassFile = true,
+        string? packsIn = null
     )
     {
         var found = dmds ? FindDmds(vpx) : [];
         return
-            backglass && VrBackglass.FindScreen(vpx, backglassFile, pupPlugin: dmds) is { } screen
+            backglass
+            && VrBackglass.FindScreen(vpx, backglassFile, pupPlugin: dmds, packsIn) is { } screen
             ? [.. found, new Flasher(screen.Item, screen.Name, true, screen.WholeFront)]
             : found;
     }

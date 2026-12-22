@@ -50,7 +50,7 @@ public sealed partial class LobbyViewModel
     /// <summary>VPX's frontend in place of the lobby: out of the way until it closes.</summary>
     async Task RunVpxFrontendAsync()
     {
-        if (IsLobbyRunning)
+        if (IsLobbyRunning || App.Play.IsPatching)
         {
             return;
         }

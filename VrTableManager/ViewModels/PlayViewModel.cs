@@ -194,6 +194,12 @@ public sealed partial class PlayViewModel(MainViewModel app) : ChildViewModel(ap
             return;
         }
 
+        if (_patching.Contains(item.Table.TablePath))
+        {
+            App.Status.Text = $"{item.Title} is being patched for VR play: try again in a moment.";
+            return;
+        }
+
         var vr = mode == PlayMode.Vr;
         var engine = Engines.For(item.Table.Manifest.Engine);
         System.Diagnostics.Process? proc = null;

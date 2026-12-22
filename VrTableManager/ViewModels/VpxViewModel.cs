@@ -624,15 +624,25 @@ public sealed partial class VpxViewModel(MainViewModel app) : ChildViewModel(app
 
         _copying = true;
         var copied = 0;
+        // One VR patch list for the whole copy, after the offer to link.
+        App.Play.HoldVrPatchCheck = true;
         try
         {
-            copied = await CopyAsync(src, exact);
+            try
+            {
+                copied = await CopyAsync(src, exact);
+            }
+            finally
+            {
+                _copying = false;
+            }
+            await OfferToLinkAsync(copied);
         }
         finally
         {
-            _copying = false;
+            App.Play.HoldVrPatchCheck = false;
+            App.Play.CheckQueuedVrPatchesSoon();
         }
-        await OfferToLinkAsync(copied);
     }
 
     /// <summary>Copies them and returns how many; 0 also when you said no or it failed.</summary>
@@ -677,6 +687,10 @@ public sealed partial class VpxViewModel(MainViewModel app) : ChildViewModel(app
                 )
             );
             copied = r.Copied.Count;
+            foreach (var folder in r.Changed)
+            {
+                App.Play.QueueVrPatchCheck(folder);
+            }
             var text =
                 $"✓ Copied {r.Copied.Count} table{(r.Copied.Count == 1 ? "" : "s")}."
                 + (r.Skipped.Count > 0 ? $" {r.Skipped.Count} already here, left as they are." : "")

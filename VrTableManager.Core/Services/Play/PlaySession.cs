@@ -137,6 +137,12 @@ public static class PlaySession
                 ?? throw new FileNotFoundException(
                     "Table not found in the manager's folders: " + req.TablePath
                 );
+            // As Play in the manager does: the PuP pack's folder gets the name the table's script opens.
+            if (PupPacks.MatchScriptName(table) is { } moved)
+            {
+                PupPacks.RecordScriptName(table, moved);
+                Log($"{Path.GetFileName(table.TablePath)}: {moved.Done}");
+            }
             var engine = Engines.For(table.Manifest.Engine);
             Log($"start {engine.DisplayName}: {req.TablePath} (mode={req.Mode})");
             using var proc = await engine.LaunchAsync(s, table, req.Mode, CancellationToken.None);
@@ -271,7 +277,7 @@ public static class PlaySession
 
     public static string LogPath => Path.Combine(AppSettings.DataDir, "play.log");
 
-    internal static void Log(string line)
+    public static void Log(string line)
     {
         try
         {

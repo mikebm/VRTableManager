@@ -173,8 +173,13 @@
                       Content="Turn on a table's VR room for VR play, and off for desktop play (recommended)"
                       ToolTip.Tip="Some tables have a VR room switch at the top of their script (VRRoom = 0) instead of noticing VR themselves, so in the headset they play with no cabinet and often too dark (The Getaway, Batman 66, Monster Bash). Play in VR turns it on and DESKTOP turns it off, using a copy of the script beside the table; the .vpx isn't changed. Off: tables play as they came." />
             <CheckBox IsChecked="{Binding App.Play.OfferTableFixes}"
-                      Content="Offer to fix tables whose backglass or DMD won't show in VR"
-                      ToolTip.Tip="Before a VR launch, asks to fix such a table's file, keeping the original. Off: you are never asked. A table's MORE menu can still apply the fix." />
+                      Content="Offer the VR patch for tables whose backglass or DMD won't show in VR"
+                      ToolTip.Tip="Asks after copying or installing tables, and before a VR launch. The patch changes the table file and keeps the original. Off: you are never asked. A table's MORE menu and the button below still work." />
+            <Button Content="CHECK ALL TABLES FOR THE VR PATCH" HorizontalAlignment="Left"
+                    Command="{Binding App.Play.CheckAllForVrPatchCommand}"
+                    ToolTip.Tip="Lists the tables that need a patch to show their backglass or DMD in VR, and patches the ones you tick." />
+            <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding App.Play.VrPatchStatus}"
+                       IsVisible="{Binding App.Play.VrPatchStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
           </StackPanel>
         </Border>
 

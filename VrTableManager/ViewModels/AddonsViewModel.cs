@@ -519,6 +519,10 @@ public sealed partial class AddonsViewModel(MainViewModel app) : ChildViewModel(
             {
                 Addons.SetRecord(table, kind, installed);
                 TableInstaller.SaveManifest(table);
+                if (kind is AddonKind.Pup or AddonKind.Backglass)
+                {
+                    App.Play.QueueVrPatchCheck(table.TablePath);
+                }
                 job.Finish(
                     installed.MediaOnly
                         ? $"✓ Extracted media-only PuP archive into {mediaOnlyDestination}. "

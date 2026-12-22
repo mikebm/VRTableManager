@@ -114,9 +114,9 @@ public static partial class VrBackglass
     /// screens.pup (Stranger Things' media-only one) gets its screens from the script, and a script can play on
     /// screen 2 whatever screens.pup says.
     /// </summary>
-    static bool ShowsBackglass(string vpx)
+    static bool ShowsBackglass(string vpx, string? packsIn = null)
     {
-        var dir = Path.GetDirectoryName(vpx)!;
+        var dir = packsIn ?? Path.GetDirectoryName(vpx)!;
         return Directory.Exists(Path.Combine(dir, PupPacks.FolderName))
             && (
                 ShowsPupBackglass(dir) == true
@@ -729,11 +729,16 @@ public static partial class VrBackglass
     /// which showed its videos over all of it, with the DMD in front).
     /// </para>
     /// </summary>
-    public static Screen? FindScreen(string vpx, bool backglassFile = true, bool pupPlugin = true)
+    public static Screen? FindScreen(
+        string vpx,
+        bool backglassFile = true,
+        bool pupPlugin = true,
+        string? packsIn = null
+    )
     {
         try
         {
-            var pupBackglass = pupPlugin && ShowsBackglass(vpx);
+            var pupBackglass = pupPlugin && ShowsBackglass(vpx, packsIn);
             // VPX's B2S plugin draws the .directb2s into the same Backglass window as a PuP pack's backglass.
             if (!(backglassFile && File.Exists(Backglasses.PathFor(vpx))) && !pupBackglass)
             {

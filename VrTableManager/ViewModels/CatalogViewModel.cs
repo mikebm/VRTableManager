@@ -680,6 +680,7 @@ public sealed partial class CatalogViewModel(MainViewModel app) : ChildViewModel
                         .Select(b => b.SourcePath)
                         .ToList()
             );
+            App.Play.QueueVrPatchCheck(installed.TablePath);
             var done =
                 replacing == null ? "Installed"
                 : swap ? "Replaced with the remix"

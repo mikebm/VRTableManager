@@ -298,6 +298,13 @@ public sealed partial class LobbyViewModel(MainViewModel app) : ChildViewModel(a
             return;
         }
 
+        if (App.Play.IsPatching)
+        {
+            App.Status.Text =
+                "Tables are being patched for VR play: wait for it, then launch the VR lobby.";
+            return;
+        }
+
         if (IsLobbyRunning)
         {
             return;

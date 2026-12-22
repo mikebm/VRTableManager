@@ -1,5 +1,8 @@
 namespace VrTableManager.ViewModels;
 
+/// <summary>A row of <see cref="IUiHost.CheckListAsync"/>.</summary>
+public sealed record CheckRow(string Title, string Detail, bool Ticked);
+
 /// <summary>What the view models need from the window (pickers, dialogs, minimize/restore).</summary>
 public interface IUiHost
 {
@@ -29,6 +32,20 @@ public interface IUiHost
     /// <summary>Shows a message with several buttons; returns the index pressed, or -1 if the window was closed.</summary>
     /// <param name="details">Optional monospaced text (e.g. log lines) shown in a scrolling box under the message.</param>
     Task<int> ChoiceAsync(string title, string message, string[] buttons, string? details = null);
+
+    /// <summary>
+    /// A list with a tick box on each row. Returns the button pressed (-1 if the window was closed) and the ticked
+    /// rows. The first button needs a tick.
+    /// </summary>
+    Task<(int Button, IReadOnlyList<int> Ticked)> CheckListAsync(
+        string title,
+        string message,
+        IReadOnlyList<CheckRow> rows,
+        string[] buttons
+    );
+
+    /// <summary>A dialog of the window's is open.</summary>
+    bool DialogOpen { get; }
 
     /// <summary>A table's high scores, in a window of their own.</summary>
     Task ShowScoresAsync(ScoresViewModel scores);

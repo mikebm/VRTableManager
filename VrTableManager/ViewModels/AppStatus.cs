@@ -37,4 +37,6 @@ public sealed partial class AppStatus : ObservableObject
     }
 
     internal bool IsBusy(string tablePath) => _busyTables.Contains(tablePath);
+
+    internal bool AnyBusy => _busyTables.Count > 0;
 }

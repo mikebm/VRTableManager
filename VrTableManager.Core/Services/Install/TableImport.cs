@@ -21,6 +21,9 @@ public sealed record ImportResult(List<string> Copied, List<string> Skipped, Lis
     /// (a PuP pack, a backglass, a ROM).
     /// </summary>
     public List<string> Filled { get; } = [];
+
+    /// <summary>The folders of the tables copied or filled.</summary>
+    public List<string> Changed { get; } = [];
 }
 
 /// <summary>
@@ -343,7 +346,11 @@ public static class TableImport
                 {
                     try
                     {
-                        filled |= Fill(fill.Folder, vpx, fill.Manifest, isLoose, name);
+                        if (Fill(fill.Folder, vpx, fill.Manifest, isLoose, name))
+                        {
+                            filled = true;
+                            result.Changed.Add(fill.Folder);
+                        }
                     }
                     catch (Exception e) when (e is IOException or UnauthorizedAccessException)
                     {
@@ -539,6 +546,7 @@ public static class TableImport
                 );
                 Directory.Move(temp, dest);
                 result.Copied.Add(name);
+                result.Changed.Add(dest);
                 if (listed)
                 {
                     foreach (var f in Directory.EnumerateFiles(src, "*.vpx"))
@@ -606,6 +614,7 @@ public static class TableImport
                 );
                 Directory.Move(temp, dest);
                 result.Copied.Add(name);
+                result.Changed.Add(dest);
                 if (listed)
                 {
                     Moved(vpxSrc, Path.Combine(dest, Path.GetFileName(vpxSrc)));
