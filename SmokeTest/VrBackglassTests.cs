@@ -73,6 +73,47 @@ public class VrBackglassTests
             .. Rec("ENDB", []),
         ];
 
+    // Turns a test panel about the table's Y axis (RTV1).
+    static byte[] Turned(byte[] item, float degrees)
+    {
+        BitConverter.GetBytes(degrees).CopyTo(item, item.AsSpan().IndexOf("RTV1"u8) + 4);
+        return item;
+    }
+
+    // Terminator 2's BGDark: 1242 × 900, centred at (474, -968). Its saved FLAX and FLAY are stale.
+    static byte[] DarkArt(string name) =>
+        [
+            .. I32(20),
+            .. Rec("FHEI", F32(1240)),
+            .. Rec("FLAX", F32(100)),
+            .. Rec("FLAY", F32(-100)),
+            .. Rec("FROX", F32(-90)),
+            .. Rec("NAME", WideName(name)),
+            .. new[]
+            {
+                (-147f, -1418f),
+                (-147f, -518f),
+                (1095f, -518f),
+                (1095f, -1418f),
+            }.SelectMany(c =>
+                (byte[])
+                    [.. Rec("DPNT", []), .. Rec("VCEN", F32(c.Item1, c.Item2)), .. Rec("ENDB", [])]
+            ),
+            .. Rec("ENDB", []),
+        ];
+
+    static void AddCollection(string vpx, string name, string item)
+    {
+        using var cfb = OpenMcdf.RootStorage.Open(vpx, FileMode.Open, FileAccess.ReadWrite);
+        using var s = cfb.OpenStorage("GameStg").CreateStream("Collection0");
+        s.Write([
+            .. Rec("NAME", WideName(name)),
+            .. Rec("ITEM", WideName(item)),
+            .. Rec("ENDB", []),
+        ]);
+        s.Flush();
+    }
+
     static byte[] Str(string s) => [.. I32(s.Length), .. Encoding.Latin1.GetBytes(s)];
 
     // A flasher as VPX 10.8 saves one (IDMD, two drag points), or 10.8.1 (RDMD/RSTL): a PuP DMD when named so.
@@ -870,6 +911,68 @@ public class VrBackglassTests
                     && VrRoomOption.Find("y = Table1.Option(\"VR Room Size\", 0, 2, 1, 0, 0)\r\n")
                         == null,
                 "VR room option: only \"VR Room\" itself, not in a Rem comment; labels with parentheses; the .ini's own spelling of the key kept"
+            )
+        );
+
+        // Die Hard Trilogy: its panel is a little wider at the bottom, and its pack shows only still pictures.
+        string Skewed(string name, string playFile)
+        {
+            var vpx = Table(
+                root,
+                name,
+                [Turned(Panel("PinCab_Backglass", ""), 0.12f)],
+                [],
+                pupBackglass: true
+            );
+            File.WriteAllText(
+                Path.Combine(Path.GetDirectoryName(vpx)!, "pupvideos", "pack", "triggers.pup"),
+                "ID,Active,Descript,Trigger,ScreenNum,PlayList,PlayFile\r\n1,1,on,D1,2,art,"
+                    + playFile
+                    + "\r\n"
+            );
+            return vpx;
+        }
+        results.Add(
+            (
+                VrBackglass.Find(Skewed("stills", "on.png")) == null,
+                "VR backglass: a panel not quite square is left alone when the pack shows only stills (Die Hard Trilogy)"
+            )
+        );
+
+        // Transformers: its panel is turned a tenth of a degree, which lifts one end about 2 units.
+        results.Add(
+            (
+                VrBackglass.Find(Skewed("videos", "on.mp4")) is { Panel: "PinCab_Backglass", DrawLast: false },
+                "VR backglass: a panel turned a fraction of a degree gets it when the pack plays video (Transformers)"
+            )
+        );
+
+        // Terminator 2: the backglass is flashers the script stands up.
+        const string standUp =
+            "Sub SetBackglass()\r\n\tFor Each obj In VRBackglass\r\n\t\tobj.visible = 1\r\n\tNext\r\n"
+            + "\tFor Each obj In VRBackglass\r\n\t\tobj.x = obj.x - 30\r\n\t\tobj.Rotx = -90\r\n"
+            + "\t\tobj.height = - obj.y + 255\r\n\t\tobj.y = -75 'out\r\n\tNext\r\nEnd Sub\r\n";
+        var flashers = Table(
+            root,
+            "flashers",
+            [DarkArt("BGDark")],
+            [],
+            pupBackglass: true,
+            script: standUp
+        );
+        AddCollection(flashers, "VRBackglass", "BGDark");
+        var unmoved = Table(root, "unmoved", [DarkArt("BGDark")], [], pupBackglass: true);
+        var stood = VrBackglass.Find(flashers);
+        results.Add(
+            (
+                stood is { Panel: "BGDark", DrawLast: true }
+                    && Math.Abs(stood.X - 444) < 0.01
+                    && Math.Abs(stood.Y - (-60)) < 0.01
+                    && Math.Abs(stood.Height - 1223) < 0.01
+                    && VrBackglass.WithScript("", stood).Contains("vrtmItem.DepthBias = -10000\r\n")
+                    && !VrBackglass.WithScript("", p).Contains("DepthBias")
+                    && VrBackglass.Find(unmoved) == null,
+                "VR backglass: a backglass made of flashers gets it where the script puts them, drawn last"
             )
         );
 
