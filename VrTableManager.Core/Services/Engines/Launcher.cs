@@ -27,6 +27,8 @@ public static class Launcher
         };
         // First, so everything after reads the table as it will be played.
         var pinemhi = PinemhiLaunch.Prepare(s, tablePath, table, vr, PlaySession.Log);
+        // Before anything reads the pack's screens.pup, e.g. to decide where the backglass goes.
+        PreparePupLayouts(tablePath, vr, s);
         if (!s.ApplyVpxSettings)
         {
             foreach (var a in VpxArgs(null, tablePath))
@@ -332,47 +334,53 @@ public static class Launcher
                     );
                 }
             }
-            // PuP packs on the layout for this launch: the VR one (packs installed before VR layouts were chosen, or
-            // copied from another install, get theirs now, once), or the pack's desktop one for desktop play.
-            if (s.UsePupPlugin)
-            {
-                var pupDir = Path.Combine(Path.GetDirectoryName(tablePath)!, PupPacks.FolderName);
-                foreach (var pack in PupPackOptions.SwitchFor(pupDir, vr))
-                {
-                    PlaySession.Log(
-                        $"{Path.GetFileName(tablePath)}: PuP pack switched to its {(vr ? "VR" : "desktop")} layout ({pack})"
-                    );
-                }
-                if (vr)
-                {
-                    foreach (var pack in PupPackOptions.SetUpOnce(pupDir))
-                    {
-                        PlaySession.Log(
-                            $"{Path.GetFileName(tablePath)}: PuP pack switched to its VR layout ({pack})"
-                        );
-                    }
-                    // After the layout: the VR cabinet has speakers of its own.
-                    foreach (var pack in PupPackOptions.DropCabinetFrames(pupDir))
-                    {
-                        PlaySession.Log(
-                            $"{Path.GetFileName(tablePath)}: PuP pack's speaker-panel frame or stranded FullDMD backdrop turned off ({pack}; its screens.pup is in {PupPackOptions.FrameMarker})"
-                        );
-                    }
-                }
-                // After the switch: a pack put back on its VR layout by this launch gets them too.
-                foreach (var pack in PupPackOptions.WriteMissingEchoes(pupDir))
-                {
-                    PlaySession.Log(
-                        $"{Path.GetFileName(tablePath)}: PuP pack's layout files written as its .bat does ({pack})"
-                    );
-                }
-            }
             return roomSwitchLaunch;
         }
         catch
         {
             LogRoomSwitchRestore(roomSwitchLaunch, s.UsePupPlugin);
             throw;
+        }
+    }
+
+    /// <summary>
+    /// PuP packs on the layout for this launch: the VR one (packs installed before VR layouts were chosen, or
+    /// copied from another install, get theirs now, once), or the pack's desktop one for desktop play.
+    /// </summary>
+    public static void PreparePupLayouts(string tablePath, bool vr, AppSettings s)
+    {
+        if (s.UsePupPlugin)
+        {
+            var pupDir = Path.Combine(Path.GetDirectoryName(tablePath)!, PupPacks.FolderName);
+            foreach (var pack in PupPackOptions.SwitchFor(pupDir, vr))
+            {
+                PlaySession.Log(
+                    $"{Path.GetFileName(tablePath)}: PuP pack switched to its {(vr ? "VR" : "desktop")} layout ({pack})"
+                );
+            }
+            if (vr)
+            {
+                foreach (var pack in PupPackOptions.SetUpOnce(pupDir))
+                {
+                    PlaySession.Log(
+                        $"{Path.GetFileName(tablePath)}: PuP pack set up for VR ({pack})"
+                    );
+                }
+                // After the layout: the VR cabinet has speakers of its own.
+                foreach (var pack in PupPackOptions.DropCabinetFrames(pupDir))
+                {
+                    PlaySession.Log(
+                        $"{Path.GetFileName(tablePath)}: PuP pack's speaker-panel frame or stranded FullDMD backdrop turned off ({pack}; its screens.pup is in {PupPackOptions.FrameMarker})"
+                    );
+                }
+            }
+            // After the switch: a pack put back on its VR layout by this launch gets them too.
+            foreach (var pack in PupPackOptions.WriteMissingEchoes(pupDir))
+            {
+                PlaySession.Log(
+                    $"{Path.GetFileName(tablePath)}: PuP pack's layout files written as its .bat does ({pack})"
+                );
+            }
         }
     }
 

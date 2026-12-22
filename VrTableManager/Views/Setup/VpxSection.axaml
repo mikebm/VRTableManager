@@ -172,6 +172,9 @@
             <CheckBox IsChecked="{Binding App.Play.AutoVrRoom}"
                       Content="Turn on a table's VR room for VR play, and off for desktop play (recommended)"
                       ToolTip.Tip="Some tables have a VR room switch at the top of their script (VRRoom = 0) instead of noticing VR themselves, so in the headset they play with no cabinet and often too dark (The Getaway, Batman 66, Monster Bash). Play in VR turns it on and DESKTOP turns it off, using a copy of the script beside the table; the .vpx isn't changed. Off: tables play as they came." />
+            <CheckBox IsChecked="{Binding App.Play.OfferTableFixes}"
+                      Content="Offer to fix tables whose backglass or DMD won't show in VR"
+                      ToolTip.Tip="Before a VR launch, asks to fix such a table's file, keeping the original. Off: you are never asked. A table's MORE menu can still apply the fix." />
           </StackPanel>
         </Border>
 

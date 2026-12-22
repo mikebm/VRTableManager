@@ -437,7 +437,11 @@ public sealed partial class InstalledItem : ObservableObject
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanApplyDmdFix))]
     public partial bool DmdFixDeclined { get; set; }
 
-    public bool CanApplyDmdFix => DmdFixDeclined && !HasDmdFix;
+    /// <summary>The fix prompt is turned off in Setup, so MORE offers the fix for any VPX table.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanApplyDmdFix))]
+    public partial bool FixPromptsOff { get; set; }
+
+    public bool CanApplyDmdFix => (DmdFixDeclined || FixPromptsOff) && !HasDmdFix;
 
     /// <summary>MORE → VPU Remixes: the catalog's remixes of this table (set by the view model once the catalog is in).</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasRemixChoices))]

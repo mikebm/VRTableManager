@@ -62,6 +62,10 @@ public sealed partial class PlayViewModel(MainViewModel app) : ChildViewModel(ap
     [ObservableProperty]
     public partial bool AutoVrRoom { get; set; }
 
+    /// <summary>Ask before a VR launch to fix a table that needs it.</summary>
+    [ObservableProperty]
+    public partial bool OfferTableFixes { get; set; }
+
     partial void OnReturnAfterPlayChanged(bool value) =>
         SaveSetting(s => s.ReturnAfterPlay = value);
 
@@ -84,6 +88,16 @@ public sealed partial class PlayViewModel(MainViewModel app) : ChildViewModel(ap
 
     partial void OnAutoVrRoomChanged(bool value) => SaveSetting(s => s.AutoVrRoom = value);
 
+    partial void OnOfferTableFixesChanged(bool value)
+    {
+        SaveSetting(s => s.OfferTableFixes = value);
+        // MORE offers the fix while the app doesn't ask.
+        foreach (var item in App.Library.AllInstalled)
+        {
+            item.FixPromptsOff = item.Table.IsVpx && !value;
+        }
+    }
+
     internal override void LoadSettings(AppSettings s)
     {
         ReturnAfterPlay = s.ReturnAfterPlay;
@@ -95,6 +109,7 @@ public sealed partial class PlayViewModel(MainViewModel app) : ChildViewModel(ap
         VrAutoBackglass = s.VrAutoBackglass;
         DesktopBloomOff = s.DesktopBloomOff;
         AutoVrRoom = s.AutoVrRoom;
+        OfferTableFixes = s.OfferTableFixes;
         Mode = s.CurrentPlayMode;
         ModeChanged();
     }
@@ -631,8 +646,18 @@ public sealed partial class PlayViewModel(MainViewModel app) : ChildViewModel(ap
                 : $"{item.Title} stopped unexpectedly";
         if (!Settings.ShowVpxExitSummary)
         {
-            App.Status.Text =
-                $"{what}. Setup → Maintenance → VIEW LAST VPX RUN shows what VPX logged.";
+            const string where = "Setup → Maintenance → VIEW LAST VPX RUN shows what VPX logged.";
+            if (App.Couch.IsOpen)
+            {
+                // Couch mode has no tray, only the status line.
+                App.Status.Text = $"{what}. {where}";
+            }
+            else
+            {
+                var notice = new JobItem(item.Title);
+                App.Downloads.Jobs.Add(notice);
+                notice.Finish($"{what}. {where}", error: true);
+            }
             return;
         }
 

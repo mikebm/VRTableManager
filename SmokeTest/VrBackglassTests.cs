@@ -21,6 +21,9 @@ public class VrBackglassTests
 
     // An upright quad 1000 wide and 600 tall at y = -200, its bottom at z = 1000; no scale or rotation.
     static byte[] Panel(string name, string image, params byte[][] extra) =>
+        PanelDownTo(1000, name, image, extra);
+
+    static byte[] PanelDownTo(float bottom, string name, string image, params byte[][] extra) =>
         [
             .. I32(19),
             .. Rec("VPOS", F32(0, 0, 0, 0)),
@@ -50,7 +53,7 @@ public class VrBackglassTests
                     0,
                     1000,
                     -200,
-                    1000,
+                    bottom,
                     0,
                     1,
                     0,
@@ -58,7 +61,7 @@ public class VrBackglassTests
                     1,
                     0,
                     -200,
-                    1000,
+                    bottom,
                     0,
                     1,
                     0,
@@ -233,6 +236,144 @@ public class VrBackglassTests
                     && VrBackglass.Find(numbered) is { Panel: "Primary_backglass01" }
                     && VrBackglass.Find(noPup) == null,
                 "VR backglass: also over a panel with art (Rocky Legends' Primary_backglass01); not without a PuP pack that shows a backglass"
+            )
+        );
+
+        // Austin Powers: one squarish panel (1000 × 1000) covers the speaker panel too, with the DMD at the bottom.
+        byte[] dmd =
+        [
+            .. I32(20),
+            .. Rec("FHEI", F32(700)),
+            .. Rec("NAME", WideName("DMD")),
+            .. Rec("ENDB", []),
+        ];
+        var whole = PanelDownTo(600, "PinCab_Backglass", "art");
+        var withDmd = VrBackglass.Find(
+            Table(root, "whole front", [whole, dmd], [], pupBackglass: true)
+        );
+        var noDmd = VrBackglass.Find(Table(root, "square", [whole], [], pupBackglass: true));
+        results.Add(
+            (
+                withDmd != null
+                    && Math.Abs(withDmd.Height - (1600 - 1000 / 1.36 / 2)) < 0.01
+                    && noDmd != null
+                    && Math.Abs(noDmd.Height - 1100) < 0.01,
+                "VR backglass: a squarish panel with a DMD at the bottom gets VPX's backglass on its top part; without one, its centre"
+            )
+        );
+        var mesh = PanelDownTo(600, "PinCab_Backglass", "art", Rec("U3DM", I32(1)));
+        var fill = Table(
+            root,
+            "fill",
+            [mesh, dmd, Flasher("Lamp", modern: true)],
+            [],
+            pupBackglass: true
+        );
+        var offered = VrDmdFix.Find(fill);
+        VrDmdFix.Apply(fill);
+        results.Add(
+            (
+                offered is [{ Item: 0, WholeFront: true }]
+                    && VrBackglass.HasOwnDisplay(fill)
+                    && BitConverter.ToSingle(ReadItem(fill, 0).Fields["FLDB"]) is > 400 and < 402
+                    && VrDmdFix.BackupIsOriginal(fill),
+                "VR backglass: a panel covering the whole front is offered as a display, and can be put back"
+            )
+        );
+
+        VrDmdFix.Undo(fill);
+        // A DMD the fix put in front (bias -10000) doesn't push the display to the end of the draw order.
+        byte[] frontDmd =
+        [
+            .. I32(20),
+            .. Rec("FHEI", F32(700)),
+            .. Rec("FLDB", F32(-10000)),
+            .. Rec("NAME", WideName("DMD")),
+            .. Rec("ENDB", []),
+        ];
+        var front = Table(
+            root,
+            "front dmd",
+            [mesh, frontDmd, Flasher("Lamp", modern: true)],
+            [],
+            pupBackglass: true
+        );
+        VrDmdFix.Apply(front);
+        results.Add(
+            (
+                VrDmdFix.Find(fill).Count == 1
+                    && BitConverter.ToSingle(ReadItem(front, 0).Fields["FLDB"]) is > 400 and < 402,
+                "VR backglass: the whole-front fix undoes, and keeps its place in the draw order beside a DMD drawn in front"
+            )
+        );
+
+        static byte[] Flat(int visible) =>
+            [
+                .. I32(20),
+                .. Rec("FHEI", F32(900)),
+                .. Rec("NAME", WideName("VRBG")),
+                .. Rec("IMAG", Str("backglassimage")),
+                .. Rec("FVIS", I32(visible)),
+                .. Rec("DPNT", []),
+                .. Rec("VCEN", F32(1, 2)),
+                .. Rec("ENDB", []),
+                .. Rec("ENDB", []),
+            ];
+        var flat = Table(root, "flat", [Flat(1)], [], pupBackglass: true);
+        var overlay = Table(root, "overlay", [Flat(0)], [], pupBackglass: true);
+        var flatOffer = VrDmdFix.Find(flat);
+        VrDmdFix.Apply(flat);
+        var flatApplied = VrBackglass.HasOwnDisplay(flat) && VrDmdFix.BackupIsOriginal(flat);
+        VrDmdFix.Undo(flat);
+        results.Add(
+            (
+                flatOffer is [{ Item: 0, Backglass: true }]
+                    && flatApplied
+                    && !VrBackglass.HasOwnDisplay(flat)
+                    && VrDmdFix.Find(overlay).Count == 0,
+                "VR backglass: a flat backglass screen is fixed and put back; a hidden one is left alone"
+            )
+        );
+
+        var topper = Table(
+            root,
+            "topper",
+            [
+                Panel("Primary_Backglass_no_grill", "art"),
+                Panel("Primary_Topper_screen", "backglassimage"),
+            ],
+            [],
+            pupBackglass: true
+        );
+        var artwork = Table(
+            root,
+            "artwork",
+            [Flasher("Lamp", modern: true), Panel("Screen", "backglassimage", Rec("U3DM", I32(1)))],
+            [Image("backglassimage", 2_000_000)],
+            pupBackglass: false
+        );
+        File.WriteAllText(Backglasses.PathFor(artwork), "");
+        results.Add(
+            (
+                VrBackglass.Find(topper) is { Panel: "Primary_Backglass_no_grill" }
+                    && VrBackglass.FindScreen(artwork) != null,
+                "VR backglass: a topper isn't the screen; a .directb2s is offered over real artwork too"
+            )
+        );
+
+        // The block has to compile: a syntax error stops the whole table script (Austin Powers).
+        var vbs = Path.Combine(root, "vr backglass", "block.vbs");
+        File.WriteAllText(
+            vbs,
+            VrBackglass
+                .WithScript("Option Explicit\r\n", p, @"C:\t\r.txt")
+                .Replace("Option Explicit\r\n", "Option Explicit\r\nWScript.Quit 0\r\n")
+        );
+        using var cscript = System.Diagnostics.Process.Start("cscript", ["//nologo", vbs]);
+        results.Add(
+            (
+                cscript.WaitForExit(30_000) && cscript.ExitCode == 0,
+                "VR backglass: the script block compiles as VBScript"
             )
         );
 

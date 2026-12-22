@@ -6,7 +6,7 @@ namespace VrTableManager.Services;
 /// What <see cref="PupPackOptions.SetUpForVr"/> found in a pack and did with it.
 /// </summary>
 /// <param name="Options">The layouts the pack offers (its option .bat files and PuP-Pack_Options folders).</param>
-/// <param name="Applied">The VR layout copied over the pack's default, if there was exactly one.</param>
+/// <param name="Applied">The layout copied over the pack's default: the VR one, or the first with a backglass.</param>
 /// <param name="VrOptions">The layouts whose name says VR.</param>
 /// <param name="ReadMes">The pack's own notes (readme, instructions) at its top level.</param>
 public sealed record PupLayout(
@@ -17,6 +17,9 @@ public sealed record PupLayout(
 )
 {
     public static readonly PupLayout None = new([], null, [], []);
+
+    /// <summary><see cref="Applied"/> was picked because the pack's default has no backglass.</summary>
+    public bool ForBackglass { get; init; }
 
     /// <summary>
     /// What to tell the user after the install ("" when there's nothing to say): the layout used, or, when the
@@ -29,7 +32,9 @@ public sealed record PupLayout(
         var note = "";
         if (Applied != null)
         {
-            note = $" Set up with the pack's VR layout ({List([Applied])}).";
+            note = ForBackglass
+                ? $" The pack's default has no backglass, so it was set up with a layout that has one ({List([Applied])})."
+                : $" Set up with the pack's VR layout ({List([Applied])}).";
         }
         else if (Options.Count > 0)
         {
@@ -56,7 +61,8 @@ public sealed record PupLayout(
 /// Many PuP packs ship several layouts (backglass only, FullDMD, VR/desktop…) as option .bat files that copy a
 /// PuP-Pack_Options\&lt;layout&gt;\ folder's screens.pup/triggers.pup over the pack's own. This app never runs
 /// them. When exactly one layout is named for VR, its files are copied the way its .bat would, minus any programs
-/// (desktop helpers such as PuPDesktopPunch.exe); otherwise the pack keeps its default and the user is told.
+/// (desktop helpers such as PuPDesktopPunch.exe). A pack whose default shows no backglass gets the first layout
+/// that does. Otherwise the pack keeps its default and the user is told.
 /// </summary>
 public static partial class PupPackOptions
 {
@@ -90,19 +96,23 @@ public static partial class PupPackOptions
     /// <summary>Left in a pack once it has been set up, so <see cref="SetUpOnce"/> doesn't redo it (or undo a layout picked by hand since).</summary>
     public const string Marker = ".vrtm-layout";
 
-    /// <summary>In the marker when no layout was applied. Older versions left it empty.</summary>
-    const string NoLayout = "(none)";
+    /// <summary>In the marker when no layout was applied by an older version, which may have left it empty too.</summary>
+    const string OldNoLayout = "(none)";
+
+    /// <summary>In the marker when no layout was applied, or the user changed it by hand: not set up again.</summary>
+    const string Kept = "(kept)";
 
     /// <summary>
-    /// Set up by an older version that applied no layout (an empty marker): checked once more, now that a layout
-    /// with its own FullDMD can be picked. Its current layout must still draw the FullDMD elsewhere, so one
-    /// picked by hand that shows it isn't touched.
+    /// Set up by an older version that applied no layout: checked once more, now that a layout with its own
+    /// FullDMD can be picked (an empty marker), or one with a backglass for a pack that has none. A current layout
+    /// that draws the FullDMD on its own isn't touched, and neither is a pack this version has already checked.
     /// </summary>
     static bool NeedsRecheck(string pack)
     {
         try
         {
-            return File.ReadAllText(Path.Combine(pack, Marker)).Trim().Length == 0;
+            var marker = File.ReadAllText(Path.Combine(pack, Marker)).Trim();
+            return marker.Length == 0 || marker == OldNoLayout && LacksBackglass(pack);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -179,7 +189,7 @@ public static partial class PupPackOptions
     {
         var markerFile = Path.Combine(pack, Marker);
         var chosen = File.Exists(markerFile) ? File.ReadAllText(markerFile).Trim() : "";
-        if (chosen.Length == 0 || chosen == NoLayout)
+        if (chosen.Length == 0 || chosen is OldNoLayout or Kept)
         {
             return null;
         }
@@ -295,7 +305,7 @@ public static partial class PupPackOptions
         var desktop = desktopName == null ? null : Named(options, desktopName);
         if (desktop != null && !IsInPlace(desktop, pack))
         {
-            File.WriteAllText(Path.Combine(pack, Marker), NoLayout);
+            File.WriteAllText(Path.Combine(pack, Marker), Kept);
             Addons.DeleteFolder(backup);
             File.Delete(markerFile);
             return null;
@@ -389,6 +399,7 @@ public static partial class PupPackOptions
         var options = FindOptions(pack);
         var vr = options.Where(o => o.Source != null && VrNameRegex().IsMatch(o.Name)).ToList();
         string? applied = null;
+        var forBackglass = false;
         if (vr.Count == 1)
         {
             CopyLayout(vr[0].Source!, pack);
@@ -401,9 +412,16 @@ public static partial class PupPackOptions
             WriteEchoes(own, pack, backUp: true);
             applied = own.Name;
         }
+        else if (LacksBackglass(pack) && BackglassLayout(vr.Count > 0 ? vr : options) is { } first)
+        {
+            CopyLayout(first.Source!, pack);
+            WriteEchoes(first, pack, backUp: true);
+            applied = first.Name;
+            forBackglass = true;
+        }
         try
         {
-            File.WriteAllText(Path.Combine(pack, Marker), applied ?? NoLayout);
+            File.WriteAllText(Path.Combine(pack, Marker), applied ?? Kept);
         }
         catch (IOException) { }
         catch (UnauthorizedAccessException) { }
@@ -418,7 +436,10 @@ public static partial class PupPackOptions
             applied,
             vr.Select(o => o.Name).ToList(),
             readMes
-        );
+        )
+        {
+            ForBackglass = forBackglass,
+        };
     }
 
     /// <summary>A layout: its name, the folder its files come from, and the files its .bat writes with echo.</summary>
@@ -555,10 +576,33 @@ public static partial class PupPackOptions
     }
 
     /// <summary>
+    /// The pack has no screens.pup (Austin Powers ships its .pup files only in its layouts), or its screens.pup
+    /// draws the backglass onto the FullDMD (The Addams Family). Either way the cabinet's backglass gets no video.
+    /// </summary>
+    static bool LacksBackglass(string pack) =>
+        !File.Exists(Path.Combine(pack, "screens.pup")) || ScreenTarget(pack, "2") == "5";
+
+    /// <summary>
+    /// The first layout, by name, that draws the backglass on the backglass, one that keeps the FullDMD off it
+    /// when there is one.
+    /// </summary>
+    static Option? BackglassLayout(List<Option> options) =>
+        options
+            .Where(o => o.Source != null && ScreenTarget(o.Source, "2") == "2")
+            .OrderBy(o => ScreenTarget(o.Source!, "5") == "2")
+            .FirstOrDefault();
+
+    /// <summary>
     /// From a layout's screens.pup: true when screen 5 is shown on its own, false when it's off or drawn onto
     /// another screen, null when there's no screens.pup or no screen 5 in it.
     /// </summary>
-    public static bool? FullDmd(string dir)
+    public static bool? FullDmd(string dir) => ScreenTarget(dir, "5") is { } on ? on == "5" : null;
+
+    /// <summary>
+    /// The screen that <paramref name="screen"/> of a screens.pup is drawn on: itself, another one, or "" when
+    /// it isn't shown. Null when there's no screens.pup or no such screen in it.
+    /// </summary>
+    static string? ScreenTarget(string dir, string screen)
     {
         try
         {
@@ -572,7 +616,7 @@ public static partial class PupPackOptions
             {
                 // ScreenNum,ScreenDes,PlayList,PlayFile,Loopit,Active,Priority,CustomPos (quoted, with commas)
                 var cols = CsvFields(line);
-                if (cols.Count < 6 || cols[0].Trim() != "5")
+                if (cols.Count < 6 || cols[0].Trim() != screen)
                 {
                     continue;
                 }
@@ -580,12 +624,12 @@ public static partial class PupPackOptions
                 // "off" and the audio-only modes show nothing.
                 if (cols[5].Trim().ToLowerInvariant() is "off" or "musiconly")
                 {
-                    return false;
+                    return "";
                 }
 
                 var pos = cols.Count > 7 ? cols[7].Trim() : "";
                 var on = pos.Split(',')[0].Trim();
-                return on.Length == 0 || on == "5";
+                return on.Length == 0 ? screen : on;
             }
             return null;
         }

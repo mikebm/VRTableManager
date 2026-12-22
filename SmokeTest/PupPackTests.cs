@@ -720,6 +720,36 @@ public class PupPackTests
             "no VR layout: the one whose FullDMD is its own display is used (not when the current layout already has one)"
         );
 
+        // No usable default: no screens.pup at all (Austin Powers), or one that draws the backglass onto the
+        // FullDMD (The Addams Family). The first layout that draws the backglass on the backglass is used.
+        const string onBackglass = "2,Backglass,,,0,ForceBack,,\r\n";
+        const string onFullDmd = "2,Backglass,,,0,ForceBack,,\"5,0,0,100,100\"\r\n";
+        (string, string)[] layouts =
+        [
+            ("PuP-Pack_Options/Option 1/screens.pup", onBackglass),
+            ("PuP-Pack_Options/Option 2/screens.pup", onFullDmd),
+            ("Option 1.bat", "xcopy /y \"PuP-Pack_Options\\Option 1\\*.pup\""),
+            ("Option 2.bat", "xcopy /y \"PuP-Pack_Options\\Option 2\\*.pup\""),
+        ];
+        var bare = Dir(root, "bare", layouts);
+        var onDmd = Dir(root, "on-dmd", [("screens.pup", onFullDmd), .. layouts]);
+        File.WriteAllText(Path.Combine(onDmd, PupPackOptions.Marker), "(none)");
+        yield return (
+            PupPackOptions.SetUpForVr(bare).Applied == "Option 1"
+                && PupPackOptions.SetUpForVr(onDmd).Applied == "Option 1"
+                && File.ReadAllText(Path.Combine(onDmd, "screens.pup")) == onBackglass,
+            "no backglass by default: the first layout with one is used"
+        );
+
+        // Left alone by this version (or changed by hand): not set up again, though it has no backglass.
+        var picked = Dir(root, "picked/pack", [("screens.pup", onFullDmd), .. layouts]);
+        File.WriteAllText(Path.Combine(picked, PupPackOptions.Marker), "(kept)");
+        yield return (
+            PupPackOptions.SetUpOnce(Path.Combine(root, "picked")).Count == 0
+                && File.ReadAllText(Path.Combine(picked, "screens.pup")) == onFullDmd,
+            "no backglass: a pack already checked keeps what's on it"
+        );
+
         // Set up by an older version that applied nothing (empty marker): checked once more and switched; a pack
         // this version already checked is left alone.
         var olderPup = Path.Combine(root, "older-pup");
@@ -937,7 +967,7 @@ public class PupPackTests
             editedOnVr.Count == 0
                 && editedOnDesktop.Count == 0
                 && File.ReadAllText(Path.Combine(switchB66, "screens.pup")) == "tweaked on desktop"
-                && File.ReadAllText(Path.Combine(switchB66, PupPackOptions.Marker)) == "(none)"
+                && File.ReadAllText(Path.Combine(switchB66, PupPackOptions.Marker)) == "(kept)"
                 && !File.Exists(Path.Combine(switchB66, PupPackOptions.DesktopMarker))
                 && !Directory.Exists(Path.Combine(switchB66, PupPackOptions.DesktopBackup))
                 && PupPackOptions.SwitchFor(switchPup, vr: false).Count == 0,

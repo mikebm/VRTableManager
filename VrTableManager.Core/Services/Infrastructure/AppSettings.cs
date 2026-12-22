@@ -245,6 +245,12 @@ public sealed class AppSettings
     public bool AutoVrRoom { get; set; } = true;
 
     /// <summary>
+    /// Ask before a VR launch to fix a table's backglass or DMD in its file (<see cref="VrDmdFix"/>). Off: never asked,
+    /// and MORE offers the fix instead.
+    /// </summary>
+    public bool OfferTableFixes { get; set; } = true;
+
+    /// <summary>
     /// PINemHi (pinemhi.com) takes part in launches (<see cref="Pinemhi"/>): for every table with
     /// <see cref="PinemhiAllTables"/>, else those switched on themselves. Off: no table uses it.
     /// </summary>

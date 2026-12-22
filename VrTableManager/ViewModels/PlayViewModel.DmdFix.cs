@@ -21,14 +21,15 @@ public sealed partial class PlayViewModel
             return true;
         }
 
-        if (Settings.DmdFixDeclined.Contains(path, StringComparer.OrdinalIgnoreCase))
+        if (
+            !Settings.OfferTableFixes
+            || Settings.DmdFixDeclined.Contains(path, StringComparer.OrdinalIgnoreCase)
+        )
         {
             return true;
         }
 
-        // What could draw on the cabinet: a PuP pack (DMD and backglass), or the table's .directb2s (backglass).
-        var pup = Settings.UsePupPlugin && PupPacks.StateOf(item.Table).Folders.Count > 0;
-        var b2s = Settings.UseDisplayPlugins && File.Exists(Backglasses.PathFor(path));
+        var (pup, b2s) = DisplaySources(item);
         if (!pup && !b2s)
         {
             return true;
@@ -37,6 +38,12 @@ public sealed partial class PlayViewModel
         if (!VrDmdFix.EngineSupportsFix(VpxSetup.InstalledVersion(Settings)))
         {
             return true;
+        }
+
+        // The pack's layout first: a pack that draws no backglass until it has one would get no offer this time.
+        if (pup)
+        {
+            await Task.Run(() => Launcher.PreparePupLayouts(path, vr: true, Settings));
         }
 
         // The same choice goes to Apply, so it changes only what the dialog names.
@@ -62,7 +69,17 @@ public sealed partial class PlayViewModel
                     + " shows VPX's Score View, where the PuP pack draws its DMD."
             );
         }
-        if (screen != null)
+        if (screen is { WholeFront: true })
+        {
+            why.Add(
+                $"{item.Title}'s VR cabinet has one panel for the whole front of the backbox. The fix turns the panel "
+                    + $"\"{screen.Name}\" into a display, so "
+                    + "the PuP pack's backglass"
+                    + " fills all of it, with the DMD in "
+                    + "front. The picture is stretched to fit, and the panel's speaker artwork is hidden."
+            );
+        }
+        else if (screen != null)
         {
             why.Add(
                 $"{item.Title}'s VR cabinet has a backglass screen made for an older VPX, which no longer works in newer ones. The fix "
@@ -70,7 +87,7 @@ public sealed partial class PlayViewModel
                     + (
                         pup
                             ? "the PuP pack (or the table's backglass file) draws its backglass."
-                            : "the table's backglass file (.directb2s) is drawn."
+                            : "the table's backglass file (.directb2s) is drawn. Without the fix, the screen keeps showing the picture built into the table, if it has one."
                     )
             );
         }
@@ -78,9 +95,15 @@ public sealed partial class PlayViewModel
         // Short labels: four buttons fit on one row.
         List<string> buttons = ["FIX AND PLAY", "PLAY AS IS", "DON'T ASK AGAIN", "CANCEL"];
         var pick = await Ui.ChoiceAsync(
-            dmds.Count == 0
-                ? "This table's backglass won't show in VR"
-                : $"This table's PuP {what} won't show in VR",
+            screen is { WholeFront: true }
+                ? dmds.Count == 0
+                    ? "Fill the backbox with this table's backglass?"
+                    : "This table's PuP DMD won't show in VR"
+                : dmds.Count == 0
+                    ? pup
+                        ? "This table's backglass won't show in VR"
+                        : "This table's backglass file won't show in VR"
+                    : $"This table's PuP {what} won't show in VR",
             string.Join("\n\n", why)
                 + "\n\n"
                 + "The original file is kept next to the table, and the table's MORE menu can put it back.\n\n"
@@ -159,8 +182,8 @@ public sealed partial class PlayViewModel
     }
 
     /// <summary>
-    /// From the MORE menu, for a table whose fix was undone or declined: apply it now (no dialog, it was asked
-    /// for). VPX's version and what draws on the displays aren't checked here: the user knows they want it.
+    /// From the MORE menu: apply the fix now, without a dialog. Offered for a table whose fix was undone or
+    /// declined, and for any VPX table while the offers are off, so it checks what the offer checks.
     /// </summary>
     [RelayCommand]
     async Task ApplyDmdFix(InstalledItem item)
@@ -171,17 +194,27 @@ public sealed partial class PlayViewModel
         );
         Settings.Save();
         item.DmdFixDeclined = false;
+        if (!VrDmdFix.EngineSupportsFix(VpxSetup.InstalledVersion(Settings)))
+        {
+            App.Status.Text = "The VR display fix needs VPX 10.9 or later.";
+            return;
+        }
         try
         {
-            // A table with a .directb2s and no PuP pack has nothing to draw on a DMD.
-            var dmds =
-                PupPacks.StateOf(item.Table).Folders.Count > 0
-                || !File.Exists(Backglasses.PathFor(path));
-            var fixedOnes = await Task.Run(() => VrDmdFix.Apply(path, dmds));
+            var (pup, b2s) = DisplaySources(item);
+            // The pack's layout first, as before the offer: without a backglass in it there may be nothing to fix.
+            if (pup)
+            {
+                await Task.Run(() => Launcher.PreparePupLayouts(path, vr: true, Settings));
+            }
+            var fixedOnes =
+                pup || b2s
+                    ? await Task.Run(() => VrDmdFix.Apply(path, dmds: pup, backglassFile: b2s))
+                    : [];
             if (fixedOnes.Count == 0)
             {
                 App.Status.Text =
-                    $"{item.Title} doesn't need the VR display fix (no DMD or backglass screen set up the old way).";
+                    $"{item.Title} has nothing for the VR display fix to change, with the PuP pack or backglass file it has.";
                 return;
             }
             item.HasDmdFix = true;
@@ -193,4 +226,11 @@ public sealed partial class PlayViewModel
             App.Status.Text = "The display fix didn't work; the table wasn't changed: " + e.Message;
         }
     }
+
+    /// <summary>What could draw on the cabinet: a PuP pack (DMD and backglass), or the table's .directb2s.</summary>
+    (bool Pup, bool B2s) DisplaySources(InstalledItem item) =>
+        (
+            Settings.UsePupPlugin && PupPacks.StateOf(item.Table).Folders.Count > 0,
+            Settings.UseDisplayPlugins && File.Exists(Backglasses.PathFor(item.Table.TablePath))
+        );
 }

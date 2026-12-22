@@ -27,7 +27,7 @@ public static class VrDmdFix
     const int FlasherType = 20;
     const int ExtRender = 4; // FlasherData::EXT_RENDER
     const int ScoreView = 2; // VPXWINDOW_ScoreView
-    const float FrontBias = -10000f; // FlasherData depth bias that draws it in front (TNA's VR_DMD has it)
+    internal const float FrontBias = -10000f; // FlasherData depth bias that draws it in front (TNA's VR_DMD has it)
     public const string BackupSuffix = ".dmdfix.bak";
 
     /// <summary>A part the fix changes.</summary>
@@ -35,7 +35,8 @@ public static class VrDmdFix
     /// A cabinet screen made for VPX 10.8's backglass, which the fix replaces with a backglass display
     /// (<see cref="VrBackglass.FindScreen"/>); otherwise a PuP DMD flasher, which gets the 10.8.1 setting.
     /// </param>
-    public record Flasher(int Item, string Name, bool Backglass = false);
+    /// <param name="WholeFront">The screen is a panel covering the whole front of the backbox.</param>
+    public record Flasher(int Item, string Name, bool Backglass = false, bool WholeFront = false);
 
     public static string BackupPath(string vpx) => vpx + BackupSuffix;
 
@@ -50,7 +51,8 @@ public static class VrDmdFix
     /// <para>
     /// After them, with <paramref name="backglass"/>, the cabinet's backglass screen when it needs the fix too
     /// (<see cref="VrBackglass.FindScreen"/>, which <paramref name="backglassFile"/> goes to). Without
-    /// <paramref name="dmds"/> no DMD flasher is listed: nothing would draw on it.
+    /// <paramref name="dmds"/> (no PuP pack, or its plugin off) no DMD flasher is listed and no screen is offered
+    /// for a pack's backglass: nothing would draw there.
     /// </para>
     /// </summary>
     public static IReadOnlyList<Flasher> Find(
@@ -61,8 +63,9 @@ public static class VrDmdFix
     )
     {
         var found = dmds ? FindDmds(vpx) : [];
-        return backglass && VrBackglass.FindScreen(vpx, backglassFile) is { } screen
-            ? [.. found, new Flasher(screen.Item, screen.Name, Backglass: true)]
+        return
+            backglass && VrBackglass.FindScreen(vpx, backglassFile, pupPlugin: dmds) is { } screen
+            ? [.. found, new Flasher(screen.Item, screen.Name, true, screen.WholeFront)]
             : found;
     }
 
@@ -369,6 +372,28 @@ public static class VrDmdFix
             p = r.Offset + r.Size;
         }
         w.Write(d, p, d.Length - p);
+        return ms.ToArray();
+    }
+
+    /// <summary>A flasher set to show VPX's Backglass window (RDMD, RSTL); everything else byte for byte.</summary>
+    internal static byte[] ShowBackglass(byte[] d)
+    {
+        const int BackglassWindow = 1; // VPXWINDOW_Backglass
+        var records = TopRecords(d);
+        // The settings go before the drag points.
+        var end = records[^1].Offset + records[^1].Size;
+        using var ms = new MemoryStream();
+        var w = new BinaryWriter(ms);
+        var p = 0;
+        foreach (var r in records.Where(r => r.Tag is "RDMD" or "RSTL"))
+        {
+            w.Write(d, p, r.Offset - p);
+            p = r.Offset + r.Size;
+        }
+        w.Write(d, p, end - p);
+        WriteInt(w, "RDMD", ExtRender);
+        WriteInt(w, "RSTL", BackglassWindow);
+        w.Write(d, end, d.Length - end);
         return ms.ToArray();
     }
 

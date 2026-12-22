@@ -33,6 +33,10 @@ namespace VrTableManager.Services;
 /// fixed in the table file instead, with a display of its own size (<see cref="FindScreen"/>); this is for a
 /// table whose fix was declined, and for panels found only by their name.
 /// </para>
+/// <para>
+/// <see cref="FindScreen"/> also offers a lone visible flasher showing "backglassimage", and a panel covering
+/// the whole front of the backbox.
+/// </para>
 /// </summary>
 public static partial class VrBackglass
 {
@@ -153,7 +157,11 @@ public static partial class VrBackglass
         // One member at a time: set it and read it back, naming it in the report when VPX's object lacks it.
         static string MemberLines(string member, string value) =>
             $"\t\t\tErr.Clear : vrtmItem.{member} = {value}\r\n"
-            + $"\t\t\tIf Err.Number <> 0 Then vrtmReport = vrtmReport & \" {member}: error \" & Err.Number : Err.Clear Else vrtmReport = vrtmReport & \" {member} \" & vrtmItem.{member}\r\n";
+            + $"\t\t\tIf Err.Number <> 0 Then\r\n"
+            + $"\t\t\t\tvrtmReport = vrtmReport & \" {member}: error \" & Err.Number : Err.Clear\r\n"
+            + "\t\t\tElse\r\n"
+            + $"\t\t\t\tvrtmReport = vrtmReport & \" {member} \" & vrtmItem.{member}\r\n"
+            + "\t\t\tEnd If\r\n";
         var report =
             reportPath == null
                 ? ""
@@ -331,6 +339,12 @@ public static partial class VrBackglass
         public readonly List<Part> Panels = [];
         public readonly List<Part> Screens = [];
 
+        /// <summary>Flashers showing the "backglassimage" picture, which VPX 10.9 doesn't convert.</summary>
+        public readonly List<Part> FlatScreens = [];
+
+        /// <summary>Each DMD flasher's height, depth bias and visibility, for a panel covering the whole front.</summary>
+        public readonly List<(float Height, float Bias, bool Shown)> Dmds = [];
+
         /// <summary>A flasher to copy the screen's display from (<see cref="ScreenFlasher"/>).</summary>
         public int? Template;
     }
@@ -353,6 +367,25 @@ public static partial class VrBackglass
             if (type == FlasherType)
             {
                 anyFlasher ??= i;
+                if (
+                    name.Contains("dmd", StringComparison.OrdinalIgnoreCase)
+                    && fields.TryGetValue("FHEI", out var height)
+                )
+                {
+                    found.Dmds.Add(
+                        (
+                            BitConverter.ToSingle(height, 0),
+                            fields.TryGetValue("FLDB", out var bias)
+                                ? BitConverter.ToSingle(bias, 0)
+                                : 0,
+                            !(fields.TryGetValue("FVIS", out var shown) && Int(shown) == 0)
+                        )
+                    );
+                }
+                if (IsFlatScreen(fields))
+                {
+                    found.FlatScreens.Add(new(i, name, fields));
+                }
                 if (fields.ContainsKey("RDMD"))
                 {
                     found.Template ??= i; // saved by a VPX that writes the render mode: closest to what's needed
@@ -378,6 +411,8 @@ public static partial class VrBackglass
             if (
                 type == PrimitiveType
                 && Text(fields, "IMAG").Equals(CaptureImage, StringComparison.OrdinalIgnoreCase)
+                // A topper showing the same picture (Austin Powers) isn't the backglass screen.
+                && !name.Contains("topper", StringComparison.OrdinalIgnoreCase)
             )
             {
                 found.Screens.Add(new(i, name, fields));
@@ -410,7 +445,7 @@ public static partial class VrBackglass
             return null;
         }
 
-        var (x, y, z, rotX, panelW, panelH) = Frame(c, InFront);
+        var (x, y, z, rotX, panelW, panelH) = Frame(BackglassArea(c, parts.Dmds), InFront);
         // VPX's backglass can't be resized from the script (4:3, 1.2 × the table's width), so the PuP picture is
         // padded in to the panel's size instead ([Plugin.PUP] BGPad*, in table units). Bigger than the panel all
         // round (Rocky Legends' screen) its black edges stand out around it: such a screen gets its own display
@@ -424,6 +459,33 @@ public static partial class VrBackglass
             padY = (int)Math.Clamp(MathF.Floor((h - panelH) / 2), 0, 4096);
         }
         return new Placement(panel.Name, x, y, z, rotX) { PadX = padX, PadY = padY };
+    }
+
+    static bool IsWholeFront(Part panel, Parts parts) =>
+        PanelCorners(panel.Fields, out _) is { } c && BackglassArea(c, parts.Dmds) != c;
+
+    /// <summary>
+    /// The part of a panel the backglass goes on. Some cabinets (Austin Powers, Indiana Jones) have one squarish
+    /// panel for the whole front of the backbox, with the speakers and DMD on the bottom of it. Such a panel, with
+    /// a DMD in its bottom third, gets the top part only. Any other panel is all backglass.
+    /// </summary>
+    static Vector3[] BackglassArea(Vector3[] c, List<(float Height, float Bias, bool Shown)> dmds)
+    {
+        const float Squarish = 1.2f; // width over height; panels with only the backglass seen are 1.35 or wider
+        const float BackglassShape = 1.36f; // width over height of the art on Austin Powers' panel
+        var (_, _, _, _, width, height) = Frame(c, 0);
+        var top = (c[0].Z + c[1].Z) / 2;
+        var bottom = (c[2].Z + c[3].Z) / 2;
+        var third = bottom + (top - bottom) / 3;
+        if (
+            width >= Squarish * height
+            || !dmds.Any(d => d.Shown && d.Height > bottom && d.Height < third)
+        )
+        {
+            return c;
+        }
+        var part = width / BackglassShape / height;
+        return [c[0], c[1], Vector3.Lerp(c[0], c[2], part), Vector3.Lerp(c[1], c[3], part)];
     }
 
     /// <summary>
@@ -452,7 +514,10 @@ public static partial class VrBackglass
     }
 
     /// <summary>The cabinet screen <see cref="FindScreen"/> turns into a backglass display.</summary>
-    public sealed record Screen(int Item, string Name);
+    /// <param name="WholeFront">
+    /// A panel covering the whole front of the backbox (<see cref="BackglassArea"/>), not a screen made for VPX.
+    /// </param>
+    public sealed record Screen(int Item, string Name, bool WholeFront = false);
 
     /// <summary>
     /// A VR table's cabinet screen made for VPX 10.8's backglass (a part showing the "backglassimage" picture, which
@@ -466,13 +531,18 @@ public static partial class VrBackglass
     /// aren't meshes: a display of the screen's size in its place, showing VPX's Backglass window. Unlike VPX's own
     /// backglass (<see cref="Find"/>), it fits the screen.
     /// </para>
+    /// <para>
+    /// Also a panel covering the whole front of the backbox, when a PuP pack draws a backglass (Austin Powers,
+    /// which showed its videos over all of it, with the DMD in front).
+    /// </para>
     /// </summary>
-    public static Screen? FindScreen(string vpx, bool backglassFile = true)
+    public static Screen? FindScreen(string vpx, bool backglassFile = true, bool pupPlugin = true)
     {
         try
         {
+            var pupBackglass = pupPlugin && ShowsBackglass(vpx);
             // VPX's B2S plugin draws the .directb2s into the same Backglass window as a PuP pack's backglass.
-            if (!(backglassFile && File.Exists(Backglasses.PathFor(vpx))) && !ShowsBackglass(vpx))
+            if (!(backglassFile && File.Exists(Backglasses.PathFor(vpx))) && !pupBackglass)
             {
                 return null;
             }
@@ -480,8 +550,27 @@ public static partial class VrBackglass
             using var root = RootStorage.OpenRead(vpx);
             var game = root.OpenStorage("GameStg");
             var parts = ScanParts(game);
+            // A flasher stays a flasher, so the script keeps working. Only worth it for a PuP pack's videos.
+            if (
+                parts is { OwnDisplay: false, Screens: [], FlatScreens: [var flat] }
+                // A hidden one is an overlay the script shows now and then (BGDark), not the screen.
+                && !(flat.Fields.TryGetValue("FVIS", out var seen) && Int(seen) == 0)
+                && pupBackglass
+            )
+            {
+                return new Screen(flat.Item, flat.Name);
+            }
+            var whole =
+                parts is { Screens: [], FlatScreens: [], Panels: [var panel] }
+                && pupBackglass
+                && PanelCorners(panel.Fields, out _) is { } c
+                && BackglassArea(c, parts.Dmds) != c
+                    ? panel
+                    : null;
+            var screen = whole ?? (parts.Screens is [var only] ? only : null);
             return
-                parts is { OwnDisplay: false, Template: not null, Screens: [var screen] }
+                parts is { OwnDisplay: false, Template: not null }
+                && screen != null
                 && screen.Fields.TryGetValue("U3DM", out var mesh)
                 && Int(mesh) != 0
                 && PanelCorners(screen.Fields, out _) != null
@@ -490,7 +579,7 @@ public static partial class VrBackglass
                     screen.Name,
                     Collections(game, screen.Name)
                 )
-                ? new Screen(screen.Item, screen.Name)
+                ? new Screen(screen.Item, screen.Name, IsWholeFront(screen, parts))
                 : null;
         }
         catch (Exception)
@@ -528,9 +617,16 @@ public static partial class VrBackglass
         }
         var screen = TopFields(was);
         var display = TopFields(now);
+        if (BitConverter.ToInt32(was, 0) == FlasherType)
+        {
+            return IsFlatScreen(screen) && now.AsSpan().SequenceEqual(VrDmdFix.ShowBackglass(was));
+        }
         return BitConverter.ToInt32(was, 0) == PrimitiveType
             && BitConverter.ToInt32(now, 0) == FlasherType
-            && Text(screen, "IMAG").Equals(CaptureImage, StringComparison.OrdinalIgnoreCase)
+            && (
+                Text(screen, "IMAG").Equals(CaptureImage, StringComparison.OrdinalIgnoreCase)
+                || PanelName().IsMatch(Name(screen)) // a whole front
+            )
             && Name(screen).Equals(Name(display), StringComparison.Ordinal)
             && display.TryGetValue("RDMD", out var rdmd)
             && Int(rdmd) == ExtRender
@@ -538,17 +634,35 @@ public static partial class VrBackglass
             && Int(rstl) == BackglassWindow;
     }
 
+    /// <summary>A flasher showing the "backglassimage" picture rather than VPX's Backglass window.</summary>
+    static bool IsFlatScreen(Dictionary<string, byte[]> flasher) =>
+        Text(flasher, "IMAG").Equals(CaptureImage, StringComparison.OrdinalIgnoreCase)
+        && !(flasher.TryGetValue("RDMD", out var rdmd) && Int(rdmd) == ExtRender);
+
     /// <summary>
     /// The GameItem stream that replaces the screen <paramref name="item"/>: a flasher of the screen's size in its
-    /// place, rendered by the External Renderer showing VPX's Backglass window, with the screen's name, visibility
-    /// and editor layer, drawn first (depth bias 10000, as VPX's own backglass). It's a copy of one of the table's own flashers (<see cref="Parts.Template"/>),
+    /// place (just in front of it for a whole front), rendered by the External Renderer showing VPX's Backglass
+    /// window, with the screen's name, visibility and editor layer. It's drawn first (depth bias 10000, as VPX's own
+    /// backglass), or just before the DMD on a whole front. A flasher showing "backglassimage" is only given the
+    /// render mode. Otherwise it's a copy of one of the table's flashers (<see cref="Parts.Template"/>),
     /// so every setting VPX reads is there, in the form this table's VPX wrote it. Null when the screen or a
     /// flasher to copy isn't there.
     /// </summary>
     internal static byte[]? ScreenFlasher(Storage game, int item)
     {
         var parts = ScanParts(game);
-        var screen = parts.Screens.FirstOrDefault(p => p.Item == item);
+        if (parts.FlatScreens.Any(p => p.Item == item))
+        {
+            if (!game.TryOpenStream("GameItem" + item, out var fs) || fs == null)
+            {
+                return null;
+            }
+            using (fs)
+            {
+                return VrDmdFix.ShowBackglass(ReadAll(fs));
+            }
+        }
+        var screen = parts.Screens.Concat(parts.Panels).FirstOrDefault(p => p.Item == item);
         if (
             screen == null
             || parts.Template is not { } template
@@ -564,7 +678,11 @@ public static partial class VrBackglass
         // On the screen's face, where VPX 10.9 puts its own conversions: parts the table puts just in front of the
         // screen (Rocky Legends' DMD, under 2 in front) have to stay in front, and in a headset a display even 1 closer
         // covers them.
-        var (x, y, z, rotX, w, h) = Frame(c, front);
+        // A whole front goes further out: cabinet parts about 2 from such a panel showed through the picture (Austin
+        // Powers' trim bar in front, Indiana Jones' backbox just behind). Its DMD is a flasher, drawn after the
+        // display, so stays in front.
+        var whole = BackglassArea(c, parts.Dmds) != c;
+        var (x, y, z, rotX, w, h) = Frame(c, whole ? front + InFront : front);
 
         // The template's own records, then its first drag point (DPNT and its records, to their ENDB), then its end.
         var top = new List<(string Tag, int Offset, int Size)>();
@@ -650,7 +768,21 @@ public static partial class VrBackglass
         // Drawn before the table's other parts, as VPX draws its own backglass: in VR an External Renderer display
         // writes no depth, so drawn after the DMD in front of it (Rocky Legends' DMD002) it would cover it. The
         // screen it replaces was drawn with the solid parts, before them.
-        const float depthBias = 10000f;
+        var depthBias = 10000f;
+        // On a whole front, drawn after the cabinet's see-through parts and just before the DMD: drawn first, a
+        // backbox of such a material (Indiana Jones) painted over the picture. VPX draws the highest
+        // (bias - height) first.
+        if (whole)
+        {
+            var (top2, bottom) = ((c[0].Z + c[1].Z) / 2, (c[2].Z + c[3].Z) / 2);
+            depthBias =
+                z
+                + 1
+                + parts
+                    .Dmds.Where(d => d.Shown && d.Height > bottom && d.Height < top2)
+                    // One the DMD fix put in front is drawn last as it is: the display still comes after the cabinet.
+                    .Max(d => (d.Bias <= VrDmdFix.FrontBias ? 0 : d.Bias) - d.Height);
+        }
 
         // The settings the display needs, whatever the template had: each in the template's place, and those the
         // template doesn't have (saved by an older VPX) after its own records.
@@ -1134,7 +1266,10 @@ public static partial class VrBackglass
     [GeneratedRegex(@"^vr_backglass(?:\d{3})?$", RegexOptions.IgnoreCase)]
     private static partial Regex AddedName();
 
-    /// <summary>"PinCab_Backglass", "VRCab_Backglass", "VR_Backglass", "Primary_Backglass", "Primary_backglass01".</summary>
-    [GeneratedRegex(@"^(?:PinCab|VRCab|VR|Primary)_?Backglass\d*$", RegexOptions.IgnoreCase)]
+    /// <summary>"PinCab_Backglass", "VRCab_Backglass", "VR_Backglass", "Primary_Backglass", "Primary_backglass01", "Primary_Backglass_no_grill".</summary>
+    [GeneratedRegex(
+        @"^(?:PinCab|VRCab|VR|Primary)_?Backglass\d*(?:_no_?grill)?$",
+        RegexOptions.IgnoreCase
+    )]
     private static partial Regex PanelName();
 }

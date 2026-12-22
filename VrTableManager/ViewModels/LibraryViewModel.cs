@@ -394,6 +394,7 @@ public sealed partial class LibraryViewModel(MainViewModel app) : ChildViewModel
             item.HasLoadingVideo = files.LoadingVideoFile;
             item.HasWheelArt = files.WheelArtFile;
             item.HasDmdFix = files.DmdFix;
+            item.FixPromptsOff = !Settings.OfferTableFixes;
             item.DmdFixDeclined = Settings.DmdFixDeclined.Contains(
                 item.Table.TablePath,
                 StringComparer.OrdinalIgnoreCase
