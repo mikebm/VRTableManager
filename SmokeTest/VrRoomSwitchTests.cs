@@ -400,6 +400,25 @@ public class VrRoomSwitchTests
             )
         );
 
+        // Tales from the Crypt: with its VR room on, the script assigns to a constant.
+        const string crypt =
+            "Const CabinetMode = 0 'skews the sideblades\r\nConst Fixed = 1\r\nConst Size = 2\r\nDim a(Size)\r\n"
+            + "VRRoom = 0 '0 = desktop\r\nIf VRRoom <> 0 Then\r\n\tCabinetMode = 0\r\n\tSize = 3\r\nEnd If\r\n";
+        var cryptVpx = Table(root, "crypt", crypt);
+        VrRoomSwitch.Prepare(cryptVpx, vr: true, enabled: true);
+        var inVr = File.ReadAllText(VrRoomSwitch.ScriptPath(cryptVpx));
+        VrRoomSwitch.Prepare(cryptVpx, vr: false, enabled: true);
+        results.Add(
+            (
+                inVr.Contains("Dim CabinetMode : CabinetMode = 0 'skews the sideblades [VR Table Manager: was a Const]")
+                    && inVr.Contains("Const Fixed = 1\r\n")
+                    && inVr.Contains("Const Size = 2\r\n")
+                    && VrRoomSwitch.WithConsts(inVr) == crypt.Replace("VRRoom = 0 '", "VRRoom = 1 '")
+                    && !File.Exists(VrRoomSwitch.ScriptPath(cryptVpx)),
+                "VR room switch: a constant the script assigns to is a variable in VR (Tales from the Crypt)"
+            )
+        );
+
         results.Add(
             (
                 VrRoomSwitch.Prepare(

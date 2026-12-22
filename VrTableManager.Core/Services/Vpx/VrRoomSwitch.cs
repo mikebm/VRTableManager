@@ -108,6 +108,44 @@ public static partial class VrRoomSwitch
         + (sw.IsBool ? (value != 0 ? "True" : "False") : value.ToString())
         + script[(sw.ValueIndex + sw.ValueLength)..];
 
+    const string WasConst = "VR Table Manager: was a Const";
+
+    /// <summary>
+    /// Constants the script also assigns to, made variables: with its VR room on, Tales from the Crypt runs
+    /// <c>CabinetMode = 0</c> after <c>Const CabinetMode = 0</c>, which stops the rest of its setup. Left alone when
+    /// the script needs the constant where a variable can't go, or uses it above its declaration.
+    /// </summary>
+    public static string AssignedConstsAsVariables(string script)
+    {
+        foreach (var m in ConstLine().Matches(script).Reverse())
+        {
+            var name = Regex.Escape(m.Groups["name"].Value);
+            bool Has(string text, string pattern) =>
+                Regex.IsMatch(text, pattern, RegexOptions.IgnoreCase | RegexOptions.Multiline);
+            if (
+                !Has(script, $@"^[ \t]*{name}[ \t]*=")
+                || Has(script, $@"^[ \t]*(?:Const\b[^'\r\n]*=|(?:Dim|ReDim)\b[^'\r\n]*\()[^'\r\n]*\b{name}\b")
+                || Has(script[..m.Index], $@"^[^'\r\n]*\b{name}\b")
+                || Has(script, $@"^[ \t]*Dim\b[^'\r\n]*\b{name}\b")
+            )
+            {
+                continue;
+            }
+            var comment = m.Groups["comment"].Value;
+            script =
+                script[..m.Index]
+                + $"Dim {m.Groups["name"].Value} : {m.Groups["name"].Value}{m.Groups["eq"].Value}{m.Groups["value"].Value}"
+                + (comment.Length > 0 ? $"{comment} [{WasConst}]" : $" '{WasConst}")
+                + script[(m.Index + m.Length)..];
+        }
+        return script;
+    }
+
+    /// <summary>The script with its constants back (see <see cref="AssignedConstsAsVariables"/>).</summary>
+    public static string WithConsts(string script) =>
+        MadeVariable()
+            .Replace(script, m => $"Const {m.Groups["name"].Value}{m.Groups["rest"].Value}");
+
     /// <summary>
     /// Sets the table's switch for a launch in VR (<paramref name="vr"/>) or on the desktop; with
     /// <paramref name="enabled"/> off it only puts back what the table had. Returns a line for the play log when
@@ -333,7 +371,7 @@ public static partial class VrRoomSwitch
             : note is { Created: false } ? false
             : note?.WrittenHash is { } written ? written == Hash(current)
             : AppMade(current, builtIn);
-        var script = created ? builtIn : current;
+        var script = created ? builtIn : WithConsts(current);
         var sw = Find(script);
         var own = note?.Own ?? sw?.Value ?? 0;
         var want =
@@ -344,10 +382,13 @@ public static partial class VrRoomSwitch
 
         // Written only when the value changes, so "false" stays "false" rather than becoming "False".
         var wanted = sw == null || want == sw.Value ? script : WithValue(script, sw, want);
+        // Switching the room on runs code the table may never have run.
+        var asVariables = vr && want != own ? AssignedConstsAsVariables(wanted) : wanted;
+        var constsChanged = asVariables != wanted && !current.Contains(WasConst);
         // A user's own .vbs gets the GetRoot fix too: it's the script VPX plays, and the fix only adds a backslash.
-        var withRoot = fixPupRoot ? PupRootPaths.Fix(wanted) : wanted;
+        var withRoot = fixPupRoot ? PupRootPaths.Fix(asVariables) : asVariables;
         // Logged once: when the script VPX played last time still lacked it.
-        var rootFixed = withRoot != wanted && PupRootPaths.Fix(current) != current;
+        var rootFixed = withRoot != asVariables && PupRootPaths.Fix(current) != current;
         // VR only: the block that moves VPX's backglass onto the cabinet (taken out again for the desktop).
         var withBackglass = VrBackglass.WithScript(
             withRoot,
@@ -373,6 +414,10 @@ public static partial class VrRoomSwitch
         else if (sw != null && note != null && wanted != current)
         {
             lines.Add($"{sw.Name} back to the table's own {own}");
+        }
+        if (constsChanged)
+        {
+            lines.Add("a constant the script assigns to made a variable, so its VR room loads");
         }
         if (rootFixed)
         {
@@ -433,7 +478,7 @@ public static partial class VrRoomSwitch
     static bool AppMade(string current, string builtIn)
     {
         var bare = VrBackglass.WithScript(
-            PinemhiPanel.WithScript(PinemhiRomless.Without(current), null),
+            PinemhiPanel.WithScript(PinemhiRomless.Without(WithConsts(current)), null),
             null
         );
         var sw = Find(builtIn);
@@ -476,6 +521,19 @@ public static partial class VrRoomSwitch
 
     static string Hash(string script) =>
         Convert.ToHexString(SHA256.HashData(Encoding.Latin1.GetBytes(script)));
+
+    // One constant on its line, with a plain value: "Const CabinetMode = 0 'comment".
+    [GeneratedRegex(
+        @"^Const[ \t]+(?<name>\w+)(?<eq>[ \t]*=[ \t]*)(?<value>-?\d+(?:\.\d+)?|True|False|""[^""\r\n]*"")(?<comment>[ \t]*'[^\r\n]*)?(?=\r?$)",
+        RegexOptions.IgnoreCase | RegexOptions.Multiline
+    )]
+    private static partial Regex ConstLine();
+
+    [GeneratedRegex(
+        @"^Dim (?<name>\w+) : \k<name>(?<rest>[^\r\n]*?)(?: \[VR Table Manager: was a Const\]| 'VR Table Manager: was a Const)(?=\r?$)",
+        RegexOptions.Multiline
+    )]
+    private static partial Regex MadeVariable();
 
     // At the start of a line (inside an If block it's the table choosing for itself), optional Const, the
     // name, a number, and the rest of the line (its comment).

@@ -102,6 +102,18 @@ public class VrBackglassTests
             .. Rec("ENDB", []),
         ];
 
+    // Puts the table's width (RGHT) before the script in GameData.
+    static void SetWidth(string vpx, float width)
+    {
+        using var cfb = OpenMcdf.RootStorage.Open(vpx, FileMode.Open, FileAccess.ReadWrite);
+        using var s = cfb.OpenStorage("GameStg").OpenStream("GameData");
+        var old = new byte[s.Length];
+        s.ReadExactly(old);
+        s.Position = 0;
+        s.Write([.. Rec("RGHT", F32(width)), .. old]);
+        s.Flush();
+    }
+
     static void AddCollection(string vpx, string name, string item)
     {
         using var cfb = OpenMcdf.RootStorage.Open(vpx, FileMode.Open, FileAccess.ReadWrite);
@@ -962,6 +974,53 @@ public class VrBackglassTests
         );
         AddCollection(flashers, "VRBackglass", "BGDark");
         var unmoved = Table(root, "unmoved", [DarkArt("BGDark")], [], pupBackglass: true);
+        // Tales from the Crypt: a panel the script hides for the flashers.
+        string Swapped(string name, string script)
+        {
+            var vpx = Table(
+                root,
+                name,
+                [DarkArt("BGDark"), Panel("PinCab_Backglass", "")],
+                [],
+                pupBackglass: true,
+                script: script
+            );
+            AddCollection(vpx, "VRBackglass", "BGDark");
+            return vpx;
+        }
+        results.Add(
+            (
+                VrBackglass.Find(
+                    Swapped("swapped", standUp + "BGDark.visible = 1\r\nPinCab_Backglass.visible = 0\r\n")
+                ) is { Panel: "BGDark", DrawLast: true }
+                    && VrBackglass.Find(Swapped("kept", standUp)) is { Panel: "PinCab_Backglass" },
+                "VR backglass: flashers the script swaps for the panel get it (Tales from the Crypt)"
+            )
+        );
+
+        // The flashers' picture, bigger than VPX's backglass, is offered as the display itself.
+        const string swap = "BGDark.visible = 1\r\nPinCab_Backglass.visible = 0\r\n";
+        var lit = Swapped("lit", standUp + swap);
+        SetWidth(lit, 952); // VPX's backglass: 1142 wide, the picture 1242
+        var narrow = Swapped("narrow", standUp + swap);
+        SetWidth(narrow, 1100);
+        var offer = VrDmdFix.Find(lit);
+        VrDmdFix.Apply(lit);
+        var (litType, shown, _) = ReadItem(lit, 0);
+        results.Add(
+            (
+                offer is [{ Item: 0, Backglass: true, Art: true }]
+                    && litType == 20
+                    && BitConverter.ToInt32(shown["RDMD"]) == 4
+                    && BitConverter.ToInt32(shown["RSTL"]) == 1
+                    && VrBackglass.HasOwnDisplay(lit)
+                    && VrDmdFix.BackupIsOriginal(lit)
+                    && VrBackglass.Find(lit) == null
+                    && VrDmdFix.Find(narrow).Count == 0,
+                "VR backglass: a flasher backglass bigger than VPX's is offered as the display (Tales from the Crypt)"
+            )
+        );
+
         var stood = VrBackglass.Find(flashers);
         results.Add(
             (

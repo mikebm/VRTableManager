@@ -35,7 +35,8 @@ namespace VrTableManager.Services;
 /// </para>
 /// <para>
 /// A backglass can also be two flashers, BGDark and BGBright, that the script stands up with its SetBackglass
-/// loop (Terminator 2). VPX's backglass goes in front of them, drawn last so they don't paint over it.
+/// loop (Terminator 2), some hiding the panel behind them (Tales from the Crypt). VPX's backglass goes in
+/// front of the flashers, drawn last so they don't paint over it.
 /// </para>
 /// <para>
 /// <see cref="FindScreen"/> also offers a lone visible flasher showing "backglassimage", and a panel covering
@@ -98,7 +99,7 @@ public static partial class VrBackglass
             }
             return (
                 place && ShowsBackglass(vpx)
-                    ? Read(vpx, game, parts) ?? Flashers(vpx, game, parts)
+                    ? Flashers(vpx, game, parts) ?? Read(vpx, game, parts)
                     : null,
                 false
             );
@@ -537,7 +538,7 @@ public static partial class VrBackglass
     /// <summary>
     /// Where VPX's backglass goes for a backglass made of flashers: in front of BGDark, where the script's
     /// SetBackglass loop puts it (<c>obj.height = - obj.y + 255</c>, <c>obj.y = -75</c>, <c>obj.rotx = -91.8</c>).
-    /// Null when the table has a panel, or no one BGDark flasher that the loop moves.
+    /// Null without one BGDark flasher that the loop moves, or with a panel the script doesn't hide for it.
     /// </summary>
     static Placement? Flashers(string vpx, Storage game, Parts parts)
     {
@@ -547,7 +548,7 @@ public static partial class VrBackglass
                     OwnDisplay: false,
                     AddedName: false,
                     Screens: [],
-                    Panels: [],
+                    Panels: var panels,
                     DarkArt: [var art]
                 }
             || DragBounds(game, art.Item) is not var (x, oldY, artW, artH)
@@ -556,6 +557,17 @@ public static partial class VrBackglass
             return null;
         }
         var code = ScriptText.WithoutComments(RomAudio.Script(vpx));
+        // A table with a panel too uses the flashers only when the script swaps them for it (Tales from the Crypt).
+        bool Sets(string item, string value) =>
+            Regex.IsMatch(
+                code,
+                $@"\b{Regex.Escape(item)}\s*\.\s*visible\s*=\s*(?:{value})\b",
+                RegexOptions.IgnoreCase
+            );
+        if (panels.Count > 0 && !(Sets(art.Name, "1|True") && panels.All(p => Sets(p.Name, "0|False"))))
+        {
+            return null;
+        }
         foreach (var collection in Collections(game, art.Name))
         {
             var loop = Regex.Match(
@@ -710,7 +722,8 @@ public static partial class VrBackglass
     /// <param name="WholeFront">
     /// A panel covering the whole front of the backbox (<see cref="BackglassArea"/>), not a screen made for VPX.
     /// </param>
-    public sealed record Screen(int Item, string Name, bool WholeFront = false);
+    /// <param name="Art">A BGDark flasher bigger than the backglass VPX adds (Tales from the Crypt).</param>
+    public sealed record Screen(int Item, string Name, bool WholeFront = false, bool Art = false);
 
     /// <summary>
     /// A VR table's cabinet screen made for VPX 10.8's backglass (a part showing the "backglassimage" picture, which
@@ -748,6 +761,19 @@ public static partial class VrBackglass
             using var root = RootStorage.OpenRead(vpx);
             var game = root.OpenStorage("GameStg");
             var parts = ScanParts(game);
+            // A backglass made of flashers that VPX's backglass would leave a border on: the picture itself shows
+            // the video instead. It stays a flasher, moved and shown by the script as before.
+            if (
+                pupBackglass
+                && parts.DarkArt is [var art]
+                && TableWidth(game) is { } width
+                && DragBounds(game, art.Item) is { } bounds
+                && bounds.Width >= 1.05f * AddedScale * width
+                && Flashers(vpx, game, parts) != null
+            )
+            {
+                return new Screen(art.Item, art.Name, Art: true);
+            }
             // A flasher stays a flasher, so the script keeps working. Only worth it for a PuP pack's videos.
             if (
                 parts is { OwnDisplay: false, Screens: [], FlatScreens: [var flat] }
@@ -817,7 +843,8 @@ public static partial class VrBackglass
         var display = TopFields(now);
         if (BitConverter.ToInt32(was, 0) == FlasherType)
         {
-            return IsFlatScreen(screen) && now.AsSpan().SequenceEqual(VrDmdFix.ShowBackglass(was));
+            return IsFlatScreen(screen) && now.AsSpan().SequenceEqual(VrDmdFix.ShowBackglass(was))
+                || DarkArtName().IsMatch(Name(screen)) && now.AsSpan().SequenceEqual(ArtDisplay(was));
         }
         return BitConverter.ToInt32(was, 0) == PrimitiveType
             && BitConverter.ToInt32(now, 0) == FlasherType
@@ -830,6 +857,52 @@ public static partial class VrBackglass
             && Int(rdmd) == ExtRender
             && display.TryGetValue("RSTL", out var rstl)
             && Int(rstl) == BackglassWindow;
+    }
+
+    /// <summary>
+    /// A BGDark flasher made a display of VPX's Backglass window. Its colour, opacity and picture are cleared so
+    /// they don't tint the video, and it's drawn last so the lamp flashers behind don't paint over it.
+    /// </summary>
+    static byte[] ArtDisplay(byte[] flasher)
+    {
+        var d = VrDmdFix.ShowBackglass(flasher);
+        using var ms = new MemoryStream();
+        var w = new BinaryWriter(ms);
+        var copied = 0;
+        for (var p = 4; p + 8 <= d.Length; )
+        {
+            var len = BitConverter.ToInt32(d, p);
+            if (len < 4 || len > d.Length - p - 4)
+            {
+                break;
+            }
+            var tag = Encoding.ASCII.GetString(d, p + 4, 4);
+            if (tag is "DPNT" or "ENDB")
+            {
+                break;
+            }
+            byte[]? value = tag switch
+            {
+                "COLR" => BitConverter.GetBytes(0xFFFFFF),
+                "FALP" => BitConverter.GetBytes(100),
+                "FLDB" => BitConverter.GetBytes(VrDmdFix.FrontBias),
+                // An empty string, or off.
+                "ADDB" or "IMAG" or "IMAB" or "LMAP" => BitConverter.GetBytes(0),
+                _ => null,
+            };
+            if (value != null)
+            {
+                w.Write(d, copied, p - copied);
+                w.Write(4 + value.Length);
+                w.Write(Encoding.ASCII.GetBytes(tag));
+                w.Write(value);
+                copied = p + 4 + len;
+            }
+            p += 4 + len;
+        }
+        w.Write(d, copied, d.Length - copied);
+        w.Flush();
+        return ms.ToArray();
     }
 
     /// <summary>A flasher showing the "backglassimage" picture rather than VPX's Backglass window.</summary>
@@ -858,6 +931,17 @@ public static partial class VrBackglass
             using (fs)
             {
                 return VrDmdFix.ShowBackglass(ReadAll(fs));
+            }
+        }
+        if (parts.DarkArt.Any(p => p.Item == item))
+        {
+            if (!game.TryOpenStream("GameItem" + item, out var art) || art == null)
+            {
+                return null;
+            }
+            using (art)
+            {
+                return ArtDisplay(ReadAll(art));
             }
         }
         var screen = parts.Screens.Concat(parts.Panels).FirstOrDefault(p => p.Item == item);

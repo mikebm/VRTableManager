@@ -79,6 +79,14 @@ public sealed partial class PlayViewModel
                     + "front. The picture is stretched to fit, and the panel's speaker artwork is hidden."
             );
         }
+        else if (screen is { Art: true })
+        {
+            why.Add(
+                $"{item.Title}'s VR cabinet has a backglass picture bigger than the backglass VPX adds, so the PuP "
+                    + $"pack's video has a border around it. The patch turns the picture \"{screen.Name}\" into a display, "
+                    + "so the video fills all of it. The table's flashing backglass lamps are hidden behind it."
+            );
+        }
         else if (screen != null)
         {
             why.Add(
@@ -95,7 +103,9 @@ public sealed partial class PlayViewModel
         // Short labels: four buttons fit on one row.
         List<string> buttons = ["PATCH AND PLAY", "PLAY AS IS", "DON'T ASK AGAIN", "CANCEL"];
         var pick = await Ui.ChoiceAsync(
-            screen is { WholeFront: true } && dmds.Count == 0
+            screen is { Art: true } && dmds.Count == 0
+                ? "VR patch: fill the backglass with this table's video?"
+                : screen is { WholeFront: true } && dmds.Count == 0
                 ? "VR patch: fill the backbox with this table's backglass?"
                 : "This table needs a patch for VR play",
             string.Join("\n\n", why)

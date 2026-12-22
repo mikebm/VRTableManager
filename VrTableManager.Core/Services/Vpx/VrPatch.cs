@@ -116,6 +116,11 @@ public static class VrPatch
                 + " the whole front of the backbox with the backglass";
         }
 
+        if (screen is { Art: true })
+        {
+            return (dmd ? "Shows the DMD, and fills" : "Fills") + " the backglass picture with the video";
+        }
+
         return "Shows the "
             + (
                 dmd && screen != null ? "DMD and backglass"

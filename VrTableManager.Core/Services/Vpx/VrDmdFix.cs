@@ -36,7 +36,14 @@ public static class VrDmdFix
     /// (<see cref="VrBackglass.FindScreen"/>); otherwise a PuP DMD flasher, which gets the 10.8.1 setting.
     /// </param>
     /// <param name="WholeFront">The screen is a panel covering the whole front of the backbox.</param>
-    public record Flasher(int Item, string Name, bool Backglass = false, bool WholeFront = false);
+    /// <param name="Art">The screen is the flasher with the backglass picture (BGDark).</param>
+    public record Flasher(
+        int Item,
+        string Name,
+        bool Backglass = false,
+        bool WholeFront = false,
+        bool Art = false
+    );
 
     public static string BackupPath(string vpx) => vpx + BackupSuffix;
 
@@ -67,7 +74,7 @@ public static class VrDmdFix
         return
             backglass
             && VrBackglass.FindScreen(vpx, backglassFile, pupPlugin: dmds, packsIn) is { } screen
-            ? [.. found, new Flasher(screen.Item, screen.Name, true, screen.WholeFront)]
+            ? [.. found, new Flasher(screen.Item, screen.Name, true, screen.WholeFront, screen.Art)]
             : found;
     }
 
