@@ -48,6 +48,43 @@ public sealed partial class MainViewModel
     [ObservableProperty]
     public partial int MainTab { get; set; }
 
+    static readonly int[] ScreenTurns = [0, 90, 270];
+
+    public IReadOnlyList<string> ScreenTurnChoices { get; } =
+    ["Not turned", "90° clockwise", "90° counterclockwise"];
+
+    /// <summary>How the table manager is turned: a place in <see cref="ScreenTurnChoices"/>.</summary>
+    [ObservableProperty]
+    public partial int ScreenTurnIndex { get; set; }
+
+    partial void OnScreenTurnIndexChanged(int value)
+    {
+        if (value < 0 || value >= ScreenTurns.Length || Settings.ScreenTurn == ScreenTurns[value])
+        {
+            return;
+        }
+        Settings.ScreenTurn = ScreenTurns[value];
+        Settings.Save();
+    }
+
+    /// <summary>How couch mode is turned: a place in <see cref="ScreenTurnChoices"/>.</summary>
+    [ObservableProperty]
+    public partial int CouchScreenTurnIndex { get; set; }
+
+    partial void OnCouchScreenTurnIndexChanged(int value)
+    {
+        if (
+            value < 0
+            || value >= ScreenTurns.Length
+            || Settings.CouchScreenTurn == ScreenTurns[value]
+        )
+        {
+            return;
+        }
+        Settings.CouchScreenTurn = ScreenTurns[value];
+        Settings.Save();
+    }
+
     /// <summary>The NEXT button at the foot of each Setup section.</summary>
     [RelayCommand]
     void ShowSetupSection(string section) => SetupSection = section;

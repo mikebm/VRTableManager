@@ -68,6 +68,8 @@ public partial class MainWindow : Window, IUiHost
     /// <summary>Full screen for couch mode, and back again.</summary>
     void ShowCouch(bool open)
     {
+        TurnContents(); // couch mode has a turn of its own
+
         if (open)
         {
             _beforeCouch = _maximized ? WindowState.Maximized : WindowState.Normal;
@@ -90,6 +92,19 @@ public partial class MainWindow : Window, IUiHost
         InitializeComponent();
         DataContext = _vm = new MainViewModel(this);
         RestorePlacement();
+        TurnContents();
+        Resized += (_, _) => TurnContents();
+        _vm.PropertyChanged += (_, e) =>
+        {
+            if (
+                e.PropertyName
+                is nameof(MainViewModel.ScreenTurnIndex)
+                    or nameof(MainViewModel.CouchScreenTurnIndex)
+            )
+            {
+                TurnContents();
+            }
+        };
         AddHandler(KeyDownEvent, OnPlayModeKey, RoutingStrategies.Tunnel);
         // Before the navigator, so a key couch mode uses isn't acted on twice.
         AddHandler(KeyDownEvent, OnCouchKey, RoutingStrategies.Tunnel);
@@ -164,6 +179,30 @@ public partial class MainWindow : Window, IUiHost
             _vm.PrepareToClose();
             await _vm.DisposeAsync();
         };
+    }
+
+    /// <summary>
+    /// Turns everything in the window, as Setup → Pinball cabinet says for the table manager or for couch mode,
+    /// whichever is showing.
+    /// </summary>
+    void TurnContents()
+    {
+        ScreenTurn.Current = _vm.Couch.IsOpen
+            ? _vm.Settings.CouchScreenTurn
+            : _vm.Settings.ScreenTurn;
+        Turned.LayoutTransform = ScreenTurn.For(ClientSize);
+    }
+
+    /// <summary>Shows a pop-up over this window, turned the same way.</summary>
+    Task ShowTurnedAsync(Window dialog)
+    {
+        // Turned, the pop-up's width runs up the screen; 40 is its title bar.
+        var room =
+            Screens.ScreenFromWindow(this) is { } screen
+                ? screen.WorkingArea.Height / screen.Scaling - 40
+                : double.PositiveInfinity;
+        ScreenTurn.Turn(dialog, room);
+        return dialog.ShowDialog(this);
     }
 
     // The window's last normal (not maximized or minimized) spot, and whether it's maximized over it.
@@ -324,7 +363,7 @@ public partial class MainWindow : Window, IUiHost
                 },
             },
         };
-        await dialog.ShowDialog(this);
+        await ShowTurnedAsync(dialog);
         return result;
     }
 
@@ -393,7 +432,7 @@ public partial class MainWindow : Window, IUiHost
             box.Focus();
             box.SelectAll();
         };
-        await dialog.ShowDialog(this);
+        await ShowTurnedAsync(dialog);
         return result;
     }
 
@@ -499,12 +538,12 @@ public partial class MainWindow : Window, IUiHost
 
         panel.Children.Add(row);
         dialog.Content = panel;
-        await dialog.ShowDialog(this);
+        await ShowTurnedAsync(dialog);
         return result;
     }
 
     public Task ShowScoresAsync(ScoresViewModel scores) =>
-        new Shared.ScoresWindow { DataContext = scores, Icon = Icon }.ShowDialog(this);
+        ShowTurnedAsync(new Shared.ScoresWindow { DataContext = scores, Icon = Icon });
 
     public async Task<T?> PickAsync<T>(
         string title,
@@ -639,7 +678,7 @@ public partial class MainWindow : Window, IUiHost
                 list.Focus();
             }
         };
-        await dialog.ShowDialog(this);
+        await ShowTurnedAsync(dialog);
         return result;
     }
 

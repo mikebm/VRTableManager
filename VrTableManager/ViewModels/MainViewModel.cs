@@ -102,6 +102,8 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
         IsLoadingSettings = true;
         try
         {
+            ScreenTurnIndex = Math.Max(0, Array.IndexOf(ScreenTurns, s.ScreenTurn));
+            CouchScreenTurnIndex = Math.Max(0, Array.IndexOf(ScreenTurns, s.CouchScreenTurn));
             foreach (var c in _children)
             {
                 c.LoadSettings(s);
@@ -220,6 +222,8 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
         Settings.LastPlayMode = s.LastPlayMode;
         Settings.LobbyPlayfieldScreen = s.LobbyPlayfieldScreen; // their lists are refilled without saving
         Settings.LobbyBackboxScreen = s.LobbyBackboxScreen;
+        Settings.ScreenTurn = s.ScreenTurn;
+        Settings.CouchScreenTurn = s.CouchScreenTurn;
         LoadChildSettings(s);
 
         Controls.RefreshControls(); // the restored choice, and the keys in the restored VPX settings

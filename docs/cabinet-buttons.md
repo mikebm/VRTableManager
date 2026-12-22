@@ -90,7 +90,11 @@ It has one list at a time: Recently played, Favourites, Most played, All tables,
 | Y (Triangle on PlayStation) | | Change the play mode |
 | B (Circle on PlayStation) or Back, Exit | Esc | Leave couch mode |
 
-The screen is laid out for a landscape screen. It isn't turned for a cabinet's upright playfield.
+### Sideways screens
+
+**Setup → Pinball cabinet → Table manager and couch mode** turns the table manager and couch mode 90° clockwise or counterclockwise, for a screen that stands sideways while Windows shows it as landscape. Each has a setting of its own, so you can turn one and not the other. It works for cabinet and desktop play. The pop-ups, dropdowns and menus turn too, and couch mode uses a tall layout. A screen that Windows already shows as portrait needs no turn.
+
+The mouse pointer still moves as Windows sees the screen. This setting doesn't change the lobby or tables.
 
 ## If a button does nothing
 

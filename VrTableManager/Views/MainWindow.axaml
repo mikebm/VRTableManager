@@ -17,6 +17,8 @@
     <StyleInclude Source="/Views/Shared/CardStyles.axaml" />
   </Window.Styles>
 
+  <!-- Turned for a sideways screen (ScreenTurn). -->
+  <LayoutTransformControl x:Name="Turned">
   <Panel>
   <Grid RowDefinitions="*,Auto" IsVisible="{Binding !Couch.IsOpen}">
     <!-- Header bar behind the nav tabs -->
@@ -145,4 +147,5 @@
   </Grid>
   <v:CouchView x:Name="CouchScreen" DataContext="{Binding Couch}" IsVisible="{Binding IsOpen}" />
   </Panel>
+  </LayoutTransformControl>
 </Window>

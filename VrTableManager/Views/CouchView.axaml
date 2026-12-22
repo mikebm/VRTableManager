@@ -73,12 +73,13 @@
       </Border.Background>
     </Border>
 
-    <!-- Laid out for a 1920×1080 screen and scaled to the one it's on, so it reads the same from the couch. -->
+    <!-- Laid out for a 1920×1080 screen (1080×1920 on an upright one) and scaled to the one it's on, so it reads the
+         same from the couch. -->
     <Viewbox Stretch="Uniform">
-    <Panel Width="1920" Height="1080">
+    <Panel x:Name="Page" Width="1920" Height="1080">
     <DockPanel Margin="40,28">
       <DockPanel DockPanel.Dock="Top">
-        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="14" VerticalAlignment="Top">
+        <StackPanel x:Name="Options" DockPanel.Dock="Right" HorizontalAlignment="Right" Orientation="Horizontal" Spacing="14" VerticalAlignment="Top">
           <ListBox Classes="segmented" ItemsSource="{Binding App.Play.ModeChoices}" SelectedItem="{Binding App.Play.SelectedMode}">
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="vm:PlayModeChoice">

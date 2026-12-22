@@ -18,6 +18,7 @@ public partial class CouchView : UserControl
     public CouchView()
     {
         InitializeComponent();
+        SizeChanged += (_, e) => Lay(e.NewSize);
         AddHandler(PointerWheelChangedEvent, OnWheel, RoutingStrategies.Tunnel);
         // A pointer that can't turn a wheel (a VR controller's, say) can still pull the cards along.
         Cards.AddHandler(
@@ -32,6 +33,15 @@ public partial class CouchView : UserControl
             RoutingStrategies.Tunnel,
             handledEventsToo: true
         );
+    }
+
+    /// <summary>On an upright screen, a tall page with the options above the lists' names.</summary>
+    void Lay(Size size)
+    {
+        var tall = size.Height > size.Width;
+        (Page.Width, Page.Height) = tall ? (1080, 1920) : (1920, 1080);
+        DockPanel.SetDock(Options, tall ? Dock.Top : Dock.Right);
+        Options.Margin = new(0, 0, 0, tall ? 18 : 0);
     }
 
     CouchViewModel? Couch => DataContext as CouchViewModel;

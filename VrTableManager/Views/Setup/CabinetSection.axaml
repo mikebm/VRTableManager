@@ -80,29 +80,46 @@
                        Text="Tells VPX how big your playfield screen is and where you stand, so tables look right on it. Measure the picture itself, not the frame. Sizes are in centimetres. You can also change them in VPX's menu while a table plays." />
             <CheckBox Content="Use each table's cabinet view" IsChecked="{Binding UseCabinetView}"
                       ToolTip.Tip="VPX's view for a playfield screen lying in a cabinet. Off, tables use the desktop view." />
-            <Grid ColumnDefinitions="210,Auto,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="8">
+            <Grid ColumnDefinitions="210,Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="8">
               <TextBlock Text="When a table starts" VerticalAlignment="Center" FontWeight="SemiBold" />
               <ComboBox Grid.Column="1" Width="320" ItemsSource="{Binding AutofitChoices}" SelectedIndex="{Binding AutofitIndex}"
                         ToolTip.Tip="Lets VPX fit the table to your screen by itself, using the size below." />
               <TextBlock Grid.Row="1" Text="Screen width" VerticalAlignment="Center" FontWeight="SemiBold" />
               <NumericUpDown Grid.Row="1" Grid.Column="1" HorizontalAlignment="Left" Value="{Binding ScreenWidth}" Minimum="5" Maximum="200" Increment="0.5" FormatString="0.0#" Width="140" />
-              <TextBlock Grid.Row="1" Grid.Column="2" Classes="muted" Text="cm, the long side" VerticalAlignment="Center" />
+              <TextBlock Grid.Row="1" Grid.Column="2" Classes="muted" TextWrapping="Wrap" Text="cm, the long side" VerticalAlignment="Center" />
               <TextBlock Grid.Row="2" Text="Screen height" VerticalAlignment="Center" FontWeight="SemiBold" />
               <NumericUpDown Grid.Row="2" Grid.Column="1" HorizontalAlignment="Left" Value="{Binding ScreenHeight}" Minimum="5" Maximum="200" Increment="0.5" FormatString="0.0#" Width="140" />
-              <TextBlock Grid.Row="2" Grid.Column="2" Classes="muted" Text="cm, the short side" VerticalAlignment="Center" />
+              <TextBlock Grid.Row="2" Grid.Column="2" Classes="muted" TextWrapping="Wrap" Text="cm, the short side" VerticalAlignment="Center" />
               <TextBlock Grid.Row="3" Text="Tilt of the screen" VerticalAlignment="Center" FontWeight="SemiBold" />
               <NumericUpDown Grid.Row="3" Grid.Column="1" HorizontalAlignment="Left" Value="{Binding ScreenInclination}" Minimum="-30" Maximum="30" Increment="0.5" FormatString="0.0#" Width="140" />
-              <TextBlock Grid.Row="3" Grid.Column="2" Classes="muted" Text="degrees, 0 is flat" VerticalAlignment="Center" />
+              <TextBlock Grid.Row="3" Grid.Column="2" Classes="muted" TextWrapping="Wrap" Text="degrees, 0 is flat" VerticalAlignment="Center" />
               <TextBlock Grid.Row="4" Text="You, left or right" VerticalAlignment="Center" FontWeight="SemiBold" />
               <NumericUpDown Grid.Row="4" Grid.Column="1" HorizontalAlignment="Left" Value="{Binding PlayerX}" Minimum="-30" Maximum="30" Increment="1" FormatString="0.0#" Width="140" />
-              <TextBlock Grid.Row="4" Grid.Column="2" Classes="muted" Text="cm from the middle of the screen's bottom edge" VerticalAlignment="Center" />
+              <TextBlock Grid.Row="4" Grid.Column="2" Classes="muted" TextWrapping="Wrap" Text="cm from the middle of the screen's bottom edge" VerticalAlignment="Center" />
               <TextBlock Grid.Row="5" Text="You, back from the screen" VerticalAlignment="Center" FontWeight="SemiBold" />
               <NumericUpDown Grid.Row="5" Grid.Column="1" HorizontalAlignment="Left" Value="{Binding PlayerY}" Minimum="-70" Maximum="30" Increment="1" FormatString="0.0#" Width="140" />
-              <TextBlock Grid.Row="5" Grid.Column="2" Classes="muted" Text="cm, a negative number is towards you" VerticalAlignment="Center" />
+              <TextBlock Grid.Row="5" Grid.Column="2" Classes="muted" TextWrapping="Wrap" Text="cm, a negative number is towards you" VerticalAlignment="Center" />
               <TextBlock Grid.Row="6" Text="Your eye height" VerticalAlignment="Center" FontWeight="SemiBold" />
               <NumericUpDown Grid.Row="6" Grid.Column="1" HorizontalAlignment="Left" Value="{Binding PlayerZ}" Minimum="30" Maximum="100" Increment="1" FormatString="0.0#" Width="140" />
-              <TextBlock Grid.Row="6" Grid.Column="2" Classes="muted" Text="cm above the screen" VerticalAlignment="Center" />
+              <TextBlock Grid.Row="6" Grid.Column="2" Classes="muted" TextWrapping="Wrap" Text="cm above the screen" VerticalAlignment="Center" />
             </Grid>
+          </StackPanel>
+        </Border>
+
+        <!-- This app's windows, on any PC (ScreenTurn). Desktop players use it too. -->
+        <Border Classes="panel" x:DataType="vm:MainViewModel" DataContext="{Binding App}">
+          <StackPanel Spacing="10">
+            <TextBlock Classes="h2" Text="Table manager and couch mode" />
+            <StackPanel Orientation="Horizontal" Spacing="12">
+              <TextBlock Text="Turn the table manager" Width="210" FontWeight="SemiBold" VerticalAlignment="Center" />
+              <ComboBox Width="320" ItemsSource="{Binding ScreenTurnChoices}" SelectedIndex="{Binding ScreenTurnIndex}" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="12">
+              <TextBlock Text="Turn couch mode" Width="210" FontWeight="SemiBold" VerticalAlignment="Center" />
+              <ComboBox Width="320" ItemsSource="{Binding ScreenTurnChoices}" SelectedIndex="{Binding CouchScreenTurnIndex}" />
+            </StackPanel>
+            <TextBlock Classes="muted" TextWrapping="Wrap"
+                       Text="For a screen that stands sideways while Windows shows it as landscape, on a cabinet or a desk. These turn the table manager and couch mode only. The lobby has a setting below, and tables use VPX's screen setup. The mouse pointer still moves as Windows sees the screen." />
           </StackPanel>
         </Border>
 

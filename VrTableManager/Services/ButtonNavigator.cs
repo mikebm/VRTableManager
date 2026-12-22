@@ -402,12 +402,18 @@ public sealed class ButtonNavigator : IDisposable
         }
     }
 
+    static Control? Turned(Window window) =>
+        window.FindControl<LayoutTransformControl>("Turned")?.Child;
+
     static List<List<(TableCard Card, double X)>> CardRows(Window window) =>
         window
             .GetVisualDescendants()
             .OfType<TableCard>()
             .Where(c => c.IsEffectivelyVisible)
-            .Select(c => (Card: c, At: c.TranslatePoint(default, window) ?? default))
+            // Measured before any screen turn, so rows are rows.
+            .Select(c =>
+                (Card: c, At: c.TranslatePoint(default, (Visual?)Turned(window) ?? window) ?? default)
+            )
             .OrderBy(c => c.At.Y)
             .Aggregate(
                 new List<List<(TableCard Card, Point At)>>(),
@@ -512,7 +518,7 @@ public sealed class ButtonNavigator : IDisposable
 
         // On to the next control; a list or drop-down with nowhere to go changes its choice instead.
         if (
-            !(window.FocusManager?.TryMoveFocus(direction) ?? false)
+            !(window.FocusManager?.TryMoveFocus(ScreenTurn.OnScreen(direction)) ?? false)
             && focused is ComboBox or ListBox
         )
         {

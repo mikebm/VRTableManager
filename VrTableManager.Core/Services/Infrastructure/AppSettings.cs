@@ -365,6 +365,16 @@ public sealed class AppSettings
     public int LobbyCabinetRotation { get; set; }
 
     /// <summary>
+    /// How far the table manager is turned clockwise (0, 90 or 270), for a screen that stands sideways while
+    /// Windows shows it as landscape. Couch mode has <see cref="CouchScreenTurn"/>, the lobby
+    /// <see cref="LobbyCabinetTurn"/>.
+    /// </summary>
+    public int ScreenTurn { get; set; }
+
+    /// <summary>The same as <see cref="ScreenTurn"/>, for couch mode.</summary>
+    public int CouchScreenTurn { get; set; }
+
+    /// <summary>
     /// The buttons set up in VPX (flippers, magna-save, Start…) also move around the manager and open its menus, from
     /// a keyboard or a game controller (<c>ButtonNavigator</c>).
     /// </summary>
