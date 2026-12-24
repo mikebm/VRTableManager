@@ -53,6 +53,8 @@ VR Table Manager needs VPX 10.9 or later, with a separate folder for each table.
 
 If the app matched a table to the wrong catalog entry, or didn't match it, use **Fix table match…** in its **⋯** menu. That only changes which catalog table it's linked to, so it gets the right ROM, add-ons, picture and updates. The table's files stay as they are.
 
+If a table keeps asking for an update you already have, pick the same catalog table again in **Fix table match…**. That saves the catalog's current version as the one you have.
+
 ## VPU Remixes
 
 A VPU Remix is someone's mod of an existing table: new lighting, physics fixes, a VR room and so on. Most are shared on VPUniverse as a small `.dif` patch, not as a whole table. The patch only works on the exact table file it was made from. So you need that table, at that version, and the remix is made from it on your PC.
@@ -177,7 +179,7 @@ The add-ons above need VPX's plugins switched on: PinMAME, Serum, VNI, AltSound,
 
 The app checks for new versions every time it starts, or when you click **CHECK NOW** under **Setup → Updates**.
 
-- **Tables:** when the catalog has a newer version of a table you installed, it shows an update. **SHOW THEM** on My Tables, or the **Updates** filter, lists them. Updating installs the new version into the same folder and removes the old `.vpx`, but keeps the ROM, NVRAM (your high scores), PuP pack, colour DMD, AltSound, backglass and the table's settings. Its favourite star and play history carry over too.
+- **Tables:** when the catalog has a newer version of a table you installed, it shows an update. It goes by the version saved at install, or the one in the table's file name when that's newer. **SHOW THEM** on My Tables, or the **Updates** filter, lists them. Updating installs the new version into the same folder and removes the old `.vpx`, but keeps the ROM, NVRAM (your high scores), PuP pack, colour DMD, AltSound, backglass and the table's settings. Its favourite star and play history carry over too.
 - **Add-ons:** a newer PuP pack, colorization, AltSound or backglass shows up the same way. **UPDATE ADD-ONS** replaces the installed one.
 - **Visual Pinball X and UEVR** are updated from their GitHub releases. Only VPX 10.9 and later is offered. To pick a particular build, use **CHOOSE A BUILD…** under **Setup → Visual Pinball X**, which also has a switch for nightly builds.
 - **BAM** updates are checked for Future Pinball.

@@ -29,6 +29,11 @@ public sealed partial class LibraryViewModel
         foreach (var item in _allInstalled)
         {
             item.Update = updates.GetValueOrDefault(item.Table.TablePath);
+            var linked = App
+                .Catalog.CatalogGame(item.Table.Manifest.GameId)
+                ?.TableFiles?.FirstOrDefault(f => f.Id == item.Table.Manifest.TableFileId);
+            item.InstalledVersion =
+                linked == null ? null : TableUpdates.InstalledVersion(item.Table, linked);
             item.RomSource = App.Roms.FindRomSource(item.Table);
             item.HasSternSource = App.Roms.IsSternTable(item.Table);
             item.AttractAudioSources = App.Media.AttractAudioSourcesFor(item.Table);

@@ -287,10 +287,14 @@ public sealed partial class InstalledItem : ObservableObject
         get
         {
             var engine = Engines.For(Table.Manifest.Engine).DisplayName;
-            var version = Table.Manifest.Version is { } v ? $" · v{v}" : "";
+            var version = (InstalledVersion ?? Table.Manifest.Version) is { } v ? $" · v{v}" : "";
             return $"{engine}{version} · {Table.Manifest.VpxFile}";
         }
     }
+
+    /// <summary>See <see cref="TableUpdates.InstalledVersion"/>. Null until checked against the catalog.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Subtitle))]
+    public partial string? InstalledVersion { get; set; }
 
     /// <summary>Hover on the subtitle: the full path of the table file, to tell copies in different folders apart.</summary>
     public string TablePathTip => Table.TablePath;

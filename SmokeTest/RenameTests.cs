@@ -267,6 +267,69 @@ public class RenameTests
             )
         );
 
+        // The same version picked again: the catalog's current number is saved, so the update prompt ends.
+        // Nothing else changes, even for a table with the file's name and no ROM listed (AUTO-LINK leaves those).
+        unmatched.GameName = "TWD";
+        unmatched.OriginalName = null;
+        unmatched.RomNames = [];
+        le.RomFiles = [new VpsFile { Version = "twd_160" }];
+        var refreshed = TableInstaller.Relink(twdTable, le, newer, new VpxRomInfo(null, true));
+        results.Add(
+            (
+                refreshed
+                    && SavedTwd().Version == "1.7"
+                    && SavedTwd().GameName == "TWD"
+                    && SavedTwd().RomNames.Count == 0
+                    && TableUpdates.Find([twdTable], [le]).Count == 0,
+                "fix table match: picking the version it's linked to saves the catalog's current number and nothing else"
+            )
+        );
+
+        // The version in the file name, when it's newer than the saved one.
+        string Offered(string file, string saved, string catalog, bool remix = false)
+        {
+            var tf = new VpsTableFile
+            {
+                Id = "sw-tfc",
+                Version = catalog,
+                TableFormat = "VPX",
+                Urls = [new VpsUrl { Url = "https://example.invalid/sw" }],
+            };
+            var m = new TableManifest
+            {
+                GameId = "sw",
+                TableFileId = "sw-tfc",
+                Version = saved,
+                Features = remix ? [VpuRemix.Feature] : [],
+            };
+            var game = new VpsGame { Id = "sw", TableFiles = [tf] };
+            return TableUpdates
+                    .Find([new InstalledTable(m, Path.Combine(root, file), root)], [game])
+                    .FirstOrDefault()
+                    ?.Label ?? "";
+        }
+        const string sw = "Star Wars LE (Stern 2017) v0.95 VR TFC MOD PinMAME nFozzy.vpx";
+        results.Add(
+            (
+                Offered(sw, "0.94", "0.95") == ""
+                    && Offered(sw, "0.94", "0.94") == ""
+                    && Offered(sw, "0.94", "0.96") == "v0.95 → v0.96"
+                    && Offered("Star Wars v0.94.vpx", "0.95", "0.96") == "v0.95 → v0.96"
+                    && Offered("Star Wars.vpx", "0.94", "0.95") == "v0.94 → v0.95"
+                    && Offered("Star Wars VR Room v2.vpx", "0.94", "0.95") == "v0.94 → v0.95"
+                    && Offered("Star Wars 0.94 VR Room v0.95.vpx", "0.94", "0.95")
+                        == "v0.94 → v0.95"
+                    && Offered("Star Wars v0.95VR.vpx", "0.94", "0.95") == ""
+                    && Offered("Star Wars v0.95beta VPX10.8.vpx", "0.94", "0.95") == ""
+                    && Offered("Star Wars v1.2a.vpx", "1.2", "1.2a") == ""
+                    && Offered("Star Wars v1_2.vpx", "0.9", "1") == "v0.9 → v1"
+                    && Offered("VR ROOM 1.1 Star Wars.vpx", "1.0", "1.1") == "v1.0 → v1.1"
+                    && Offered("Star Wars v0.95.vpx", "0.94", "0.95", remix: true)
+                        == "v0.94 → v0.95",
+                "table updates: a newer version in the file name counts as the one you have, unless it's unclear"
+            )
+        );
+
         // Fix table match and ROMs: a script that doesn't name its ROM takes the new game's catalog list.
         var romFolder = Path.Combine(root, "relink", "Unreadable ROM");
         Directory.CreateDirectory(romFolder);

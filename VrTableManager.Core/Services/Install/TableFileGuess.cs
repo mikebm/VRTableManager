@@ -189,6 +189,41 @@ public static partial class TableFileGuess
         return null;
     }
 
+    /// <summary>The version in a table's file name ("… v0.95 VR.vpx" → 0.95), or null when it has none or several.
+    /// A number after "VPX" or "VR Room" is left out: it's VPX's version or the room's.</summary>
+    public static string? NameVersion(string path)
+    {
+        var name = OtherVersion().Replace(Path.GetFileNameWithoutExtension(path), " ");
+        // "0.95VR", "1.2mod": the letter starts a word, it isn't part of the version ("1.2a" is).
+        string Number(Match m)
+        {
+            var end = m.Index + m.Length;
+            var v = m.Groups[1].Value;
+            return char.IsLetter(v[^1]) && end < name.Length && char.IsLetter(name[end])
+                ? v[..^1]
+                : v;
+        }
+        // "v1_2", "v1-5": only the first part was read, so it isn't clear.
+        bool CutShort(Match m) => CutShortEnd().IsMatch(name[(m.Index + m.Length)..]);
+        var found = Labelled()
+            .Matches(name)
+            .Concat(Dotted().Matches(name))
+            .Where(m => !CutShort(m))
+            .Select(Number)
+            .DistinctBy(Version)
+            .ToList();
+        return found is [var one] ? one : null;
+    }
+
+    [GeneratedRegex(@"(?i)(?:vpx|vr[\s_-]*room)[\s_-]*v?\.?\d+(?:\.\d+)*")]
+    private static partial Regex OtherVersion();
+
+    [GeneratedRegex(@"^[_-]\d")]
+    private static partial Regex CutShortEnd();
+
+    /// <summary>True when both are the same version: "v1.0" and "1" agree.</summary>
+    public static bool EqualVersions(string? a, string? b) => Version(a) == Version(b);
+
     /// <summary>Lower-case runs of letters and digits: "Medieval Madness_DarthVito" → medieval, madness, darthvito.</summary>
     static List<string> Words(string s) =>
         WordRun().Matches(s.ToLowerInvariant()).Select(m => m.Value).ToList();
@@ -216,7 +251,7 @@ public static partial class TableFileGuess
     }
 
     /// <summary>True when both are dotted numbers and <paramref name="mine"/> is the lower.</summary>
-    static bool Older(string mine, string? theirs)
+    public static bool Older(string? mine, string? theirs)
     {
         static int[]? Parts(string? v)
         {

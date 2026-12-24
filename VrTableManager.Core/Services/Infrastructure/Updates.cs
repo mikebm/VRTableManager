@@ -9,7 +9,8 @@ namespace VrTableManager.Services;
 /// <summary>An installed table whose VPS entry now lists a newer version.</summary>
 public sealed record TableUpdate(InstalledTable Table, VpsGame Game, VpsTableFile File)
 {
-    public string Label => $"v{Table.Manifest.Version ?? "?"} → v{File.Version ?? "?"}";
+    public string Label =>
+        $"v{TableUpdates.InstalledVersion(Table, File) ?? "?"} → v{File.Version ?? "?"}";
 }
 
 /// <summary>A downloadable release of a tool (UEVR etc.) on GitHub.</summary>
@@ -50,7 +51,7 @@ public static class TableUpdates
             }
 
             var newer = !string.IsNullOrWhiteSpace(tf.Version)
-                ? !SameVersion(tf.Version, m.Version)
+                ? !SameVersion(tf.Version, InstalledVersion(t, tf))
                 : string.IsNullOrWhiteSpace(m.Version)
                     && tf.UpdatedAt > (m.SourceUpdatedAt ?? long.MaxValue);
             if (newer && tf.Urls?.Any(u => !u.Broken) == true)
@@ -59,6 +60,35 @@ public static class TableUpdates
             }
         }
         return result;
+    }
+
+    /// <summary>
+    /// The version of the table you have: the one saved in vrtm.json, or the one in the table's file name when
+    /// that's newer. The saved one is too old when the catalog was behind the download page at install, or when
+    /// you replaced the file by hand. A file name version above the catalog's is ignored: it may be a VR room's.
+    /// So is a remix's: its file is named after the patch, often with the version of the table it patches.
+    /// </summary>
+    public static string? InstalledVersion(InstalledTable t, VpsTableFile tf)
+    {
+        var saved = t.Manifest.Version;
+        if (
+            string.IsNullOrWhiteSpace(tf.Version)
+            || SameVersion(tf.Version, saved)
+            || VpuRemix.IsRemix(t.Manifest)
+            || TableFileGuess.NameVersion(t.TablePath) is not { } named
+        )
+        {
+            return saved;
+        }
+
+        if (TableFileGuess.EqualVersions(named, tf.Version))
+        {
+            return tf.Version;
+        }
+
+        return TableFileGuess.Older(saved, named) && TableFileGuess.Older(named, tf.Version)
+            ? named
+            : saved;
     }
 
     public static bool SameVersion(string? a, string? b) => Normalize(a) == Normalize(b);

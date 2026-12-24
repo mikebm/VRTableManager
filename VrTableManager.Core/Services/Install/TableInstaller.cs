@@ -1589,7 +1589,8 @@ public static class TableInstaller
     /// ⋯ → Fix table match…: links the table to the catalog game and table file (version) you picked, as if it
     /// had been installed from them: it gets that game's ROM, add-ons, picture and rules, and update checks
     /// compare against that version. The files on disk stay as they are; a name you gave the table stays.
-    /// Needs a manifest to keep the link in (<see cref="CanRename"/>). Returns false when nothing changed.
+    /// Picking the version it's already linked to saves only that version's current number, which ends a wrong
+    /// update prompt. Needs a manifest to keep the link in (<see cref="CanRename"/>). Returns false when nothing changed.
     /// <paramref name="script"/> is what <see cref="RomDetector.Inspect"/> read from the table (slow on big
     /// tables, so read beforehand off the UI thread); without it the ROMs aren't looked at.
     /// </summary>
@@ -1610,7 +1611,24 @@ public static class TableInstaller
         var m = table.Manifest;
         if (m.GameId == game.Id && m.TableFileId == tf.Id)
         {
-            return false;
+            var (version, updatedAt) = (m.Version, m.SourceUpdatedAt);
+            if (version == tf.Version && updatedAt == tf.UpdatedAt)
+            {
+                return false;
+            }
+
+            (m.Version, m.SourceUpdatedAt) = (tf.Version, tf.UpdatedAt);
+            try
+            {
+                SaveManifest(table);
+            }
+            catch
+            {
+                // Not saved: keep showing what's on disk.
+                (m.Version, m.SourceUpdatedAt) = (version, updatedAt);
+                throw;
+            }
+            return true;
         }
 
         var before = JsonSerializer.Serialize(m, JsonDefaults.Indented);
