@@ -593,7 +593,8 @@ public static partial class VpxCabinet
                 .ToList();
             // Every cabinet has side rails and a lockdown bar. Where none are left, they're the hidden ones an option in
             // the script shows (Teenage Mutant Ninja Turtles's "PinCab_Rails", under "Cabinet Mode").
-            if (!inVr.Any(p => CabinetRails.IsMatch(p.Name)))
+            // Their screws don't count: Ghostbusters LE's "PinCab_Rails_Screw" is listed there, its rails aren't.
+            if (!inVr.Any(p => CabinetRails.IsMatch(p.Name) && !RailFixing.IsMatch(p.Name)))
             {
                 inVr.AddRange(candidates.Where(p => CabinetRails.IsMatch(p.Name)));
             }
@@ -1548,6 +1549,7 @@ public static partial class VpxCabinet
         @"(pin)?cab_?rails|side_?rails|lockdown|lockbar",
         RegexOptions.IgnoreCase
     );
+    static readonly Regex RailFixing = new(@"screw|bolt|nut", RegexOptions.IgnoreCase);
     static readonly Regex CabinetBody = new(
         @"cabinet|^cab$|cabmain|cab_?body",
         RegexOptions.IgnoreCase
@@ -2074,6 +2076,11 @@ public static partial class VpxCabinet
         public int Type;
         public string? Material;
         public List<(Vector3 P, bool Smooth)> Points = [];
+
+        /// <summary>The ramp's picture, laid along it (<see cref="Wrap"/>) or by where it is on the table.</summary>
+        public string? Image;
+        public bool Wrap,
+            ImageOnWalls;
     }
 
     /// <summary>A visible VPX ramp (Ramp::LoadData's tags), or null when it isn't drawn or has no length.</summary>
@@ -2159,6 +2166,15 @@ public static partial class VpxCabinet
                 case "RVIS":
                     visible = I(d) != 0;
                     break;
+                case "IMAG":
+                    r.Image = string.IsNullOrWhiteSpace(Str(d)) ? null : Str(d);
+                    break;
+                case "ALGN":
+                    r.Wrap = I(d) == 1;
+                    break;
+                case "IMGW":
+                    r.ImageOnWalls = I(d) != 0;
+                    break;
             }
         }
         return visible && r.Points.Count >= 2 ? r : null;
@@ -2174,7 +2190,11 @@ public static partial class VpxCabinet
         Ramp r,
         Func<Vector2, Vector2> toPx,
         float pxPerUnit,
-        bool solid = false // for the toys: round wires and standing side walls, not marks on a height map
+        bool solid = false, // for the toys: round wires and standing side walls, not marks on a height map
+        // For a flat ramp with a picture: what takes the picture goes here instead, with its coordinates (VPX's
+        // Ramp::GenerateRampMesh).
+        List<(Vector3 P, Vector2 Uv)>? pictured = null,
+        Vector2 tableSize = default
     )
     {
         var pts = r.Points;
@@ -2299,20 +2319,49 @@ public static partial class VpxCabinet
 
         if (r.Type == 0)
         {
+            // A point `s` of the half width to one side (-1..1) at curve point j, `up` above the ramp.
+            (Vector3, Vector2) Textured(int j, float s, float u, float up)
+            {
+                var at = c[j].P + c[j].Side * (s * c[j].W * 0.5f);
+                var xy = toPx(at);
+                var uv = r.Wrap ? new Vector2(u, 1 - along[j] / total) : at / tableSize;
+                return (new Vector3(xy.X, xy.Y, c[j].H + up), uv);
+            }
             if (solid)
             {
-                if (r.LeftWall > 0.5f)
+                foreach (var (edge, height) in new[] { (-1f, r.LeftWall), (1f, r.RightWall) })
                 {
-                    Side(-1, r.LeftWall);
-                }
-                if (r.RightWall > 0.5f)
-                {
-                    Side(1, r.RightWall);
+                    if (height <= 0.5f)
+                    {
+                        continue;
+                    }
+                    if (pictured == null || !r.ImageOnWalls)
+                    {
+                        Side(edge, height);
+                        continue;
+                    }
+                    for (var i = 0; i + 1 < c.Length; i++)
+                    {
+                        var a0 = Textured(i, edge, 0, 0);
+                        var a1 = Textured(i, edge, 0, height);
+                        var b0 = Textured(i + 1, edge, 0, 0);
+                        var b1 = Textured(i + 1, edge, 0, height);
+                        pictured.AddRange([a0, a1, b1, a0, b1, b0]);
+                    }
                 }
             }
             // The floor across the full width, then the tops of the walls along its edges.
             for (var i = 0; i + 1 < c.Length; i++)
             {
+                if (pictured != null)
+                {
+                    var p0 = Textured(i, -1, 0, 0);
+                    var p1 = Textured(i, 1, 1, 0);
+                    var q0 = Textured(i + 1, -1, 0, 0);
+                    var q1 = Textured(i + 1, 1, 1, 0);
+                    pictured.AddRange([p0, p1, q1, p0, q1, q0]);
+                    continue;
+                }
                 Vector3 At(int j, float s)
                 {
                     var xy = toPx(c[j].P + c[j].Side * (s * c[j].W * 0.5f));

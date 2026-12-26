@@ -395,7 +395,23 @@ public class VpxCabinetTests : SmokeBase
             );
             Put(
                 "Collection0",
-                [.. Rec("NAME", WStr("VRCab")), .. Rec("ITEM", WStr("PinCab_Cabinet"))]
+                [
+                    .. Rec("NAME", WStr("VRCab")),
+                    .. Rec("ITEM", WStr("PinCab_Cabinet")),
+                    .. Rec("ITEM", WStr("PinCab_Rails_Screw")),
+                ]
+            );
+            // The rails' screws are in the VR collection: they aren't rails.
+            Put(
+                "GameItem3",
+                Prim(
+                    "PinCab_Rails_Screw",
+                    tri,
+                    [0, 1, 2],
+                    compress: false,
+                    pos: [150, 250, -200],
+                    size: [10, 10, 10]
+                )
             );
             // Two quads in one mesh: one flat on the left edge the length of the table, one in the middle.
             float[] baked =
@@ -446,6 +462,13 @@ public class VpxCabinetTests : SmokeBase
             bakedToy?.Indices.SequenceEqual([3, 4, 5, 11, 12, 13, 14, 15, 16]) == true,
             "3D toys: a side wall baked into a mesh, its tall back end and what's joined to that are cut out, the rest kept: "
                 + string.Join(",", bakedToy?.Indices ?? [])
+        );
+
+        Check(
+            VpxCabinet.BakeGain([0.01f, 0.08f]) == 5
+                && VpxCabinet.BakeGain([0.2f, 0.2f]) == 2
+                && VpxCabinet.BakeGain([0.01f, 1f, 1f]) == 1,
+            "3D toys: dark bakes are brightened, at most 5 times, and ones with bright parts left alone"
         );
 
         var lit = new VpxToyModel

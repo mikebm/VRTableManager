@@ -1121,12 +1121,12 @@ public partial class Main : Node3D
 
         var vpx = OwnCabinetFile(cab.Table);
         var own = vpx != null ? _cabs.Get(vpx) : null;
-        if (own != null)
+        if (own is { Stands: true })
         {
             cab.ShowReal(own);
         }
         // Not read yet: it may have its own, so show nothing rather than the default cabinet swapping out.
-        else if (vpx != null && !_cabs.IsKnown(vpx))
+        else if (own == null && vpx != null && !_cabs.IsKnown(vpx))
         {
             cab.ShowLoading();
         }

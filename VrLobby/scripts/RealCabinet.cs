@@ -29,6 +29,12 @@ public sealed class RealCabinet
     public float PlayfieldSlope { get; init; }
     public required Aabb Bounds { get; init; }
 
+    /// <summary>
+    /// Whether the playfield is held up off the floor, by legs or a body. JP's Ghostbusters Slimer has only side and
+    /// back walls, one named "Cabinet_Side", so what was read as its cabinet lay flat on the floor.
+    /// </summary>
+    public bool Stands => PlayfieldCentre.Y > 0.4f;
+
     /// <summary>The surface holding the backglass part (-1: the cabinet has none), and whether it brought its own picture.</summary>
     public int BackglassSurface { get; init; } = -1;
 

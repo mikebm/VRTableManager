@@ -58,7 +58,7 @@ The lobby plays a flat top-down video of each playfield. To make ramps and toys 
    - unlit copies (`…_off`, `…gioff`);
    - VLM lightmaps;
    - the playfield glass.
-2. **VR cabinet collection**: if the table lists its cabinet in a collection named like `VRCab`, `VR_Cabinet`, `VRCabinet` or `VR_Table`, a hidden part outside it is taken as a desktop or cabinet-mode part and left out (blades always count). This only applies if the cabinet body survives the filter. A cabinet left with no side rails or lockdown bar gets its hidden ones back: they're shown by an option in the script (Teenage Mutant Ninja Turtles's "Cabinet Mode").
+2. **VR cabinet collection**: if the table lists its cabinet in a collection named like `VRCab`, `VR_Cabinet`, `VRCabinet` or `VR_Table`, a hidden part outside it is taken as a desktop or cabinet-mode part and left out (blades always count). This only applies if the cabinet body survives the filter. A cabinet left with no side rails or lockdown bar gets its hidden ones back: they're shown by an option in the script (Teenage Mutant Ninja Turtles's "Cabinet Mode", Ghostbusters LE's "Cab Rails"). Rail screws and bolts don't count as rails.
 3. **The body anchors everything**: the biggest part named like a cabinet body (`cabinet`, `cab`, `cabmain`, `cab_body`). Candidates must lie within 60 cm of it.
    - Parts lying on the playfield itself must have a strong cabinet name (pincab, apron, blade, side rail, lockdown).
 4. **Parts by place** (`ByPlace`): anything shown within 10 cm of the body's outline that isn't on the playfield, whatever its name. Very detailed parts (over 10,000 vertices) are skipped, and only one of each set of script-swapped copies is kept.
@@ -88,6 +88,8 @@ The lobby plays a flat top-down video of each playfield. To make ramps and toys 
   - The playfield is sloped at the table's `SLOP`/`SLPX` (falling back to the legs' slope).
   - The result is moved so the feet are at y = 0, it's centred across, and its front is at the lobby's front line.
 - **Cache**: `VrLobby/scripts/CabinetCache.cs`, under `%APPDATA%\VrTableManager\vr-lobby\cabinets`. Its `Version` goes up whenever any of these rules changes, so every table is read again.
+
+**Walls only.** A "cabinet" whose playfield isn't at least 40 cm off the floor (`RealCabinet.Stands`) isn't shown as one: JP's Ghostbusters Slimer has only side and back walls. The table gets the default cabinet, with those walls on it.
 
 ## 4. Dressing the default cabinet with a table's art
 
@@ -169,13 +171,15 @@ An alternative to the height map (section 2), on by default (`AppSettings.LobbyT
 - Side walls baked into a mesh are cut out: faces flat on the playfield's left or right edge, at least 5 cm high and a tenth of its length. Joined faces that start at the table's back, reach 15 cm and stay in its back fifth are cut too, which is the wall's tall end. The cabinet draws the walls, and these showed through them.
 - OpenEXR pictures are read with the `freeimage64.dll` that comes with VPX. Values above 0.8 are squeezed to fit. A lightmap whose picture can't be read is left out, and a bake with no lightmap is brightened by how dark its picture is.
 - Normals that aren't finite become "up". Godot warned once per bad normal, and Die Hard Trilogy's `BM_BIPL` held the lobby for a second.
-- VPX ramps, walls and rubbers (built from curves) aren't included.
+- VPX ramps are drawn from their drag points in their material's colour. A flat ramp with a picture is drawn with it, laid along the ramp or by table position as VPX does, see-through where the picture is.
+- VPX walls give their flat tops, and their sides only when metal or picture-covered. Rubbers aren't included.
 - Over `TableToysLoader.DefaultBudget` (1,700,000 vertices in all), a table gets none, and the log says so.
 - Output is in playfield space: metres, centred on the playfield, y up, the playfield lying flat.
 
 ### Looks
 
 - "Disable lighting" parts (all VPW `BM_` bakes) are drawn unshaded, like the video under them; the rest are lit by the room.
+- VPX lights VPW bakes with lightmaps the lobby doesn't draw, so some are very dark. A table's bakes are brightened until the lightest texels they use reach a set level, at most 5 times (`VpxCabinet.BakeGain`). Tables with lightmaps drawn over their bakes are left alone.
 - A picture's alpha counts only where the VPX material has opacity on, as in VPX. VPW's solid bakes have junk alpha, which cut holes in Fish Tales's apron and hid its wire ramps.
 - Clear plastic is drawn at no less than 35%. VPX also shows the edges more opaque, which a flat alpha can't.
 - Pictures are kept at up to 2048 px, or 1024 px when a table has more than 8 of them.

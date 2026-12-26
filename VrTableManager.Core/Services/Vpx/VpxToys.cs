@@ -48,6 +48,26 @@ public static partial class VpxCabinet
             + @"|(?i:flipper[lr]?\d*up)$|(?:_(?i:alt)|Alt)\d*$"
     );
 
+    /// <summary>
+    /// How much to brighten a table's baked toys, from the brightness (linear) of the texels they use. VPW bakes are
+    /// lit in VPX by lightmaps the lobby doesn't draw, so some come out very dark (Ghostbusters LE). They're lifted
+    /// until their lightest parts reach <see cref="BakePeak"/>, at most <see cref="MaxBakeGain"/> times. A table with
+    /// bright parts already (Fish Tales) is left as it is.
+    /// </summary>
+    public static float BakeGain(List<float> brightness)
+    {
+        if (brightness.Count == 0)
+        {
+            return 1;
+        }
+        brightness.Sort();
+        var peak = brightness[(int)(0.98f * (brightness.Count - 1))];
+        return Math.Clamp(BakePeak / MathF.Max(peak, 1e-4f), 1, MaxBakeGain);
+    }
+
+    const float BakePeak = 0.4f,
+        MaxBakeGain = 5;
+
     // The lowest a second deck's own parts reach (VPX units, 7 cm): ordinary plastics and ramps sit well under it.
     const float DeckBottom = 150;
 
@@ -376,7 +396,8 @@ public static partial class VpxCabinet
                 );
             }
             // VPX's own ramps (Avengers's wire ramps, Foo Fighters's rails): drawn from their drag points as the height map
-            // does, in the material's colour, flat ribbons for wires. Their pictures' coordinates aren't kept, so no picture.
+            // does, flat ribbons for wires. A flat ramp with a picture is drawn with it: many are cut-outs of characters
+            // and scenery (Deadpool's Wolverine, Ghostbusters Slimer's city), which without it were grey slabs.
             foreach (var r in t.Ramps)
             {
                 if (
@@ -389,7 +410,9 @@ public static partial class VpxCabinet
                 {
                     continue;
                 }
-                var tris = RampTriangles(r, v => v, 1f, solid: true);
+                var pictured = r.Type == 0 && r.Image != null ? new List<(Vector3 P, Vector2 Uv)>() : null;
+                var plain = RampTriangles(r, v => v, 1f, true, pictured, new Vector2(w, h));
+                var tris = plain.Concat(pictured?.Select(v => v.P) ?? []).ToList();
                 if (
                     tris.Count == 0
                     || vertices + tris.Count > maxVertices
@@ -398,48 +421,88 @@ public static partial class VpxCabinet
                 {
                     continue;
                 }
-                var pos = new float[tris.Count * 3];
-                var nrm = new float[tris.Count * 3];
-                var top = 0f;
-                for (var i = 0; i < tris.Count; i++)
-                {
-                    pos[i * 3] = (tris[i].X - cx) * VpuToMetres;
-                    pos[i * 3 + 1] = tris[i].Z * VpuToMetres;
-                    pos[i * 3 + 2] = (tris[i].Y - cy) * VpuToMetres;
-                    top = MathF.Max(top, tris[i].Z);
-                }
+                var top = tris.Max(v => v.Z);
                 if (top < ToyMinTop || top > 15 * (1f / 100f / VpuToMetres)) // taller is a guard, not a ramp (Rocky's 21 cm "lrail")
                 {
                     continue;
                 }
-                for (var i = 0; i + 2 < tris.Count; i += 3)
-                {
-                    var n = Vector3.Cross(tris[i + 1] - tris[i], tris[i + 2] - tris[i]);
-                    // Up, in lobby space (VPX z): ribbons are seen from above.
-                    n = n.LengthSquared() > 1e-12f ? Vector3.Normalize(n) : Vector3.UnitZ;
-                    if (n.Z < 0)
-                    {
-                        n = -n;
-                    }
-                    for (var k = 0; k < 3; k++)
-                    {
-                        nrm[(i + k) * 3] = n.X;
-                        nrm[(i + k) * 3 + 1] = n.Z;
-                        nrm[(i + k) * 3 + 2] = n.Y;
-                    }
-                }
                 vertices += tris.Count;
-                parts.Add(
-                    new VpxCabinetPart
+                if (plain.Count > 0)
+                {
+                    parts.Add(RampPart(r.Name, plain, null, null, rampMat));
+                }
+                if (pictured is { Count: > 0 })
+                {
+                    // VPX uses a ramp picture's see-through parts whatever the material says, so the lobby is told to.
+                    var mat = rampMat with
                     {
-                        Name = r.Name,
+                        Name = rampMat.Name + " (ramp)",
+                        Opacity = rampMat.OpacityActive ? rampMat.Opacity : 1,
+                        OpacityActive = true,
+                    };
+                    parts.Add(
+                        RampPart(
+                            r.Name,
+                            pictured.Select(v => v.P).ToList(),
+                            pictured.Select(v => v.Uv).ToList(),
+                            r.Image,
+                            mat
+                        )
+                    );
+                }
+
+                VpxCabinetPart RampPart(
+                    string name,
+                    List<Vector3> corners,
+                    List<Vector2>? uvs,
+                    string? image,
+                    VpxMaterial material
+                )
+                {
+                    var pos = new float[corners.Count * 3];
+                    var nrm = new float[corners.Count * 3];
+                    var uv = new float[corners.Count * 2];
+                    for (var i = 0; i < corners.Count; i++)
+                    {
+                        pos[i * 3] = (corners[i].X - cx) * VpuToMetres;
+                        pos[i * 3 + 1] = corners[i].Z * VpuToMetres;
+                        pos[i * 3 + 2] = (corners[i].Y - cy) * VpuToMetres;
+                        if (uvs != null)
+                        {
+                            uv[i * 2] = uvs[i].X;
+                            uv[i * 2 + 1] = uvs[i].Y;
+                        }
+                    }
+                    for (var i = 0; i + 2 < corners.Count; i += 3)
+                    {
+                        var n = Vector3.Cross(
+                            corners[i + 1] - corners[i],
+                            corners[i + 2] - corners[i]
+                        );
+                        // Up, in lobby space (VPX z): ribbons are seen from above.
+                        n = n.LengthSquared() > 1e-12f ? Vector3.Normalize(n) : Vector3.UnitZ;
+                        if (n.Z < 0)
+                        {
+                            n = -n;
+                        }
+                        for (var k = 0; k < 3; k++)
+                        {
+                            nrm[(i + k) * 3] = n.X;
+                            nrm[(i + k) * 3 + 1] = n.Z;
+                            nrm[(i + k) * 3 + 2] = n.Y;
+                        }
+                    }
+                    return new VpxCabinetPart
+                    {
+                        Name = name,
                         Positions = pos,
                         Normals = nrm,
-                        Uvs = new float[tris.Count * 2],
-                        Indices = Enumerable.Range(0, tris.Count).ToArray(),
-                        Material = rampMat,
-                    }
-                );
+                        Uvs = uv,
+                        Indices = Enumerable.Range(0, corners.Count).ToArray(),
+                        Image = image,
+                        Material = material,
+                    };
+                }
             }
             // The tops of the table's walls: the plastics its lights, domes and posts stand on.
             foreach (var wall in t.Tops)
